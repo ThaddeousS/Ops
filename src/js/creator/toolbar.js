@@ -388,9 +388,9 @@ export function buildToolbar(hint, playHint) {
   });
   shared.winEl = mk('div', 'cwin'); shared.winEl.hidden = true;
   const wcard = mk('div', 'cwcard'), wt = mk('h2', null, 'Level complete!'), wp = mk('p'), wb = mk('div', 'cwbtns');
-  const again = mk('button', 'cwb main', 'Play again'), edit = mk('button', 'cwb', shared.curPub ? 'Home' : 'Back to editing'); again.type = edit.type = 'button';
+  const again = mk('button', 'cwb main', 'Play again'), edit = mk('button', 'cwb', shared.curPub ? (shared.curPub.by ? 'Back to ' + shared.curPub.by : 'Home') : 'Back to editing'); again.type = edit.type = 'button';
   again.addEventListener('click', () => { if (shared.pscene) shared.pscene.api.restart(); });
-  edit.addEventListener('click', () => { if (shared.curPub) show('home'); else { shared.editState.on = true; apply(); } });
+  edit.addEventListener('click', () => { if (shared.curPub) show(shared.curPub.by ? 'player' : 'home', shared.curPub.by); else { shared.editState.on = true; apply(); } });
   wb.append(again, edit); wcard.append(wt, wp, wb); shared.winEl.appendChild(wcard); shared.winEl._p = wp; shared.winEl._t = wt; createView.appendChild(shared.winEl);
   shared.scoreEl = mk('div', 'cscore'); shared.scoreEl.hidden = true;
   createView.append(seg, bar, shared.scoreEl); apply();

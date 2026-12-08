@@ -183,3 +183,30 @@ test('friends: request, accept, lists, scores, decline, unfriend', async () => {
   assert.strictEqual((await call('POST', '/api/friends/Mochi/accept', { token: nova })).status, 404);
   assert.strictEqual((await call('GET', '/api/friends', { id: G(70) })).status, 403);
 });
+
+test('profiles: friends and yourself only; stats, ranked scores, published levels', async () => {
+  const pete = await signUp(80, 'PixelPete'), rook = await signUp(81, 'Rook'), nova = (await call('POST', '/api/auth/login', { body: { email: 'novafox@example.com', password: 'password123' } })).body.token;
+  await call('PUT', '/api/kv/' + encodeURIComponent('runs:Stack'), { token: pete, body: { value: 4 } });
+  await call('PUT', '/api/kv/' + encodeURIComponent('runs:Echo'), { token: pete, body: { value: 2 } });
+  await call('PUT', '/api/kv/' + encodeURIComponent('runs:Pete Peak'), { token: pete, body: { value: 1 } });
+  await call('POST', '/api/scores', { token: pete, body: { scores: [{ board: 'Stack', value: 999 }, { board: 'Echo', value: 1 }] } });
+  await call('PUT', '/api/published/pp1', { token: pete, body: { id: 'pp1', name: 'Pete Peak', mode: 'static', W: 800, H: 600, player: { fx: .5, fy: .5 }, level: [{ kind: 'collectable', pts: 100 }] } });
+  await call('POST', '/api/scores', { token: pete, body: { scores: [{ board: 'Pete Peak|score', value: 1100 }] } });
+  await call('PUT', '/api/drafts/pd1', { token: pete, body: { id: 'pd1', name: 'secret', level: [] } });
+
+  assert.strictEqual((await call('GET', '/api/players/PixelPete', { token: rook })).status, 403);      // not friends yet
+  assert.strictEqual((await call('GET', '/api/players/PixelPete', { id: G(82) })).status, 403);        // guests can't
+  assert.strictEqual((await call('GET', '/api/players/Nobody', { token: rook })).status, 404);
+  await call('POST', '/api/friends/PixelPete', { token: rook });
+  assert.strictEqual((await call('GET', '/api/players/PixelPete', { token: rook })).status, 403);      // a request isn't enough
+  await call('POST', '/api/friends/Rook/accept', { token: pete });
+
+  const p = (await call('GET', '/api/players/PixelPete', { token: rook })).body;
+  assert.strictEqual(p.relation, 'friends');
+  assert.deepStrictEqual(p.stats, { gamesTried: 3, totalRuns: 7, top5: 3, firsts: 3 });   // Stack, Echo and Pete Peak: first on all three (nobody else has scores there)
+  assert.deepStrictEqual(p.scores.Stack, { value: 999, rank: 1, lower: false });
+  assert.deepStrictEqual(p.published.map((r) => r.id), ['pp1']);                           // published only: drafts stay private
+  assert.ok(!('email' in p) && !('id' in p));
+  assert.strictEqual((await call('GET', '/api/players/PixelPete', { token: pete })).body.relation, 'self');
+  assert.strictEqual((await call('GET', '/api/players/PixelPete', { token: nova })).status, 403);
+});

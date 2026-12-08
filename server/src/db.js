@@ -270,6 +270,34 @@ function createDb(dataDir) {
       else if (rel === 'pending-in') q.friendAccept.run(otherId, me);
       return relation(me, otherId);
     }),
+    // a player's public profile: stats, best scores with ranks, and published levels. The route decides who may see it.
+    profile(id) {
+      const p = q.player.get(id);
+      if (!p || p.kind !== 'user') return null;
+      const runs = {};
+      for (const r of q.kvAll.all(id)) {
+        if (!r.key.startsWith('runs:')) continue;
+        const n = parse(r.value);
+        if (typeof n === 'number' && n > 0) runs[r.key.slice(5)] = n;
+      }
+      const scores = {};
+      for (const s of q.scoresOf.all(id)) {
+        const b = q.boardGet.get(s.board), cmp = b && b.lower === 1 ? '<' : '>';
+        const rank = db.prepare(`SELECT COUNT(*) AS n FROM scores s JOIN players p ON p.id = s.player_id
+          WHERE s.board = ? AND p.kind = 'user' AND s.value ${cmp} ?`).get(s.board, s.value).n + 1;
+        scores[s.board] = { value: s.value, rank, lower: !!(b && b.lower === 1) };
+      }
+      // games played: anything with runs or a score ("<level>|score" belongs to the level "<level>")
+      const games = new Set(Object.keys(runs));
+      for (const k of Object.keys(scores)) games.add(k.endsWith('|score') ? k.slice(0, -6) : k);
+      const ranks = [...games].map((g) => (scores[g] || scores[g + '|score'] || {}).rank).filter((r) => r != null);
+      return {
+        ...publicOf(p),
+        stats: { gamesTried: games.size, totalRuns: Object.values(runs).reduce((a, n) => a + n, 0), top5: ranks.filter((r) => r <= 5).length, firsts: ranks.filter((r) => r === 1).length },
+        runs, scores,
+        published: q.recList.all(id, 'published').map((r) => parse(r.data)).filter(Boolean),
+      };
+    },
     acceptFriend: (me, otherId) => q.friendAccept.run(otherId, me).changes > 0,
     removeFriend: (me, otherId) => q.friendDel.run(me, otherId, otherId, me).changes > 0,
     relation,

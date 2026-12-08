@@ -80,6 +80,7 @@ Every route except `/api/health` and `/api/auth/login` needs either `X-Player-Id
 |---|---|
 | `GET /api/players?q=text` | up to 20 accounts whose username contains `text` (at least 2 characters), prefix matches first: `[{username, color, lastSeen, relation}]`. `relation` is `none`, `pending-out`, `pending-in` or `friends` |
 | `GET /api/friends` | `{friends: [{username, color, lastSeen, scores: {board: value}}], incoming: [...], outgoing: [...]}` |
+| `GET /api/players/:username` | `{username, color, lastSeen, relation, stats: {gamesTried, totalRuns, top5, firsts}, runs: {game: n}, scores: {board: {value, rank, lower}}, published: [level records]}`. Only for that player's friends and themselves (`403 not_friends` otherwise). Drafts are never included |
 | `POST /api/friends/:username` | `{relation}`. Sends a request; if they had already asked you, it accepts theirs instead |
 | `POST /api/friends/:username/accept` | `{relation: 'friends'}`, or 404 if there's no request |
 | `DELETE /api/friends/:username` | 204: declines a request, cancels your own, or unfriends |

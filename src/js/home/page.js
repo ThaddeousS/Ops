@@ -13,7 +13,7 @@ import { PV, SKINS, ballArt, collectArt, enemyArt, enemySkin, skinSvg } from '..
 shared.curPub = null;                                                               // set while playing a published game
 shared.curDraft = { id: null };                                                     // id stays null until the first edit, so nothing empty is saved
 export const newDraftId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-function draftThumb(dr, uid = '') {                                                        // the saved level drawn to scale
+export function draftThumb(dr, uid = '') {                                                        // the saved level drawn to scale
   const W = dr.W || 800, H = dr.H || 600, gnd = Math.max(64, H * .13);
   const sc = (dr.scroll === 'manual' || dr.scroll === 'auto') && dr.mode && dr.mode !== 'static', hzm = dr.mode === 'left' || dr.mode === 'right';
   let x0 = 0, y0 = 0, vw = W, vh = H;                                            // a scrolling level is drawn whole: 3 screens long
@@ -187,6 +187,12 @@ function friendsSection(onFriends) {
     c.append(avatar({ n: p.username, c: p.color }, 'fav ' + (isOnlineNow(p.lastSeen) ? 'online' : 'offline')), nm, acts);
     return c;
   };
+  const link = (c, p) => {                          // a friend's card opens their profile (its buttons still work on their own)
+    c.classList.add('link'); c.tabIndex = 0; c.setAttribute('role', 'button'); c.setAttribute('aria-label', 'Open ' + p.username + '’s profile');
+    c.addEventListener('click', () => show('player', p.username));
+    c.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target === c) show('player', p.username); });
+    return c;
+  };
   const group = (title, items) => { if (title) lists.appendChild(mk('div', 'fsub', title)); const l = mk('div', 'flist'); l.append(...items); lists.appendChild(l); };
 
   async function load() {
@@ -196,7 +202,7 @@ function friendsSection(onFriends) {
     if (d.incoming.length) group('Friend requests', d.incoming.map(p => card(p, mk('small', null, 'Wants to be friends'),
       btn('Accept', '', async () => { await acceptFriend(p.username); toast('You and ' + p.username + ' are now friends'); refresh(); }),
       btn('Decline', 'ghost', async () => { await removeFriend(p.username); refresh(); }))));
-    if (d.friends.length) group(d.incoming.length ? 'Your friends' : '', d.friends.map(p => card(p, status(p), btn('Remove', 'ghost', async () => { await removeFriend(p.username); refresh(); }, 'Remove?'))));
+    if (d.friends.length) group(d.incoming.length ? 'Your friends' : '', d.friends.map(p => link(card(p, status(p), btn('Remove', 'ghost', async () => { await removeFriend(p.username); refresh(); }, 'Remove?')), p)));
     else lists.appendChild(mk('div', 'sempty', 'No friends yet. Search for players above to send a request.'));
     if (d.outgoing.length) group('Requests you sent', d.outgoing.map(p => card(p, mk('small', null, 'Waiting for an answer'),
       btn('Cancel', 'ghost', async () => { await removeFriend(p.username); refresh(); }))));
@@ -213,10 +219,10 @@ function friendsSection(onFriends) {
     results.textContent = '';
     if (!list.length) { results.appendChild(mk('div', 'sempty', 'No players found')); return; }
     const l = mk('div', 'flist');
-    list.forEach(p => l.appendChild(card(p, status(p),
+    list.forEach(p => l.appendChild((p.relation === 'friends' ? c => link(c, p) : c => c)(card(p, status(p),
       p.relation === 'friends' ? btn('Friends', 'ghost') : p.relation === 'pending-out' ? btn('Requested', 'ghost')
       : p.relation === 'pending-in' ? btn('Accept', '', async () => { await acceptFriend(p.username); toast('You and ' + p.username + ' are now friends'); refresh(); })
-      : btn('Add friend', '', async () => { await addFriend(p.username); toast('Friend request sent to ' + p.username); refresh(); }))));
+      : btn('Add friend', '', async () => { await addFriend(p.username); toast('Friend request sent to ' + p.username); refresh(); })))));
     results.appendChild(l);
   }
   const refresh = () => { load(); search(); };

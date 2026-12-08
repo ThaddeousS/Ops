@@ -5,6 +5,19 @@ import { syncPubGames } from './published.js';
    Stored on the server (or locally when offline): see store.js ---- */
 const okRec = r => r && Array.isArray(r.level) && r.kind !== 'maze' && r.player;   // drops records from the old grid-maze build
 const drafts = () => records('drafts'), pubs = () => records('published');   // looked up on use: no cross-module reads at load time
+// A level another player made (a friend's published level) is drawn as SVG markup and played, so keep only plain values:
+// finite numbers, booleans, and short strings without markup characters. Anything else (objects, markup, huge lists) is dropped.
+const plain = v => typeof v === 'number' ? (Number.isFinite(v) ? v : undefined) : typeof v === 'boolean' ? v
+  : typeof v === 'string' && v.length <= 40 && !/[<>&"'`]/.test(v) ? v : undefined;
+const plainObj = o => { const out = {}; if (o && typeof o === 'object' && !Array.isArray(o)) for (const k of Object.keys(o).slice(0, 40)) { const v = plain(o[k]); if (v !== undefined) out[k] = v; } return out; };
+export function cleanRec(r) {
+  if (!okRec(r) || typeof r.id !== 'string' || !/^[a-z0-9]{1,40}$/i.test(r.id)) return null;
+  const out = plainObj(r);
+  out.name = (typeof r.name === 'string' ? r.name.replace(/[<>&"`]/g, '').slice(0, 40) : '') || 'Untitled';
+  out.player = plainObj(r.player);
+  out.level = r.level.slice(0, 400).map(plainObj).filter(o => typeof o.kind === 'string');
+  return out;
+}
 export const getDrafts = () => drafts().all().filter(okRec);
 export const saveDraft = dr => drafts().put(dr);
 export const deleteDraft = id => drafts().remove(id);

@@ -376,3 +376,14 @@ body.in-feed .homebtn{display:grid}
 .pweye:hover{color:var(--ink)}
 .pweye:focus-visible{outline:3px solid rgba(255,210,63,.7);outline-offset:-3px}
 .pweye svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* a friend's profile page (#player-<username>) */
+.fcard.link{cursor:pointer;transition:background .15s}
+.fcard.link:hover,.fcard.link:focus-visible{background:rgba(255,255,255,.11);outline:none}
+.pback{position:relative;z-index:2;display:flex;align-items:center;gap:6px;margin:calc(14px + env(safe-area-inset-top)) auto 0;padding:8px 14px 8px 8px;width:max-content;max-width:100%;
+  border:0;border-radius:999px;background:rgba(255,255,255,.08);color:var(--ink);font-weight:700;font-size:14px;cursor:pointer}
+.home > .pback{margin-left:max(18px,calc(50% - 502px))}   /* lines up with .hwrap's content */
+.pback + .hwrap{padding-top:14px}
+.pback:hover{background:rgba(255,255,255,.16)}
+.pback svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.pinfo p.live{color:#3ddc84}

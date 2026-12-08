@@ -136,6 +136,13 @@ function createApp({ db, staticDir, corsOrigin = '*', bodyLimit = '2mb', authLim
     res.json(db.search(req.player.id, text.slice(0, 20)));
   });
   app.get('/api/friends', needUser, (req, res) => res.json(db.friends(req.player.id)));
+  // a friend's profile (or your own): stats, scores and published levels, which they can be played from
+  app.get('/api/players/:username', needUser, (req, res) => {
+    const u = userParam(req, res); if (!u) return;
+    const rel = u.id === req.player.id ? 'self' : db.relation(req.player.id, u.id);
+    if (rel !== 'self' && rel !== 'friends') return fail(res, 403, 'Only friends can see this profile', { code: 'not_friends' });
+    res.json({ ...db.profile(u.id), relation: rel });
+  });
   app.post('/api/friends/:username', needUser, (req, res) => {
     const u = userParam(req, res); if (!u) return;
     res.json({ relation: db.requestFriend(req.player.id, u.id) });

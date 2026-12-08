@@ -46,6 +46,7 @@ export function backfillScores(games) {
 /* ---- players and friends (need an account) */
 export const searchPlayers = (text) => api('GET', '/players?q=' + encodeURIComponent(text));
 export const getFriends = () => api('GET', '/friends');
+export const getProfile = (username) => api('GET', '/players/' + encodeURIComponent(username));   // friends (and yourself) only
 export const addFriend = (username) => api('POST', '/friends/' + encodeURIComponent(username));
 export const acceptFriend = (username) => api('POST', '/friends/' + encodeURIComponent(username) + '/accept');
 export const removeFriend = (username) => api('DELETE', '/friends/' + encodeURIComponent(username));
