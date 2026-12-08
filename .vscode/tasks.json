@@ -1,0 +1,37 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Build (production)",
+      "type": "npm",
+      "script": "build",
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": [],
+      "detail": "webpack --mode production -> dist/index.html"
+    },
+    {
+      "label": "Build (development)",
+      "type": "npm",
+      "script": "build:dev",
+      "group": "build",
+      "problemMatcher": [],
+      "detail": "webpack --mode development (readable output)"
+    },
+    {
+      "label": "Watch",
+      "type": "npm",
+      "script": "watch",
+      "group": "build",
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "webpack",
+        "pattern": { "regexp": "^ERROR in (.*)$", "file": 1, "message": 1 },
+        "background": {
+          "beginsPattern": "^(asset|assets by) ",
+          "endsPattern": "webpack .* compiled"
+        }
+      },
+      "detail": "webpack --mode development --watch"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "name": "minigame-shorts",
+  "version": "1.0.0",
+  "private": true,
+  "description": "TikTok-style swipe feed of tiny minigames with in-browser game creators. Builds to one self-contained HTML file.",
+  "scripts": {
+    "build": "webpack --mode production && node scripts/open-dist.js",
+    "build:only": "webpack --mode production",
+    "build:dev": "webpack --mode development",
+    "watch": "webpack --mode development --watch"
+  },
+  "devDependencies": {
+    "css-loader": "^7.1.5",
+    "html-webpack-plugin": "^5.6.8",
+    "mini-css-extract-plugin": "^2.10.2",
+    "terser-webpack-plugin": "^5.6.1",
+    "webpack": "^5.113.0",
+    "webpack-cli": "^7.3.2"
+  },
+  "dependencies": {
+    "phaser": "3.55.0"
+  }
+}

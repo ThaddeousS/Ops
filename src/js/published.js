@@ -1,0 +1,56 @@
+import { GAMES } from './games/index.js';
+import { getPubs } from './storage.js';
+import { loadPhaser } from './creator/phaser.js';
+import { collectHud } from './creator/data.js';
+import { createScene } from './creator/scene.js';
+import { updateScene } from './creator/update.js';
+
+function pubDef(rec) {                                                           // a published level as a feed minigame
+  const scrolling = (rec.scroll === 'manual' || rec.scroll === 'auto') && rec.mode !== 'static', auto = scrolling && rec.scroll === 'auto';
+  const base = 6 + 2.2 * rec.level.length + (scrolling ? 9 : 0);                 // a 3-screen level takes longer to cross
+  const coins = rec.level.filter(o => o.kind === 'collectable').length, hasFin = rec.level.some(o => o.kind === 'finish'), maxPts = 1000 + rec.level.reduce((n, o) => n + (o.kind === 'collectable' ? (o.pts ?? 100) : 0), 0);
+  const timeM = { label: 'Time', lower: true, fmt: v => v.toFixed(2) + 's', board: [['NovaFox', 1], ['Mochi', 1.15], ['LunaByte', 1.3], ['Zed', 1.5], ['Ghosty', 1.75]].map(([n, k]) => ({ n, s: +(base * k).toFixed(2) })) };
+  const scoreM = { label: 'Score', key: rec.name + '|score', lower: false, fmt: v => v + ' pts', board: [['NovaFox', 1], ['Mochi', .9], ['LunaByte', .8], ['Zed', .65], ['Ghosty', .5]].map(([n, k]) => ({ n, s: Math.round(maxPts * k / 10) * 10 })) };
+  const metrics = auto ? [scoreM] : [timeM, scoreM];                             // manual and static: time and high score. auto: high score only
+  return {
+    name: rec.name, pubId: rec.id, icon: 'flag', c1: '#0f3a5c', c2: '#2f8f5b', metrics, lower: metrics[0].lower, fmt: metrics[0].fmt, board: metrics[0].board, key: metrics[0].key,
+    desc: hasFin ? 'Made by you. Reach the finish line.' + (coins ? ' Coins add to your score.' : '') : 'Made by you. Collect every coin.',
+    make(ctx) {
+      let game = null, token = 0;
+      const stop = () => { token++; if (game) { game.destroy(true); game = null; } ctx.stage.textContent = ''; };
+      const begin = () => {
+        stop(); const mine = token; ctx.setScore(auto ? '0 pts' : '0.0s'); ctx.setInfo('');
+        loadPhaser().then(() => {
+          if (mine !== token) return;
+          let last = 0;
+          game = new Phaser.Game({
+            type: Phaser.AUTO, parent: ctx.stage, transparent: false, backgroundColor: rec.mode === 'maze' ? '#1b2436' : '#bfe6ff',
+            scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH, width: rec.W, height: rec.H },   // the level's own size, scaled to fit: same shape as in the editor
+            physics: { default: 'matter', matter: { gravity: { y: rec.mode === 'maze' ? 0 : 1.1 }, debug: false } },
+            scene: {
+              init() {
+                this.rec = rec;
+                this.onTick = (ms, got, total, by, earned) => { if (ms - last < 100) return; last = ms; ctx.setScore(auto ? earned + ' pts' : (ms / 1000).toFixed(1) + 's'); ctx.setInfoHtml(total ? collectHud(by) : ''); };
+                this.onLose = msg => setTimeout(() => {
+                  if (mine !== token) return;
+                  stop(); ctx.finish({ score: null, title: 'You lost', detail: msg || 'You hit the edge of the last screen before finishing.' });
+                }, 0);
+                this.onWin = (ms, got, total, pts) => setTimeout(() => {
+                  if (mine !== token) return;
+                  const secs = +(ms / 1000).toFixed(2), detail = pts + ' points' + (total ? ' (' + got + ' / ' + total + ' coins)' : '') + (auto ? '.' : ' in ' + secs.toFixed(2) + 's.');
+                  stop(); ctx.finish(auto ? { score: pts, title: 'Level complete!', detail } : { score: secs, score2: pts, title: 'Level complete!', detail });
+                }, 0);
+              },
+              create: createScene, update: updateScene
+            }
+          });
+        }).catch(() => { ctx.setInfo('Couldn\u2019t load the game engine.'); });
+      };
+      return { begin, halt: stop };
+    }
+  };
+}
+export function syncPubGames() {                                                        // published levels live in the same list as the built-in minigames
+  for (let i = GAMES.length - 1; i >= 0; i--) if (GAMES[i].pubId) GAMES.splice(i, 1);
+  getPubs().slice().reverse().forEach(r => GAMES.push(pubDef(r)));
+}

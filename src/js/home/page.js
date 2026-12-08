@@ -1,0 +1,149 @@
+import { shared } from '../state.js';
+import { GAMES } from '../games/index.js';
+import { ago, gico, mk, store } from '../feed.js';
+import { FRIENDS, FRIEND_GAMES, avatar, bestOf, fmtScore, friendTile, grad, hasPlayed, home, madeTile, rankOf, runsOf, section, tile } from './helpers.js';
+import { deleteDraft, deletePub, getDrafts, getPubs } from '../storage.js';
+import { show } from '../view.js';
+import { dirOf } from '../picker.js';
+import { PV, SKINS, ballArt, collectArt, enemyArt, enemySkin, skinSvg } from '../creator/data.js';
+
+shared.curPub = null;                                                               // set while playing a published game
+shared.curDraft = { id: null };                                                     // id stays null until the first edit, so nothing empty is saved
+export const newDraftId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+function draftThumb(dr, uid = '') {                                                        // the saved level drawn to scale
+  const W = dr.W || 800, H = dr.H || 600, gnd = Math.max(64, H * .13);
+  const sc = (dr.scroll === 'manual' || dr.scroll === 'auto') && dr.mode && dr.mode !== 'static', hzm = dr.mode === 'left' || dr.mode === 'right';
+  let x0 = 0, y0 = 0, vw = W, vh = H;                                            // a scrolling level is drawn whole: 3 screens long
+  if (sc) { if (hzm) { vw = 3 * W; if (dr.mode === 'left') x0 = -2 * W; } else { vh = 3 * H; if (dr.mode === 'top') y0 = -2 * H; } }
+  const gx = sc && hzm ? x0 : 0, gw = sc && hzm ? vw : W, gy = (sc && dr.mode === 'bottom' ? vh : H) - gnd;
+  const mz = dr.mode === 'maze';
+  let g = mz ? `<rect width="${W}" height="${H}" fill="#1b2436"/><rect x="40" y="40" width="640" height="640" fill="#2a3652" stroke="#ffd23f" stroke-width="10"/>` : `<rect x="${x0}" y="${y0}" width="${vw}" height="${vh}" fill="url(#dk${uid}${dr.id})"/><rect x="${gx}" y="${gy}" width="${gw}" height="${gnd}" fill="${PV.dirt}"/><rect x="${gx}" y="${gy}" width="${gw}" height="12" fill="${PV.grass}"/>`;
+  dr.level.forEach(o => {
+    const x = o.fx * W, y = o.fy * H, w = o.w, h = o.h, an = o.ang ?? (o.rot || 0) * 90;
+    if (o.kind === 'collectable') {
+      g += `<g transform="translate(${x - o.w / 2} ${y - o.w / 2}) scale(${o.w / 28})">${collectArt(o.ctype)}</g>`;
+    } else if (o.kind === 'ball') {
+      g += `<g transform="translate(${x - o.w / 2} ${y - o.w / 2}) scale(${o.w / 28})">${ballArt(o.btype)}</g>`;
+    } else if (o.kind === 'finish' && mz) {
+      g += `<g transform="translate(${x - o.w / 2} ${y - o.h / 2}) scale(${o.w / 40} ${o.h / 40})">` + Array.from({ length: 16 }, (_, i) => `<rect x="${(i % 4) * 10}" y="${(i >> 2) * 10}" width="10" height="10" fill="${(i % 4 + (i >> 2)) % 2 ? '#1b1500' : '#fff'}"/>`).join('') + '</g>';
+    } else if (o.kind === 'finish') {
+      g += `<g transform="rotate(${an} ${x} ${y})"><rect x="${x - 14}" y="${y - o.h / 2}" width="4" height="${o.h}" fill="#cfd6e4"/><rect x="${x - 10}" y="${y - o.h / 2}" width="24" height="24" fill="#fff"/><rect x="${x - 10}" y="${y - o.h / 2}" width="12" height="12" fill="#1b1500"/><rect x="${x + 2}" y="${y - o.h / 2 + 12}" width="12" height="12" fill="#1b1500"/></g>`;
+    } else if (o.kind === 'enemy') {
+      g += `<g transform="rotate(${an} ${x} ${y}) translate(${x - 20} ${y - 20})">${enemyArt(o.type || 'walk', enemySkin(o.type || 'walk', o.skin || 0))}</g>`;
+    } else if (o.kind === 'spring') {
+      g += `<g transform="translate(${x} ${y}) rotate(${an}) translate(-22 -12)"><rect y="7" width="44" height="11" fill="#2d3748"/><rect y="18" width="44" height="6" fill="#4a5568"/><rect width="44" height="7" fill="#ff6b6b"/></g>`;
+    } else if (o.kind === 'triangle') {
+      const fl = o.flip ? -1 : 1;                                                // a flipped slope rises to the left
+      g += `<g transform="rotate(${an} ${x} ${y})"><polygon points="${x - w / 2},${y + h / 2} ${x + w / 2},${y + h / 2} ${x + fl * w / 2},${y - h / 2}" fill="${PV[o.tex] || PV.dirt}"/>`;
+      if (!o.plain) g += `<line x1="${x - fl * w / 2}" y1="${y + h / 2}" x2="${x + fl * w / 2}" y2="${y - h / 2}" stroke="${PV.grass}" stroke-width="6"/>`;
+      g += '</g>';
+    } else {
+      g += `<g transform="rotate(${an} ${x} ${y})"><rect x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}" fill="${PV[o.tex] || PV.dirt}"/>`;
+      if (o.kind === 'floor' && !o.plain) g += `<rect x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="6" fill="${PV.grass}"/>`;   // grass on the floor's top edge
+      g += '</g>';
+    }
+  });
+  const px = dr.player.fx * W, py = dr.player.fy * H;
+  g += skinSvg((SKINS[dr.player.skin] && !SKINS[dr.player.skin].premium && SKINS[dr.player.skin]) || SKINS[0], px, py, 1);
+  return `<svg viewBox="${x0} ${y0} ${vw} ${vh}" preserveAspectRatio="xMidYMid ${sc || mz ? 'meet' : 'slice'}" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="dk${uid}${dr.id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6ec3ff"/><stop offset="1" stop-color="#e3f6ff"/></linearGradient></defs>${g}</svg>`;
+}
+function pubTile(pb) {
+  const b = mk('button', 'tile dtile'); b.type = 'button';
+  const th = mk('div', 'thumb dthumb'); th.innerHTML = draftThumb(pb, 'p');
+  th.prepend(mk('span', 'badge pubd', 'Published'));
+  const del = mk('span', 'ddel', '\u00d7'); del.setAttribute('role', 'button'); del.title = 'Unpublish'; del.setAttribute('aria-label', 'Unpublish this minigame');
+  let armed = 0;
+  del.addEventListener('click', e => {
+    e.stopPropagation();
+    if (armed) { deletePub(pb.id); renderHome(); return; }
+    armed = setTimeout(() => { armed = 0; del.textContent = '\u00d7'; del.classList.remove('arm'); }, 2500); del.textContent = 'Unpublish?'; del.classList.add('arm');
+  });
+  th.appendChild(del);
+  const dm = dirOf(pb.mode);
+  b.append(th, mk('div', 'tt', pb.name), mk('div', 'tm', (pb.mode === 'maze' ? 'Maze' : 'Platformer \u00b7 ' + dm.name) + ' \u00b7 ' + ago(pb.updated)));
+  b.addEventListener('click', () => show('feed', GAMES.find(g => g.pubId === pb.id)));
+  return b;
+}
+function draftTile(dr) {
+  const b = mk('button', 'tile dtile'); b.type = 'button';
+  const th = mk('div', 'thumb dthumb'); th.innerHTML = draftThumb(dr);           // built from numbers we saved ourselves
+  const del = mk('span', 'ddel', '\u00d7'); del.setAttribute('role', 'button'); del.title = 'Delete this creation'; del.setAttribute('aria-label', 'Delete this creation');
+  let armed = 0;
+  del.addEventListener('click', e => {                                           // two taps to delete: the first one asks
+    e.stopPropagation();
+    if (armed) { deleteDraft(dr.id); renderHome(); return; }
+    armed = setTimeout(() => { armed = 0; del.textContent = '\u00d7'; del.classList.remove('arm'); }, 2500); del.textContent = 'Delete?'; del.classList.add('arm');
+  });
+  th.prepend(mk('span', 'badge wip', 'In progress'));
+  th.appendChild(del);
+  const dm = dirOf(dr.mode), n = dr.level.length;
+  b.append(th, mk('div', 'tt', dr.mode === 'maze' ? 'Maze' : 'Platformer \u00b7 ' + dm.name), mk('div', 'tm', n + (n === 1 ? ' object' : ' objects') + ' \u00b7 ' + ago(dr.updated)));
+  b.addEventListener('click', () => show('platformer', dr.mode, false, dr.id));
+  return b;
+}
+export function renderHome() {
+  home.textContent = '';
+  const wrap = mk('div', 'hwrap');
+  const played = GAMES.filter(hasPlayed).sort((a, b) => (store.get('last:' + b.name) || 0) - (store.get('last:' + a.name) || 0));
+  const ranks = GAMES.map(rankOf).filter(r => r != null);
+
+  const prof = mk('div', 'prof'), top = mk('div', 'ptop'), info = mk('div', 'pinfo'), stats = mk('div', 'pstats');
+  info.append(mk('h1', null, 'Player'), mk('p', null, 'Your profile \u00b7 scores are saved on this device'));
+  top.append(mk('div', 'pav', 'P'), info);
+  [[played.length, 'Games tried'], [GAMES.reduce((a, d) => a + runsOf(d), 0), 'Total runs'],
+   [ranks.filter(r => r <= 5).length, 'Top-5 spots'], [ranks.filter(r => r === 1).length, '1st-place spots']].forEach(([v, t]) => {
+    const s = mk('div', 'pst'); s.append(mk('b', null, v), mk('span', null, t)); stats.appendChild(s);
+  });
+  prof.append(top, stats); wrap.appendChild(prof);
+
+  const mine = [...getPubs().map(pb => ({ t: pb.updated, el: pubTile(pb) })), ...getDrafts().map(dr => ({ t: dr.updated, el: draftTile(dr) }))].sort((x, y) => y.t - x.t);
+  if (mine.length) wrap.appendChild(section('Your games', mine.map(m => m.el)));
+  else {
+    const ds = mk('section', 'hsec');
+    ds.appendChild(mk('div', 'hrowhead')).appendChild(mk('h2', null, 'Your games'));
+    ds.appendChild(mk('div', 'sempty', 'Nothing here yet. Hit Start creating and your levels are saved here as you build.'));
+    wrap.appendChild(ds);
+  }
+
+  const sc = mk('section', 'hsec'), sl = mk('div', 'slist');
+  sc.appendChild(mk('div', 'hrowhead')).appendChild(mk('h2', null, 'Your scores'));
+  if (!played.length) sl.appendChild(mk('div', 'sempty', 'Nothing played yet. Hit Start playing to begin.'));
+  played.forEach(d => {
+    const row = mk('button', 'srow'); row.type = 'button';
+    const th = mk('div', 'sth'); th.innerHTML = gico(d.icon); th.style.background = grad(d);
+    const nm = mk('div', 'sname'), n = runsOf(d), rk = rankOf(d), right = mk('div', 'sscore');
+    nm.append(mk('b', null, d.name), mk('small', null, n + (n === 1 ? ' run' : ' runs')));
+    right.append(mk('b', null, bestOf(d) == null ? '\u2014' : fmtScore(d, bestOf(d))),
+      mk('small', rk && rk <= 5 ? 'top' : '', rk ? (rk === 1 ? '1st place' : 'Rank #' + rk) : 'No score yet'));
+    row.append(th, nm, right);
+    row.addEventListener('click', () => show('feed', d));
+    sl.appendChild(row);
+  });
+  sc.appendChild(sl); wrap.appendChild(sc);
+
+  const fs = mk('section', 'hsec'), fl = mk('div', 'flist'), fh = mk('h2', null, 'Friends');
+  fh.appendChild(mk('small', 'hnote', 'Sample friends'));
+  fs.appendChild(mk('div', 'hrowhead')).appendChild(fh);
+  FRIENDS.forEach(f => {
+    const card = mk('div', 'fcard'), nm = mk('div', 'fname');
+    const status = f.st === 'playing' ? mk('small', 'live', 'Playing ' + f.g) : mk('small', null, f.st === 'online' ? 'Online' : 'Offline \u00b7 ' + f.ago);
+    nm.append(mk('b', null, f.n), status);
+    card.append(avatar(f, 'fav ' + f.st), nm); fl.appendChild(card);
+  });
+  fs.appendChild(fl); wrap.appendChild(fs);
+
+  if (played.length) wrap.appendChild(section('Recently played', played.slice(0, 6).map(tile)));
+  const theirs = [];                               // each friend's two best-ranked games
+  FRIENDS.forEach(f => GAMES.map(d => { const i = d.board.findIndex(e => e.n === f.n); return i < 0 ? null : { d, s: d.board[i].s, i }; })
+    .filter(Boolean).sort((a, b) => a.i - b.i).slice(0, 2).forEach(x => theirs.push(friendTile(x.d, f, x.s))));
+  wrap.appendChild(section('Games friends have played', theirs, 'Sample scores'));
+  wrap.appendChild(section('Games friends created', FRIEND_GAMES.map(madeTile), 'Sample games'));
+  home.appendChild(wrap);
+
+  const bar = mk('div', 'startbar'), start = mk('button', 'startbtn', ''); start.innerHTML = gico('play') + '<span>Start playing</span>'; start.type = 'button';
+  start.addEventListener('click', () => show('feed', null));
+  const make = mk('button', 'createbtn', 'Start creating'); make.type = 'button';
+  make.addEventListener('click', () => show('create'));
+  bar.append(start, make); home.appendChild(bar);
+}
+

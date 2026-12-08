@@ -1,0 +1,285 @@
+import { shared } from './state.js';
+import { shuffle } from './util.js';
+import { GAMES } from './games/index.js';
+
+/* ------------------------------------------------------------------- feed */
+export const feed = document.getElementById('feed');
+const upBtn = document.getElementById('up'), downBtn = document.getElementById('down');
+export const slides = []; export let openSlide = null; shared.cur = null; shared.idx = 0; shared.created = 0; shared.lastDef = null;
+const GI = {                                                                     // game icons as SVG, so no device has to have the right emoji font
+  target: '<circle cx="12" cy="12" r="10" opacity=".35"/><circle cx="12" cy="12" r="6.5" opacity=".6"/><circle cx="12" cy="12" r="3"/>',
+  bolt: '<path d="M13.5 2 4.5 13.5H11L9.5 22 19.5 9.5H13z"/>',
+  blocks: '<rect x="3" y="15" width="18" height="6" rx="1.5"/><rect x="5" y="8.5" width="14" height="5.5" rx="1.5" opacity=".75"/><rect x="8" y="2.5" width="9" height="5" rx="1.5" opacity=".5"/>',
+  bird: '<ellipse cx="11" cy="13" rx="8" ry="7"/><path d="M18 11l5 2-5 2z" opacity=".7"/><circle cx="14" cy="10.5" r="1.8" fill="#0b0d12"/><path d="M4 12c2-3 5-3 7 0-2 3-5 3-7 0z" opacity=".45"/>',
+  echo: '<rect x="2.5" y="2.5" width="9" height="9" rx="3"/><rect x="12.5" y="2.5" width="9" height="9" rx="3" opacity=".6"/><rect x="2.5" y="12.5" width="9" height="9" rx="3" opacity=".6"/><rect x="12.5" y="12.5" width="9" height="9" rx="3" opacity=".35"/>',
+  count: '<rect x="2.5" y="14" width="5" height="7.5" rx="1.5" opacity=".5"/><rect x="9.5" y="8.5" width="5" height="13" rx="1.5" opacity=".75"/><rect x="16.5" y="2.5" width="5" height="19" rx="1.5"/>',
+  trophy: '<path d="M7 3h10v6a5 5 0 0 1-10 0z"/><path d="M7 5H3.5v2a4 4 0 0 0 4 4M17 5h3.5v2a4 4 0 0 1-4 4" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="10.8" y="13.5" width="2.4" height="4"/><rect x="7" y="17.5" width="10" height="3.5" rx="1"/>',
+  volcano: '<path d="M2 21 9 9h6l7 12z"/><path d="M10 7c-1-2 1-3 0-5M14 7c-1-2 1-3 0-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity=".7"/>',
+  planet: '<circle cx="12" cy="12" r="6.5"/><ellipse cx="12" cy="12" rx="11" ry="3.6" transform="rotate(-20 12 12)" fill="none" stroke="currentColor" stroke-width="1.8" opacity=".75"/>',
+  flask: '<path d="M9 2.5h6v1.8h-1V9l6 10a2 2 0 0 1-1.7 3H5.7A2 2 0 0 1 4 19l6-10V4.3H9z"/>',
+  fish: '<ellipse cx="10.5" cy="12" rx="8" ry="5.5"/><path d="M17 12l6-5v10z" opacity=".75"/><circle cx="7" cy="10.5" r="1.4" fill="#0b0d12"/>',
+  ghost: '<path d="M12 2.5a8 8 0 0 0-8 8v11l2.7-2.2L9.3 21.5 12 19.3l2.7 2.2 2.6-2.2L20 21.5v-11a8 8 0 0 0-8-8z"/><circle cx="9" cy="10.5" r="1.7" fill="#0b0d12"/><circle cx="15" cy="10.5" r="1.7" fill="#0b0d12"/>',
+  flag: '<rect x="4" y="2.5" width="2.4" height="19" rx="1"/><path d="M7 4h13l-2.5 4.5L20 13H7z"/>',
+  play: '<path d="M8 4.8v14.4L19.5 12z" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/>',
+  up: '<path d="M12 4 3 16h18z"/>', down: '<path d="M12 20 3 8h18z"/>', left: '<path d="M4 12l12-9v18z"/>', right: '<path d="M20 12 8 3v18z"/>'
+};
+export const gico = k => `<svg class="gi" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${GI[k] || GI.flag}</svg>`;
+export const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+export const closeBoards = () => document.querySelectorAll('.lb.open').forEach(l => { l.classList.remove('open'); l.querySelector('.lbchip').setAttribute('aria-expanded', 'false'); });
+document.addEventListener('pointerdown', e => {
+  document.querySelectorAll('.lb.open').forEach(l => { if (!l.contains(e.target)) closeBoards(); });
+});
+export const ago = ts => {
+  const s = (Date.now() - ts) / 1000;
+  return s < 60 ? 'just now' : s < 3600 ? (s / 60 | 0) + 'm ago' : s < 86400 ? (s / 3600 | 0) + 'h ago' : (s / 86400 | 0) + 'd ago';
+};
+
+const mem = {};   // in-memory copy; keeps everything working when browser storage is blocked
+export const store = {
+  get(k) {
+    if (k in mem) return mem[k];
+    let v = null;
+    try { const raw = localStorage.getItem('mgs:' + k); v = raw == null ? null : JSON.parse(raw); } catch (e) {}
+    return (mem[k] = v);
+  },
+  set(k, v) { mem[k] = v; try { localStorage.setItem('mgs:' + k, JSON.stringify(v)); } catch (e) {} }
+};
+
+export const io = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (e.isIntersecting && e.intersectionRatio >= .6) activate(slides.find(s => s.el === e.target));
+  });
+}, { root: feed, threshold: [.6] });
+
+export function addSlide(def) {
+  const n = ++shared.created; shared.lastDef = def;
+  const el = document.createElement('section'); el.className = 'slide';
+  el.innerHTML = `<div class="card" style="--g1:${def.c1};--g2:${def.c2}">
+    <div class="hud"><div class="ttl"><b>${def.name}</b><small>#${n}</small></div>
+      <div class="stat"><span class="score"></span><span class="meta"><span class="info"></span><span class="best"></span></span></div></div>
+    <div class="stage"></div>
+    <div class="overlay"><div class="ico"></div><h2></h2><p></p><div class="cta"></div>
+      <div class="tip"><span class="t-touch">Swipe up for the next game</span><span class="t-key">Scroll or use the arrow buttons for the next game \u00b7 Space to play</span></div></div>
+    <div class="lb">
+      <button class="lbchip" aria-label="Leaderboard" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg><span class="top1"></span></button>
+      <div class="lbp" role="dialog" aria-label="Leaderboard"></div>
+    </div>
+    <div class="rail">
+      <button class="act like" aria-label="Like" aria-pressed="false"><span class="ib"><svg viewBox="0 0 24 24"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/></svg></span><span class="lbl">Like</span></button>
+      <button class="act dislike" aria-label="Dislike" aria-pressed="false"><span class="ib"><svg viewBox="0 0 24 24"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/></svg></span><span class="lbl">Dislike</span></button>
+      <button class="act cmt" aria-label="Comments"><span class="ib"><svg viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></span><span class="lbl">Comment</span></button>
+    </div>
+    <div class="backdrop"></div>
+    <div class="sheet" role="dialog" aria-label="Comments">
+      <div class="sh-head"><span>Comments<span class="cc"></span></span><button class="x" aria-label="Close comments">\u00d7</button></div>
+      <div class="clist"></div>
+      <form class="cform"><input type="text" maxlength="300" placeholder="Add a comment\u2026" aria-label="Add a comment" autocomplete="off"><button class="post" type="submit" disabled>Post</button></form>
+    </div>
+  </div>`;
+  feed.appendChild(el);
+  const q = s => el.querySelector(s);
+  const scoreEl = q('.score'), infoEl = q('.info'), bestEl = q('.best'), ov = q('.overlay');
+  const icoEl = q('.ico'), h2 = q('h2'), pEl = q('.overlay p'), cta = q('.cta'), stage = q('.stage');
+  const metrics = def.metrics || [{ lower: def.lower, fmt: def.fmt, board: def.board, key: def.key }];   // some games keep more than one leaderboard (time and score)
+  const keyOf = m => m.key || def.name;
+  const fmt = (v, m = metrics[0]) => m.fmt ? m.fmt(v) : String(v);
+  let tab = 0;
+  const showBest = () => {
+    bestEl.textContent = metrics.map(m => { const b = store.get(keyOf(m)); return b == null ? '' : (metrics.length > 1 ? m.label + ' ' : 'Best ') + fmt(b, m); }).filter(Boolean).join(' \u00b7 ');
+    refreshBoard();
+  };
+
+  const S = { el, def, playing: false, doneAt: 0 };
+  const ctx = S.ctx = {
+    stage, onSpace: null,
+    setScore: v => { scoreEl.textContent = v; },
+    setInfo: t => { infoEl.textContent = t; },
+    setInfoHtml: h => { infoEl.innerHTML = h; },
+    live: v => { S.liveScore = v; refreshBoard(); },   // numeric score of the run in progress, shown live on the leaderboard
+    finish(r) {
+      S.playing = false; ctx.onSpace = null; S.doneAt = performance.now(); S.liveScore = null;
+      store.set('runs:' + def.name, (store.get('runs:' + def.name) || 0) + 1); store.set('last:' + def.name, Date.now());
+      let nb = false; const places = [], vals = [r.score, r.score2];
+      metrics.forEach((m, k) => {
+        const v = vals[k]; if (v == null) return;
+        const pre = metrics.length > 1 ? m.label + ': ' : '';
+        if (beats(v, store.get(keyOf(m)), m)) {                                  // only ever replaced by a better score
+          store.set(keyOf(m), v); nb = true;
+          const rank = boardRows(m).findIndex(x => x.you) + 1;
+          if (rank <= 5) places.push(pre + (rank === 1 ? 'You took 1st place!' : 'You placed #' + rank + ' on the leaderboard!'));
+        } else places.push(pre + 'Your best of ' + fmt(store.get(keyOf(m)), m) + ' stays on the board.');
+      });
+      showBest(); const place = places.join(' ');
+      icoEl.innerHTML = gico(nb ? 'trophy' : def.icon); h2.textContent = r.title;
+      pEl.textContent = [nb ? 'New best!' : '', place, r.detail || ''].filter(Boolean).join(' '); cta.textContent = 'Tap to play again';
+      ov.classList.remove('hide');
+    }
+  };
+  S.inst = def.make(ctx);
+  S.start = () => {
+    if (S.playing || (S.doneAt && performance.now() - S.doneAt < 450)) return;
+    S.playing = true; S.liveScore = null; ov.classList.add('hide'); ctx.onSpace = null; S.inst.begin();
+  };
+  S.halt = () => { S.inst.halt(); S.playing = false; ctx.onSpace = null; S.liveScore = null; };
+  S.reset = () => {
+    S.halt(); stage.innerHTML = ''; S.doneAt = 0;
+    ctx.setScore(metrics[0].lower ? '\u2014' : 0); ctx.setInfo(''); showBest(); if (S.refreshRail) S.refreshRail();
+    icoEl.innerHTML = gico(def.icon); h2.textContent = def.name; pEl.textContent = def.desc; cta.textContent = 'Tap to play';
+    ov.classList.remove('hide');
+  };
+  /* social: like / dislike / comments (kept in this browser only) */
+  const card = q('.card'), likeBtn = q('.like'), dislikeBtn = q('.dislike'), cmtBtn = q('.cmt');
+  const clist = q('.clist'), cform = q('.cform'), cinput = q('.cform input'), post = q('.post');
+  const comments = () => { const c = store.get('comments:' + def.name); return Array.isArray(c) ? c : []; };
+  function refreshRail() {
+    const r = store.get('react:' + def.name), n = comments().length;
+    likeBtn.classList.toggle('on', r === 'up'); likeBtn.setAttribute('aria-pressed', r === 'up');
+    dislikeBtn.classList.toggle('on', r === 'down'); dislikeBtn.setAttribute('aria-pressed', r === 'down');
+    likeBtn.querySelector('.lbl').textContent = r === 'up' ? '1' : 'Like';
+    cmtBtn.querySelector('.lbl').textContent = n || 'Comment';
+    q('.cc').textContent = n ? n : '';
+  }
+  S.refreshRail = refreshRail;
+
+  /* leaderboard: sample scores plus this viewer's own best */
+  const lb = q('.lb'), lbChip = q('.lbchip'), lbPanel = q('.lbp'), top1 = q('.top1');
+  const beats = (a, b, m = metrics[0]) => b == null || (m.lower ? a < b : a > b);
+  function boardRows(m = metrics[0]) {
+    // One "Player" row: the saved high score. It is never replaced by a worse run; a run in
+    // progress only takes the row over (tagged LIVE) while it is actually beating the high score.
+    const best = store.get(keyOf(m)), live = m === metrics[0] ? S.liveScore : null;
+    const rows = m.board.map(r => ({ ...r }));
+    if (live != null && beats(live, best, m)) rows.push({ n: 'Player', s: live, you: true, live: true });
+    else if (best != null) rows.push({ n: 'Player', s: best, you: true });
+    return rows.sort((a, b) => m.lower ? a.s - b.s : b.s - a.s);
+  }
+  function refreshBoard() {
+    const m = metrics[tab], rows = boardRows(m), first = boardRows(metrics[0])[0];
+    top1.textContent = first.n + ' \u00b7 ' + fmt(first.s);
+    lbPanel.textContent = '';
+    lbPanel.appendChild(mk('div', 'lbh', 'Top 5 \u00b7 ' + def.name));
+    if (metrics.length > 1) {                                                    // time / score tabs
+      const tabs = mk('div', 'lbtabs');
+      metrics.forEach((mm, k) => { const b = mk('button', k === tab ? 'on' : '', mm.label); b.type = 'button'; b.addEventListener('click', e => { e.stopPropagation(); tab = k; refreshBoard(); }); tabs.appendChild(b); });
+      lbPanel.appendChild(tabs);
+    }
+    rows.slice(0, 5).forEach((r, i) => {
+      const row = mk('div', 'lbr r' + (i + 1) + (r.you ? ' you' : ''));
+      const nm = mk('span', 'nm', r.n); if (r.live) nm.append(mk('span', 'lv', 'LIVE'));
+      row.append(mk('span', 'rk', i + 1), nm, mk('span', 'sc', fmt(r.s, m)));
+      lbPanel.appendChild(row);
+    });
+    const liveRank = rows.findIndex(r => r.live) + 1, rank = rows.findIndex(r => r.you && !r.live) + 1;
+    if (liveRank > 5) lbPanel.appendChild(mk('div', 'lbme', `Playing now: ${fmt(rows[liveRank - 1].s, m)} \u00b7 rank #${liveRank}`));
+    if (rank > 5) lbPanel.appendChild(mk('div', 'lbme', `Your best: ${fmt(rows[rank - 1].s, m)} \u00b7 rank #${rank}`));
+    if (S.liveScore != null && !liveRank && tab === 0) lbPanel.appendChild(mk('div', 'lbme', `This run: ${fmt(S.liveScore)}`));
+    lbPanel.appendChild(mk('div', 'lbn', 'Sample scores. Your best is saved on this device.'));
+  }
+  lbChip.addEventListener('click', () => {
+    const open = !lb.classList.contains('open'); closeBoards();
+    if (open) { lb.classList.add('open'); lbChip.setAttribute('aria-expanded', 'true'); }
+  });
+  const syncAll = () => slides.forEach(s => { if (s.def === def) s.refreshRail(); });
+  function react(kind) { store.set('react:' + def.name, store.get('react:' + def.name) === kind ? null : kind); syncAll(); }
+  function renderComments() {
+    clist.textContent = '';
+    const list = comments();
+    if (!list.length) {
+      const e = document.createElement('div'); e.className = 'cempty'; e.textContent = 'No comments yet. Be the first!'; clist.appendChild(e); return;
+    }
+    list.slice().reverse().forEach(c => {
+      const row = document.createElement('div'); row.className = 'crow';
+      const av = document.createElement('div'); av.className = 'av'; av.textContent = 'P';
+      const body = document.createElement('div'); body.className = 'cbody';
+      const meta = document.createElement('div'); meta.className = 'cmeta'; meta.textContent = 'Player \u00b7 ' + ago(c.ts);
+      const txt = document.createElement('div'); txt.className = 'ctext'; txt.textContent = c.t;
+      const del = document.createElement('button'); del.className = 'cdel'; del.type = 'button'; del.textContent = 'Delete';
+      del.addEventListener('click', () => { store.set('comments:' + def.name, comments().filter(x => x.id !== c.id)); renderComments(); syncAll(); });
+      body.append(meta, txt, del); row.append(av, body); clist.appendChild(row);
+    });
+  }
+  S.openComments = () => {
+    if (openSlide) openSlide.closeComments();
+    if (S.playing) S.reset();            // a run can't continue behind the comment sheet
+    openSlide = S; renderComments(); card.classList.add('cm-open'); feed.style.overflowY = 'hidden';
+    if (matchMedia('(hover:hover)').matches) cinput.focus();
+  };
+  S.closeComments = () => {
+    card.classList.remove('cm-open'); cinput.blur(); feed.style.overflowY = '';
+    if (openSlide === S) openSlide = null;
+  };
+  likeBtn.addEventListener('click', () => react('up'));
+  dislikeBtn.addEventListener('click', () => react('down'));
+  cmtBtn.addEventListener('click', S.openComments);
+  q('.x').addEventListener('click', S.closeComments);
+  q('.backdrop').addEventListener('click', S.closeComments);
+  cinput.addEventListener('input', () => { post.disabled = !cinput.value.trim(); });
+  cform.addEventListener('submit', e => {
+    e.preventDefault();
+    const t = cinput.value.trim(); if (!t) return;
+    const list = comments();
+    list.push({ id: Date.now() + '-' + Math.random().toString(36).slice(2, 6), t: t.slice(0, 300), ts: Date.now() });
+    store.set('comments:' + def.name, list.slice(-200));
+    cinput.value = ''; post.disabled = true; renderComments(); clist.scrollTop = 0; syncAll();
+  });
+
+  ov.addEventListener('click', S.start);
+  slides.push(S);
+  S.reset();
+  io.observe(el);
+}
+
+function addBatch() {
+  const order = GAMES.slice();
+  if (shared.created > 0) { shuffle(order); if (order[0] === shared.lastDef) order.push(order.shift()); }
+  order.forEach(addSlide);
+}
+
+function activate(s) {
+  if (!s || shared.cur === s) return;
+  if (shared.cur) shared.cur.halt();
+  closeBoards();
+  shared.cur = s; s.reset(); shared.idx = slides.indexOf(s);
+  if (shared.idx >= slides.length - 3) addBatch();   // endless feed
+  upBtn.disabled = shared.idx === 0;
+}
+
+function go(d) {
+  if (openSlide) openSlide.closeComments();
+  const i = shared.idx + d;
+  if (i < 0 || i >= slides.length) return;
+  feed.scrollTo({ top: i * feed.clientHeight, behavior: 'smooth' });
+}
+
+/* desktop: arrow buttons, keys, wheel. mobile: native swipe via scroll-snap */
+upBtn.addEventListener('click', () => { go(-1); upBtn.blur(); });
+downBtn.addEventListener('click', () => { go(1); downBtn.blur(); });
+
+addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key;
+  if (k === 'Escape') closeBoards();
+  if (shared.view !== 'feed') return;
+  if (k === 'Escape' && openSlide) { e.preventDefault(); openSlide.closeComments(); return; }
+  if (e.target.closest && e.target.closest('input,textarea')) return;   // typing a comment
+  // arrows belong to the games and no longer change slides. Stop them scrolling the feed too, except while a platformer is
+  // running: Phaser ignores any key press that was already default-prevented, and it blocks the scrolling itself.
+  if ((k === 'ArrowUp' || k === 'ArrowDown') && !(shared.cur && shared.cur.playing && shared.cur.def.pubId)) e.preventDefault();
+  if (k === 'PageDown' || k === 'j') { e.preventDefault(); go(1); }
+  else if (k === 'PageUp' || k === 'k') { e.preventDefault(); go(-1); }
+  else if ((k === ' ' || k === 'Enter') && shared.cur && !openSlide && !(e.target.closest && e.target.closest('.nav,.rail'))) {
+    e.preventDefault(); if (e.repeat) return;
+    if (shared.cur.playing) { shared.cur.ctx.onSpace && shared.cur.ctx.onSpace(); } else shared.cur.start();
+  }
+});
+
+let busy = false, lastWheel = 0;
+feed.addEventListener('wheel', e => {
+  if (openSlide) return;   // let the comment list scroll
+  e.preventDefault(); lastWheel = Date.now();
+  if (busy || Math.abs(e.deltaY) < 8) return;
+  busy = true; go(e.deltaY > 0 ? 1 : -1);
+  const release = () => { if (Date.now() - lastWheel > 100) busy = false; else setTimeout(release, 60); };
+  setTimeout(release, 550);
+}, { passive: false });
+
