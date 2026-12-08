@@ -60,6 +60,7 @@ If a server is already running on the port, a second start prints "already runni
 |---|---|
 | `npm run server:seed` | Adds 20 fake players with scores, play history, friendships, profile looks (a few have Premium and use premium looks) and recorded runs (short sample clips, some public, some friends-only, a few private), so search, friends, leaderboards, profiles and Watch runs have something to show. Running it again also gives looks to fake players from an earlier seed. |
 | `npm run server:seed -- --with <username>` | Also connects the fake players to your account: three become your friends and three send you friend requests. Sign up in the app first. |
+| `npm run server:samples` | Remakes the sample recorded-run clips the seed uses (`server/scripts/sample-runs`), recording them in headless Chrome. Needs Chrome installed (set `CHROME_PATH` if it isn't found). Only needed to change the clips. |
 | `npm run server:seed -- --reset` | Removes all fake players and the test account, with their scores and friendships. |
 
 To log in as a fake player, use `<name in lower case>@seed.mgs.test` with the password `password123`, for example `novafox@seed.mgs.test`. The seed also makes a **Premium test account**: `test@gmail.com` / `12345678` (username PremiumTester), already friends with NovaFox, Mochi and LunaByte. Use it to try premium looks and the 3-recording limit. Seeding works while the server is running. Never seed a real deployment.

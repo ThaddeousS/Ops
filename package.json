@@ -13,12 +13,14 @@
     "server:dev": "npm --prefix server run dev",
     "server:test": "npm --prefix server test",
     "server:seed": "npm --prefix server run seed --",
+    "server:samples": "node server/scripts/make-sample-runs.js",
     "postinstall": "npm --prefix server install"
   },
   "devDependencies": {
     "css-loader": "^7.1.5",
     "html-webpack-plugin": "^5.6.8",
     "mini-css-extract-plugin": "^2.10.2",
+    "puppeteer-core": "^26.0.0",
     "terser-webpack-plugin": "^5.6.1",
     "webpack": "^5.113.0",
     "webpack-cli": "^7.3.2"
