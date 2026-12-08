@@ -12,6 +12,7 @@ const fromHash = () => {                                  // -> [view, argument]
   const h = location.hash, m = /^#build-([a-z]+?)(-blank)?(-auto)?$/.exec(h), su = /^#setup-([a-z]+)$/.exec(h), e = /^#edit-([a-z0-9]+)$/.exec(h), g = /^#game-([a-z0-9]+)$/.exec(h), pr = /^#player-([A-Za-z0-9_]{3,20})$/.exec(h);
   if (g) { const fp = shared.friendPub, pb = getPubs().find(x => x.id === g[1]) || (fp && fp.id === g[1] ? fp : null); if (pb) return ['platformer', pb.mode, null, pb.id]; }
   if (pr) return ['player', pr[1]];
+  if (h === '#profile-edit') return ['editprofile'];
   if (e) { const dr = getDrafts().find(x => x.id === e[1]); if (dr) return ['platformer', dr.mode, dr.id]; }
   if (h === '#play') return ['feed']; if (h === '#create') return ['create']; if (h === '#create-platformer') return ['direction']; if (h === '#create-puzzle') return ['puzzle']; if (h === '#create-tiles') return ['tiles']; if (h === '#create-static') return ['template', 'static']; if (h === '#create-maze') return ['template', 'maze']; if (su && MODES.includes(su[1]) && su[1] !== 'static') return ['setup', su[1]];
   if (m && MODES.includes(m[1])) return ['platformer', m[1], null, null, !!m[2], m[3] ? 'auto' : 'manual'];
@@ -21,7 +22,18 @@ document.getElementById('homeBtn').addEventListener('click', () => {   // from a
   if (shared.view === 'platformer' && shared.curPub && shared.curPub.by) show('player', shared.curPub.by); else show('home');
 });
 initStore().then(() => {                                  // player data first (server, or this browser when offline)
-  addEventListener('hashchange', () => { const [v, a, id, pid, bl, sc] = fromHash(); if (v !== shared.view || (v === 'player' && a !== shared.playerName) || (v === 'setup' && a !== setupMode) || (v === 'template' && a !== templateMode) || (v === 'platformer' && (a !== shared.scrollMode || (!!bl && !shared.curDraft.id) !== curBlank || (!shared.curDraft.id && !pid && a !== 'static' && a !== 'maze' && sc !== curScroll) || (id || null) !== shared.curDraft.id || (pid || null) !== (shared.curPub && shared.curPub.id || null)))) show(v, a, true, id, pid, bl, sc); });
+  addEventListener('hashchange', async () => {
+    // leaving the Edit profile page with unapplied changes (browser back, a changed address): stay, and ask first
+    const g = shared.leaveGuard;
+    if (g && shared.view === 'editprofile' && location.hash !== '#profile-edit' && g.dirty()) {
+      const target = location.hash;
+      history.pushState(null, '', '#profile-edit');                     // back on the page while asking (pushState fires no hashchange)
+      if (g.busy() || !await g.confirm()) return;
+      shared.leaveGuard = null;
+      location.hash = target;                                          // go on: this runs again, now without the check
+      return;
+    }
+    const [v, a, id, pid, bl, sc] = fromHash(); if (v !== shared.view || (v === 'player' && a !== shared.playerName) || (v === 'setup' && a !== setupMode) || (v === 'template' && a !== templateMode) || (v === 'platformer' && (a !== shared.scrollMode || (!!bl && !shared.curDraft.id) !== curBlank || (!shared.curDraft.id && !pid && a !== 'static' && a !== 'maze' && sc !== curScroll) || (id || null) !== shared.curDraft.id || (pid || null) !== (shared.curPub && shared.curPub.id || null)))) show(v, a, true, id, pid, bl, sc); });
   syncPubGames();
   backfillScores(GAMES);                                  // put bests this player already had on the leaderboards
   const [v, a, id, pid, bl, sc] = fromHash(); show(v, a, true, id, pid, bl, sc);

@@ -4,6 +4,7 @@ import { ago, gico, mk } from '../feed.js';
 import { store, storeMode, getAccount, logOut } from '../store.js';
 import { fetchBoards, getFriends, searchPlayers, addFriend, acceptFriend, removeFriend, isOnlineNow } from '../social.js';
 import { openAccount } from '../account.js';
+import { applyLook, lookOf, myLook, paintBadge, paintBg } from './looks.js';
 import { FRIENDS, FRIEND_GAMES, avatar, bestOf, fmtScore, friendTile, grad, hasPlayed, home, madeTile, rankOf, runsOf, section, tile, toast } from './helpers.js';
 import { deleteDraft, deletePub, getDrafts, getPubs } from '../storage.js';
 import { show } from '../view.js';
@@ -94,9 +95,10 @@ function profileCard(played, online, acct) {
   if (online) {                                    // accounts need the server
     const btns = mk('div', 'pbtns');
     if (acct) {
-      const out = mk('button', 'pbtn', 'Log out'); out.type = 'button';
+      const edit = mk('button', 'pbtn', 'Edit'), out = mk('button', 'pbtn', 'Log out'); edit.type = out.type = 'button';
+      edit.addEventListener('click', () => show('editprofile'));
       out.addEventListener('click', () => { out.disabled = true; out.textContent = 'Logging out\u2026'; logOut(); });
-      btns.append(out);
+      btns.append(edit, out);
     } else {
       const li = mk('button', 'pbtn main', 'Log in'), su = mk('button', 'pbtn', 'Sign up'); li.type = su.type = 'button';
       li.addEventListener('click', () => openAccount('login')); su.addEventListener('click', () => openAccount('signup'));
@@ -112,6 +114,7 @@ function profileCard(played, online, acct) {
     const s = mk('div', 'pst'); s.append(mk('b', null, v), mk('span', null, t)); stats.appendChild(s);
   });
   prof.append(top, stats);
+  applyLook(prof, av, myLook());                    // background and badge chosen on the Edit profile page
   return prof;
 }
 
@@ -184,11 +187,14 @@ function friendsSection(onFriends) {
   const card = (p, sub, ...btns) => {
     const c = mk('div', 'fcard'), nm = mk('div', 'fname'), acts = mk('div', 'facts');
     nm.append(mk('b', null, p.username), sub); acts.append(...btns);
-    c.append(avatar({ n: p.username, c: p.color }, 'fav ' + (isOnlineNow(p.lastSeen) ? 'online' : 'offline')), nm, acts);
+    const av = avatar({ n: p.username, c: p.color }, 'fav ' + (isOnlineNow(p.lastSeen) ? 'online' : 'offline'));
+    const look = lookOf(p.look, p.premium === true);          // their card background and badge, as on their profile
+    paintBg(c, look.bg); paintBadge(av, look.badge);
+    c.append(av, nm, acts);
     return c;
   };
   const link = (c, p) => {                          // a friend's card opens their profile (its buttons still work on their own)
-    c.classList.add('link'); c.tabIndex = 0; c.setAttribute('role', 'button'); c.setAttribute('aria-label', 'Open ' + p.username + '’s profile');
+    c.classList.add('link'); c.tabIndex = 0; c.setAttribute('role', 'button'); c.setAttribute('aria-label', 'Open ' + p.username + '\u2019s profile');
     c.addEventListener('click', () => show('player', p.username));
     c.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target === c) show('player', p.username); });
     return c;

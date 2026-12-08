@@ -47,7 +47,7 @@ test('sign up keeps the guest data and returns a session', async () => {
   await call('PUT', '/api/kv/' + encodeURIComponent('runs:Stack'), { id: G(1), body: { value: 9 } });
   const token = await signUp(1, 'NovaFox');
   const me = await call('GET', '/api/me', { token });
-  assert.deepStrictEqual(me.body.account, { username: 'NovaFox', email: 'novafox@example.com', color: me.body.account.color });
+  assert.deepStrictEqual(me.body.account, { username: 'NovaFox', email: 'novafox@example.com', color: me.body.account.color, premium: false });
   assert.strictEqual(me.body.kv['runs:Stack'], 9);
   // the old guest id now belongs to an account and can't be used as a guest
   const asGuest = await call('GET', '/api/me', { id: G(1) });
@@ -193,6 +193,7 @@ test('profiles: friends and yourself only; stats, ranked scores, published level
   await call('PUT', '/api/published/pp1', { token: pete, body: { id: 'pp1', name: 'Pete Peak', mode: 'static', W: 800, H: 600, player: { fx: .5, fy: .5 }, level: [{ kind: 'collectable', pts: 100 }] } });
   await call('POST', '/api/scores', { token: pete, body: { scores: [{ board: 'Pete Peak|score', value: 1100 }] } });
   await call('PUT', '/api/drafts/pd1', { token: pete, body: { id: 'pd1', name: 'secret', level: [] } });
+  await call('PUT', '/api/kv/profile', { token: pete, body: { value: { bg: 'ocean', badge: 'gold' } } });
 
   assert.strictEqual((await call('GET', '/api/players/PixelPete', { token: rook })).status, 403);      // not friends yet
   assert.strictEqual((await call('GET', '/api/players/PixelPete', { id: G(82) })).status, 403);        // guests can't
@@ -207,6 +208,13 @@ test('profiles: friends and yourself only; stats, ranked scores, published level
   assert.deepStrictEqual(p.scores.Stack, { value: 999, rank: 1, lower: false });
   assert.deepStrictEqual(p.published.map((r) => r.id), ['pp1']);                           // published only: drafts stay private
   assert.ok(!('email' in p) && !('id' in p));
+  assert.deepStrictEqual(p.look, { bg: 'ocean', badge: 'gold' });
+  assert.strictEqual(p.premium, false);
+  const fl = (await call('GET', '/api/friends', { token: rook })).body.friends.find((f) => f.username === 'PixelPete');   // the friends list cards show it too
+  assert.deepStrictEqual([fl.look, fl.premium], [{ bg: 'ocean', badge: 'gold' }, false]);
+  db.setPremium(db.userByUsername('PixelPete').id, true);                                 // (only the seed script does this for now)
+  assert.strictEqual((await call('GET', '/api/players/PixelPete', { token: rook })).body.premium, true);
+  assert.strictEqual((await call('GET', '/api/me', { token: pete })).body.account.premium, true);                         // card background and badge from the Edit profile page
   assert.strictEqual((await call('GET', '/api/players/PixelPete', { token: pete })).body.relation, 'self');
   assert.strictEqual((await call('GET', '/api/players/PixelPete', { token: nova })).status, 403);
 });

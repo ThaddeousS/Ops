@@ -4,6 +4,9 @@
 //   npm run seed -- --with <username> also make them friends with your account and send it requests
 //   npm run seed -- --reset           remove every fake player (and their scores and friendships)
 //
+// Each fake player also gets a random profile look (card background and avatar badge); a few have Premium
+// (see PREMIUM) and use premium looks.
+//
 // Fake players use emails ending in @seed.mgs.test and the password "password123", so you can
 // also log in as any of them, e.g. novafox@seed.mgs.test. Safe to run while the server is running.
 const path = require('path');
@@ -31,6 +34,25 @@ const NAMES = ['NovaFox', 'Mochi', 'LunaByte', 'Zed', 'Ghosty', 'PixelPete', 'Qu
   'Biscuit', 'Waffles', 'Jinx', 'Pebble', 'Rocket_Rae', 'Kiwi', 'Echo_Eli', 'Marble', 'Nimbus', 'Tofu_Tim'];
 // how recently each one was around: most online now or today, a few gone for days
 const SEEN_MIN = [0, 1, 2, 0, 45, 130, 300, 600, 1, 900, 1500, 2880, 30, 4320, 0, 200, 7200, 75, 10080, 2];
+
+// profile looks (ids from src/js/home/looks.js in the app). Premium players get at least one premium item.
+const LOOKS = {
+  freeBg: ['default', 'ocean', 'forest', 'ember', 'grape', 'slate'],
+  premiumBg: ['starry', 'waves', 'confetti', 'sunrise'],
+  freeBadge: ['none', 'gold', 'mint', 'sky', 'rose'],
+  premiumBadge: ['crown', 'flame', 'rainbow', 'royal'],
+};
+const PREMIUM = ['NovaFox', 'LunaByte', 'Rocket_Rae', 'Nimbus', 'Comet', 'Jinx'];   // these have Premium unlocked
+const pick = (list) => list[crypto.randomInt(list.length)];
+function randomLook(premium) {
+  if (!premium) return { bg: pick(LOOKS.freeBg), badge: pick(LOOKS.freeBadge) };
+  const both = crypto.randomInt(3) > 0;          // usually premium background and badge; sometimes just one of them
+  const bgFirst = crypto.randomInt(2) === 0;
+  return {
+    bg: both || bgFirst ? pick(LOOKS.premiumBg) : pick(LOOKS.freeBg),
+    badge: both || !bgFirst ? pick(LOOKS.premiumBadge) : pick(LOOKS.freeBadge),
+  };
+}
 
 const rand = (a, b) => a + crypto.randomInt(1e6) / 1e6 * (b - a);
 const score = (best, typical, lower, skill) => {      // skill 0..1: 1 = near the best possible
@@ -74,6 +96,16 @@ async function main() {
       });
     });
 
+    // profile looks (card background and avatar badge) and Premium. Also given to fake players from an earlier
+    // seed that have no look yet; a look someone picked by logging in as a fake player is kept.
+    let looks = 0;
+    Object.entries(ids).forEach(([name, id]) => {
+      const premium = PREMIUM.includes(name);
+      db.setPremium(id, premium);
+      if (db.getAll(id).kv.profile) return;
+      db.setKv(id, 'profile', randomLook(premium)); looks++;
+    });
+
     // friendships among the fake players: a few accepted, a few still pending
     const names = Object.keys(ids);
     const link = (a, b, accept) => {
@@ -106,6 +138,7 @@ async function main() {
     }
 
     console.log(`Added ${added} fake players (${names.length} in total). Log in as any of them with <name>@${DOMAIN} / ${PASSWORD}.`);
+    if (looks) console.log(`Gave ${looks} fake players a profile look (${PREMIUM.join(', ')} have Premium, so theirs can use premium items).`);
     console.log('Try searching for: nova, mo, pixel, rocket, tofu');
   } finally {
     db.close();

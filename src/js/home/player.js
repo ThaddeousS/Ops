@@ -10,6 +10,7 @@ import { draftThumb } from './page.js';
 import { cleanRec } from '../storage.js';
 import { show } from '../view.js';
 import { dirOf } from '../picker.js';
+import { applyLook, lookOf } from './looks.js';
 
 shared.playerName = null;                          // whose profile is showing
 shared.friendPub = null;                           // a friend's level being played (its record, with .by = their username)
@@ -61,6 +62,7 @@ function page(p) {
     const s = mk('div', 'pst'); s.append(mk('b', null, v), mk('span', null, t)); stats.appendChild(s);
   });
   prof.append(top, stats);
+  applyLook(prof, av, lookOf(p.look, p.premium === true));              // their chosen background and badge (unknown or locked ones fall back to plain)
   wrap.appendChild(prof);
 
   const games = (p.published || []).map(cleanRec).filter(Boolean);

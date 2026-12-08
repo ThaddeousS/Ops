@@ -35,7 +35,7 @@ function createApp({ db, staticDir, corsOrigin = '*', bodyLimit = '2mb', authLim
   app.use('/api', express.json({ limit: bodyLimit }));
 
   const fail = (res, status, error, extra = {}) => res.status(status).json({ error, ...extra });
-  const account = (p) => (p.kind === 'user' ? { username: p.username, email: p.email, color: p.color } : null);
+  const account = (p) => (p.kind === 'user' ? { username: p.username, email: p.email, color: p.color, premium: p.premium === 1 } : null);
   const rateLimit = (req, res) => { if (limited(req.ip)) return true; fail(res, 429, 'Too many attempts. Try again in a few minutes.'); return false; };
 
   app.get('/api/health', (req, res) => res.json({ ok: true }));

@@ -21,7 +21,8 @@ CREATE TABLE IF NOT EXISTS players (
   pass_hash TEXT,
   color     TEXT NOT NULL,
   created   INTEGER NOT NULL,
-  last_seen INTEGER NOT NULL
+  last_seen INTEGER NOT NULL,
+  premium   INTEGER NOT NULL DEFAULT 0   -- Premium unlocked (premium profile looks). No subscription yet: only the seed script sets it
 );
 CREATE TABLE IF NOT EXISTS sessions (
   token_hash TEXT PRIMARY KEY,
@@ -77,6 +78,8 @@ function createDb(dataDir) {
   const db = new DatabaseSync(path.join(dataDir, 'mgs.db'));
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
   db.exec(SCHEMA);
+  // columns added after the first release (CREATE TABLE IF NOT EXISTS doesn't add them to an existing table)
+  if (!db.prepare('PRAGMA table_info(players)').all().some((c) => c.name === 'premium')) db.exec('ALTER TABLE players ADD COLUMN premium INTEGER NOT NULL DEFAULT 0');
 
   const q = {};
   const prep = (name, sql) => { q[name] = db.prepare(sql); };
@@ -88,6 +91,7 @@ function createDb(dataDir) {
   prep('touch', 'UPDATE players SET last_seen = ? WHERE id = ?');
   prep('upgrade', 'UPDATE players SET kind = \'user\', email = ?, username = ?, pass_hash = ? WHERE id = ? AND kind = \'guest\'');
   prep('kvAll', 'SELECT key, value FROM kv WHERE player_id = ?');
+  prep('kvGet', 'SELECT value FROM kv WHERE player_id = ? AND key = ?');
   prep('kvSet', 'INSERT INTO kv (player_id, key, value) VALUES (?, ?, ?) ON CONFLICT (player_id, key) DO UPDATE SET value = excluded.value');
   prep('kvDel', 'DELETE FROM kv WHERE player_id = ? AND key = ?');
   prep('recList', 'SELECT data FROM records WHERE player_id = ? AND list = ? ORDER BY seq DESC');
@@ -116,7 +120,13 @@ function createDb(dataDir) {
     try { const r = fn(...args); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; }
   };
   const pickColor = () => COLORS[crypto.randomInt(COLORS.length)];
-  const publicOf = (p) => ({ username: p.username, color: p.color, lastSeen: p.last_seen });
+  // what other players may see of a player: name, colour, last seen, and their profile look (card background and
+  // avatar badge ids, chosen on the Edit profile page; the client ignores unknown ids, and premium ones without premium)
+  const lookOf = (id) => {
+    const lk = parse((q.kvGet.get(id, 'profile') || {}).value);
+    return lk && typeof lk === 'object' ? { bg: String(lk.bg || '').slice(0, 24), badge: String(lk.badge || '').slice(0, 24) } : null;
+  };
+  const publicOf = (p) => ({ username: p.username, color: p.color, lastSeen: p.last_seen, look: lookOf(p.id), premium: p.premium === 1 });
 
   function ensureGuest(id) {
     let p = q.player.get(id);
@@ -165,6 +175,7 @@ function createDb(dataDir) {
     player: (id) => q.player.get(id) || null,
     ensureGuest,
     touch(id, at = Date.now()) { q.touch.run(at, id); },
+    setPremium(id, on) { db.prepare('UPDATE players SET premium = ? WHERE id = ?').run(on ? 1 : 0, id); },
     deletePlayer: (id) => db.prepare('DELETE FROM players WHERE id = ?').run(id).changes > 0,   // everything of theirs goes too (cascade)
     playersByEmailDomain: (domain) => db.prepare('SELECT * FROM players WHERE email LIKE ?').all('%@' + domain),
     register: tx((guestId, { email, username, passHash }) => {

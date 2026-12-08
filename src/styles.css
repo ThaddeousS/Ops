@@ -387,3 +387,49 @@ body.in-feed .homebtn{display:grid}
 .pback:hover{background:rgba(255,255,255,.16)}
 .pback svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .pinfo p.live{color:#3ddc84}
+
+/* profile looks: card backgrounds and avatar badges (home/looks.js), and the Edit profile page */
+.prof{position:relative;overflow:visible}
+.prof.lk .pst{background:rgba(0,0,0,.26)}
+.prof.lk .pinfo p{color:rgba(255,255,255,.82)}
+.pav{position:relative}
+.pring{position:absolute;inset:-.17em;border-radius:50%;pointer-events:none;   /* a band around the avatar: the middle is cut out so the letter and colour show */
+  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - .2em),#000 calc(100% - .19em));mask:radial-gradient(farthest-side,transparent calc(100% - .2em),#000 calc(100% - .19em))}
+.picon{position:absolute;z-index:1;width:.95em;height:.95em;line-height:0;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))}
+.picon svg{width:100%;height:100%;overflow:visible}
+.picon.top{left:50%;top:-.62em;transform:translateX(-50%) rotate(-8deg)}
+.picon.corner{right:-.32em;bottom:-.26em}
+.pav.mini{width:44px;height:44px;font-size:20px}
+.lkh{margin:6px 0 4px;font-size:26px}
+.lkp{margin:0 0 18px;color:var(--mute);font-size:14px}
+.lkgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px}
+.lkopt{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:8px 8px 10px;border:0;border-radius:16px;background:rgba(255,255,255,.06);color:var(--ink);cursor:pointer;text-align:left;font:inherit}
+.lkopt:hover{background:rgba(255,255,255,.11)}
+.lkopt.sel{box-shadow:0 0 0 3px #ffd23f}
+.lkopt:focus-visible{outline:3px solid rgba(255,210,63,.7);outline-offset:2px}
+.lksw{position:relative;display:grid;place-items:center;height:64px;border-radius:11px;background:rgba(255,255,255,.06)}
+.lksw .ptag{right:6px;bottom:6px;left:auto;top:auto}
+.lkl{font-size:13px;font-weight:800;padding:0 2px}
+.lkprem{font-size:11px;font-weight:700;color:#f5c542;padding:0 2px}
+.lkopt.locked .lksw{filter:saturate(.75)}
+.lkopt.locked .lkl{color:rgba(244,245,248,.75)}
+/* Edit profile: top bar with Back and Apply (stays in view), current-item tag, premium note, discard dialog */
+.lkbar{position:sticky;top:0;z-index:6;display:flex;justify-content:space-between;align-items:center;gap:12px;max-width:1040px;margin:0 auto;
+  padding:calc(12px + env(safe-area-inset-top)) 18px 12px;background:linear-gradient(var(--bg) 72%,rgba(11,13,18,0))}
+.lkbar .pback{margin:0}
+.lkbar + .hwrap{padding-top:4px}
+.lkapply{min-width:96px}
+.lkapply:disabled{background:rgba(255,255,255,.12);color:var(--mute);opacity:1}
+.lkapply.lockd{background:rgba(245,197,66,.18);color:#f5c542;box-shadow:inset 0 0 0 2px rgba(245,197,66,.55)}
+.lknote{margin:10px 2px 0;font-size:13px;font-weight:700;color:#f5c542}
+.lknote[hidden]{display:none}
+.lkcur{position:absolute;top:12px;left:12px;padding:2px 7px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;font-size:10px;font-weight:800;letter-spacing:.4px;text-transform:uppercase}
+.lkcur[hidden]{display:none}
+.lkopt.sel .lkcur{display:none}
+.lkdlg{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:18px;background:rgba(8,10,18,.6);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+/* profile looks on the small friend cards: background on the card, badge on the avatar (the online dot keeps the bottom-right corner) */
+.fcard.lk .fbtn.ghost{background:rgba(0,0,0,.22)}
+.fcard.lk .fname small:not(.live){color:rgba(255,255,255,.78)}
+.fcard.link.lk:hover,.fcard.link.lk:focus-visible{filter:brightness(1.12)}
+.fav .picon.corner{right:auto;left:-.34em;bottom:-.28em}
+.fav .picon.top{top:-.66em}

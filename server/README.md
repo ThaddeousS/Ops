@@ -17,7 +17,7 @@ To try it on a phone on the same network, open `http://<this-PC's-IP>:3000`. It 
 
 ## Test data
 
-`npm run server:seed` (from the repo root) adds 20 fake players: NovaFox, Mochi, LunaByte, Zed and others. Each has scores on the built-in games, play history, friendships with the other fake players, and a mix of online and offline times. That gives search, friends and leaderboards something to show.
+`npm run server:seed` (from the repo root) adds 20 fake players: NovaFox, Mochi, LunaByte, Zed and others. Each has scores on the built-in games, play history, friendships with the other fake players, a mix of online and offline times, and a random profile look (card background and avatar badge). NovaFox, LunaByte, Rocket_Rae, Nimbus, Comet and Jinx have Premium, so their looks can use premium items. Running the seed again gives a look to fake players from an earlier seed that don't have one. That gives search, friends and leaderboards something to show.
 
 - `npm run server:seed -- --with <your username>`: also makes NovaFox, Mochi and LunaByte your friends, and has Zed, Ghosty and Kiwi send you friend requests. Sign up in the app first.
 - `npm run server:seed -- --reset`: removes every fake player, with their scores and friendships.
@@ -78,9 +78,9 @@ Every route except `/api/health` and `/api/auth/login` needs either `X-Player-Id
 
 | Method and path | Result |
 |---|---|
-| `GET /api/players?q=text` | up to 20 accounts whose username contains `text` (at least 2 characters), prefix matches first: `[{username, color, lastSeen, relation}]`. `relation` is `none`, `pending-out`, `pending-in` or `friends` |
-| `GET /api/friends` | `{friends: [{username, color, lastSeen, scores: {board: value}}], incoming: [...], outgoing: [...]}` |
-| `GET /api/players/:username` | `{username, color, lastSeen, relation, stats: {gamesTried, totalRuns, top5, firsts}, runs: {game: n}, scores: {board: {value, rank, lower}}, published: [level records]}`. Only for that player's friends and themselves (`403 not_friends` otherwise). Drafts are never included |
+| `GET /api/players?q=text` | up to 20 accounts whose username contains `text` (at least 2 characters), prefix matches first: `[{username, color, lastSeen, look, premium, relation}]`. `look` is their profile card background and badge ids (or null). `relation` is `none`, `pending-out`, `pending-in` or `friends`. |
+| `GET /api/friends` | `{friends: [{username, color, lastSeen, look, premium, scores: {board: value}}], incoming: [...], outgoing: [...]}` |
+| `GET /api/players/:username` | `{username, color, lastSeen, relation, look: {bg, badge} or null, premium, stats: {gamesTried, totalRuns, top5, firsts}, runs: {game: n}, scores: {board: {value, rank, lower}}, published: [level records]}`. Only for that player's friends and themselves (`403 not_friends` otherwise). Drafts are never included |
 | `POST /api/friends/:username` | `{relation}`. Sends a request; if they had already asked you, it accepts theirs instead |
 | `POST /api/friends/:username/accept` | `{relation: 'friends'}`, or 404 if there's no request |
 | `DELETE /api/friends/:username` | 204: declines a request, cancels your own, or unfriends |

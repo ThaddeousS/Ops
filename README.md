@@ -58,7 +58,7 @@ If a server is already running on the port, a second start prints "already runni
 
 | Command | What it does |
 |---|---|
-| `npm run server:seed` | Adds 20 fake players with scores, play history and friendships, so search, friends and leaderboards have something to show. |
+| `npm run server:seed` | Adds 20 fake players with scores, play history, friendships and profile looks (a few have Premium and use premium looks), so search, friends, leaderboards and profiles have something to show. Running it again also gives looks to fake players from an earlier seed. |
 | `npm run server:seed -- --with <username>` | Also connects the fake players to your account: three become your friends and three send you friend requests. Sign up in the app first. |
 | `npm run server:seed -- --reset` | Removes all fake players and their scores and friendships. |
 
