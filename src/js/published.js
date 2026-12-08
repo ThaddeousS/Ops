@@ -28,6 +28,7 @@ function pubDef(rec) {                                                          
             scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH, width: rec.W, height: rec.H },   // the level's own size, scaled to fit: same shape as in the editor
             physics: { default: 'matter', matter: { gravity: { y: rec.mode === 'maze' ? 0 : 1.1 }, debug: false } },
             input: { touch: true },                              // always listen for touch, whatever was detected at start
+            render: { preserveDrawingBuffer: true },             // so a recorded run (recorder.js) can copy the picture
             scene: {
               init() {
                 this.rec = rec;

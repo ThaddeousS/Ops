@@ -60,9 +60,9 @@ If a server is already running on the port, a second start prints "already runni
 |---|---|
 | `npm run server:seed` | Adds 20 fake players with scores, play history, friendships and profile looks (a few have Premium and use premium looks), so search, friends, leaderboards and profiles have something to show. Running it again also gives looks to fake players from an earlier seed. |
 | `npm run server:seed -- --with <username>` | Also connects the fake players to your account: three become your friends and three send you friend requests. Sign up in the app first. |
-| `npm run server:seed -- --reset` | Removes all fake players and their scores and friendships. |
+| `npm run server:seed -- --reset` | Removes all fake players and the test account, with their scores and friendships. |
 
-To log in as a fake player, use `<name in lower case>@seed.mgs.test` with the password `password123`, for example `novafox@seed.mgs.test`. Seeding works while the server is running. Never seed a real deployment.
+To log in as a fake player, use `<name in lower case>@seed.mgs.test` with the password `password123`, for example `novafox@seed.mgs.test`. The seed also makes a **Premium test account**: `test@gmail.com` / `12345678` (username PremiumTester), already friends with NovaFox, Mochi and LunaByte. Use it to try premium looks and the 3-recording limit. Seeding works while the server is running. Never seed a real deployment.
 
 ### Server tests
 
@@ -109,10 +109,17 @@ To test without a server, stop it and open `dist/index.html` as a file. The app 
 - **Same Wi-Fi:** run `npm start`, then open `http://<this PC's IP address>:3000` on the phone. Find the IP with `ipconfig` (Windows) or `ip addr` (Linux). Windows may ask whether to allow Node through the firewall; allow it on private networks.
 - **Phone emulation in Chrome:** open DevTools (F12) and turn on the device toolbar (Ctrl+Shift+M). After switching it on or off, reload the page (F5): a few touch-or-mouse choices are made once when the page loads.
 - **Anywhere else:** use a tunnel, as in the next section.
+- **Recording runs** needs the camera, which browsers only allow on HTTPS pages and on `localhost`. On the same Wi-Fi (`http://<IP>:3000`) Recorded play can't get the camera; use the tunnel's HTTPS address to test recording on a phone.
+
+### Recording runs
+
+Log in, open a game in the feed and tap **Recorded play** under Tap to play. Allow the camera and microphone. The run starts with a round camera preview and is recorded until it ends, at most 30 seconds. A dialog then plays the video back with Save to profile and Throw away. Free accounts keep 1 recording and Premium accounts keep 3 (`npm run server:seed` makes some fake players Premium); at the limit, Save asks which one to replace. Saved runs are listed on your profile and on your friends' view of it. Videos are stored as files in `server/data/videos`.
+
+In headless Chrome, start the browser with `--use-fake-ui-for-media-stream --use-fake-device-for-media-stream` to get a fake camera and microphone without a permission prompt.
 
 ### Automated checks
 
-`npm run server:test` covers the API. The page has no automated test suite. CLAUDE.md explains how to drive it headless with puppeteer-core and Chrome, including how to reach the level editor's game object and how to emulate phones without a reload.
+`npm run server:test` covers the API, recordings included. The page has no automated test suite. CLAUDE.md explains how to drive it headless with puppeteer-core and Chrome, including how to reach the level editor's game object and how to emulate phones without a reload.
 
 ## Share it over the internet (Cloudflare Tunnel)
 

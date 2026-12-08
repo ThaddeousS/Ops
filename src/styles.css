@@ -433,3 +433,41 @@ body.in-feed .homebtn{display:grid}
 .fcard.link.lk:hover,.fcard.link.lk:focus-visible{filter:brightness(1.12)}
 .fav .picon.corner{right:auto;left:-.34em;bottom:-.28em}
 .fav .picon.top{top:-.66em}
+
+/* ---- recorded runs (recorder.js): Recorded play button and camera preview on a feed slide, the save dialog, lists on profiles */
+.recplay{display:flex;align-items:center;gap:8px;margin-top:10px;padding:10px 20px;border-radius:999px;border:1.5px solid rgba(255,255,255,.45);background:rgba(0,0,0,.25);
+  color:#fff;font:inherit;font-weight:800;font-size:14px;cursor:pointer}
+.recplay:hover{background:rgba(0,0,0,.4)}
+.recplay:disabled{opacity:.6;cursor:default}
+.recplay svg{width:18px;height:18px;fill:#ff3b4f;stroke:none}
+.recbub{position:absolute;z-index:5;left:12px;bottom:calc(22px + env(safe-area-inset-bottom));width:92px;height:92px;border-radius:50%;overflow:hidden;
+  border:3px solid #fff;box-shadow:0 6px 18px rgba(0,0,0,.45);background:#111;pointer-events:none}
+.recbub video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.recpill{position:absolute;z-index:5;top:104px;left:12px;max-width:calc(100% - 90px);padding:6px 12px;border-radius:999px;background:rgba(0,0,0,.55);
+  color:#fff;font-size:12px;font-weight:700;pointer-events:none;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.recpill.live{background:#ff3b4f}
+.rcard{position:relative;width:min(calc(360px*var(--cz)),92vw);max-height:92dvh;overflow:auto}
+.rcard h2{font-size:calc(22px*var(--cz))}
+.rvid{display:block;width:100%;max-height:56dvh;margin:0 0 calc(16px*var(--cz));border-radius:calc(14px*var(--cz));background:#000;aspect-ratio:9/16;object-fit:contain}
+.rconfirm p{margin:0 0 calc(14px*var(--cz));color:#fff;font-weight:700}
+.cwb.ghost{border-color:transparent;color:var(--mute)}
+.rpick{text-align:left}
+.rpick h2,.rpick p{text-align:center}
+.rpick .rrow{margin-bottom:calc(8px*var(--cz))}
+.rrow{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:0;background:rgba(255,255,255,.06);border-radius:16px;padding:10px 14px;color:var(--ink);font:inherit}
+button.rrow{cursor:pointer}
+button.rrow:hover,.rmain:hover{background:rgba(255,255,255,.11)}
+.rlist .rrow{padding:0 14px 0 0}
+.rmain{display:flex;align-items:center;gap:12px;flex:1;min-width:0;padding:10px 14px;border:0;border-radius:16px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.rth{position:relative;width:48px;height:48px;border-radius:12px;display:grid;place-items:center;flex:none;color:#fff}
+.rth .gi{width:26px;height:26px;opacity:.55}
+.rplay{position:absolute;inset:0;display:grid;place-items:center}
+.rplay svg{width:24px;height:24px;fill:#fff;filter:drop-shadow(0 1px 3px rgba(0,0,0,.6))}
+.rtext{flex:1;min-width:0}
+.rtext b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rtext small{color:var(--mute);font-size:12px}
+.rgo{flex:none;font-weight:800;font-size:13px;color:#ffd23f}
+.rclose{position:absolute;top:calc(8px*var(--cz));right:calc(10px*var(--cz));width:calc(36px*var(--cz));height:calc(36px*var(--cz));border:0;border-radius:50%;
+  background:rgba(255,255,255,.1);color:#fff;font-size:calc(22px*var(--cz));line-height:1;cursor:pointer}
+.rsub{margin-bottom:calc(12px*var(--cz)) !important}
+.fbtn.warn{background:#ff3b4f;color:#fff}

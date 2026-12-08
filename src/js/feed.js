@@ -3,6 +3,7 @@ import { shuffle } from './util.js';
 import { GAMES } from './games/index.js';
 import { store, storeMode, getAccount, submitScore } from './store.js';
 import { cachedBoard, fetchBoard } from './social.js';
+import { recAvailable, recButtonHtml, recFinish, recHalt, recStart, recordedPlay } from './recorder.js';
 
 /* ------------------------------------------------------------------- feed */
 export const feed = document.getElementById('feed');
@@ -50,7 +51,7 @@ export function addSlide(def) {
     <div class="hud"><div class="ttl"><b>${def.name}</b><small>#${n}</small></div>
       <div class="stat"><span class="score"></span><span class="meta"><span class="info"></span><span class="best"></span></span></div></div>
     <div class="stage"></div>
-    <div class="overlay"><div class="ico"></div><h2></h2><p></p><div class="cta"></div>
+    <div class="overlay"><div class="ico"></div><h2></h2><p></p><div class="cta"></div>${recAvailable() ? recButtonHtml : ''}
       <div class="tip"><span class="t-touch">Swipe up for the next game</span><span class="t-key">Scroll or use the arrow buttons for the next game \u00b7 Space to play</span></div></div>
     <div class="lb">
       <button class="lbchip" aria-label="Leaderboard" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg><span class="top1"></span></button>
@@ -71,6 +72,7 @@ export function addSlide(def) {
   feed.appendChild(el);
   const q = s => el.querySelector(s);
   const scoreEl = q('.score'), infoEl = q('.info'), bestEl = q('.best'), ov = q('.overlay');
+  const recLabel = t => { const b = q('.recplay span'); if (b) b.textContent = t; };   // the recording button under Tap to play: "Recorded play", "Record again" after a run
   const icoEl = q('.ico'), h2 = q('h2'), pEl = q('.overlay p'), cta = q('.cta'), stage = q('.stage');
   const metrics = def.metrics || [{ lower: def.lower, fmt: def.fmt, board: def.board, key: def.key }];   // some games keep more than one leaderboard (time and score)
   const keyOf = m => m.key || def.name;
@@ -104,20 +106,21 @@ export function addSlide(def) {
       showBest(); const place = places.join(' ');
       if (nb) setTimeout(() => loadBoards(true), 1500);                            // once the new best has reached the server
       icoEl.innerHTML = gico(nb ? 'trophy' : def.icon); h2.textContent = r.title;
-      pEl.textContent = [nb ? 'New best!' : '', place, r.detail || ''].filter(Boolean).join(' '); cta.textContent = 'Tap to play again';
-      ov.classList.remove('hide');
+      pEl.textContent = [nb ? 'New best!' : '', place, r.detail || ''].filter(Boolean).join(' '); cta.textContent = 'Tap to play again'; recLabel('Record again');
+      ov.classList.remove('hide');      recFinish(S, r, def.pubId && r.score != null ? fmt(r.score) : r.title);   // a recording of this run ends with the result (built-in titles name the score: "12 pipes")
     }
   };
   S.inst = def.make(ctx);
   S.start = () => {
     if (S.playing || (S.doneAt && performance.now() - S.doneAt < 450)) return;
     S.playing = true; S.liveScore = null; ov.classList.add('hide'); ctx.onSpace = null; S.inst.begin();
+    recStart(S);                                                                  // films this run if the camera is on
   };
-  S.halt = () => { S.inst.halt(); S.playing = false; ctx.onSpace = null; S.liveScore = null; };
+  S.halt = () => { S.inst.halt(); S.playing = false; ctx.onSpace = null; S.liveScore = null; recHalt(S); };
   S.reset = () => {
     S.halt(); stage.innerHTML = ''; S.doneAt = 0;
     ctx.setScore(metrics[0].lower ? '\u2014' : 0); ctx.setInfo(''); showBest(); if (S.refreshRail) S.refreshRail();
-    icoEl.innerHTML = gico(def.icon); h2.textContent = def.name; pEl.textContent = def.desc; cta.textContent = 'Tap to play';
+    icoEl.innerHTML = gico(def.icon); h2.textContent = def.name; pEl.textContent = def.desc; cta.textContent = 'Tap to play'; recLabel('Recorded play');
     ov.classList.remove('hide');
   };
   /* social: like / dislike / comments (kept in this browser only) */
@@ -215,6 +218,12 @@ export function addSlide(def) {
   likeBtn.addEventListener('click', () => react('up'));
   dislikeBtn.addEventListener('click', () => react('down'));
   cmtBtn.addEventListener('click', S.openComments);
+  const recBtn = q('.recplay');                                                   // "Recorded play": camera on, then the run starts recorded
+  if (recBtn) recBtn.addEventListener('click', async e => {
+    e.stopPropagation(); if (recBtn.disabled) return;
+    recBtn.disabled = true;
+    try { if (await recordedPlay(S)) { S.start(); if (!S.playing) recHalt(S); } } finally { recBtn.disabled = false; }   // didn't start: camera off again
+  });
   q('.x').addEventListener('click', S.closeComments);
   q('.backdrop').addEventListener('click', S.closeComments);
   cinput.addEventListener('input', () => { post.disabled = !cinput.value.trim(); });
@@ -267,12 +276,13 @@ addEventListener('keydown', e => {
   if (shared.view !== 'feed') return;
   if (k === 'Escape' && openSlide) { e.preventDefault(); openSlide.closeComments(); return; }
   if (e.target.closest && e.target.closest('input,textarea')) return;   // typing a comment
+  if (document.querySelector('.recdlg')) return;                        // a recording dialog is open over the feed
   // arrows belong to the games and no longer change slides. Stop them scrolling the feed too, except while a platformer is
   // running: Phaser ignores any key press that was already default-prevented, and it blocks the scrolling itself.
   if ((k === 'ArrowUp' || k === 'ArrowDown') && !(shared.cur && shared.cur.playing && shared.cur.def.pubId)) e.preventDefault();
   if (k === 'PageDown' || k === 'j') { e.preventDefault(); go(1); }
   else if (k === 'PageUp' || k === 'k') { e.preventDefault(); go(-1); }
-  else if ((k === ' ' || k === 'Enter') && shared.cur && !openSlide && !(e.target.closest && e.target.closest('.nav,.rail'))) {
+  else if ((k === ' ' || k === 'Enter') && shared.cur && !openSlide && !(e.target.closest && e.target.closest('.nav,.rail,.recplay'))) {
     e.preventDefault(); if (e.repeat) return;
     if (shared.cur.playing) { shared.cur.ctx.onSpace && shared.cur.ctx.onSpace(); } else shared.cur.start();
   }

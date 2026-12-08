@@ -80,10 +80,19 @@ Every route except `/api/health` and `/api/auth/login` needs either `X-Player-Id
 |---|---|
 | `GET /api/players?q=text` | up to 20 accounts whose username contains `text` (at least 2 characters), prefix matches first: `[{username, color, lastSeen, look, premium, relation}]`. `look` is their profile card background and badge ids (or null). `relation` is `none`, `pending-out`, `pending-in` or `friends`. |
 | `GET /api/friends` | `{friends: [{username, color, lastSeen, look, premium, scores: {board: value}}], incoming: [...], outgoing: [...]}` |
-| `GET /api/players/:username` | `{username, color, lastSeen, relation, look: {bg, badge} or null, premium, stats: {gamesTried, totalRuns, top5, firsts}, runs: {game: n}, scores: {board: {value, rank, lower}}, published: [level records]}`. Only for that player's friends and themselves (`403 not_friends` otherwise). Drafts are never included |
+| `GET /api/players/:username` | `{username, color, lastSeen, relation, look: {bg, badge} or null, premium, stats: {gamesTried, totalRuns, top5, firsts}, runs: {game: n}, scores: {board: {value, rank, lower}}, published: [level records], recordings: [{id, game, score, duration, created, size}]}`. Only for that player's friends and themselves (`403 not_friends` otherwise). Drafts are never included |
 | `POST /api/friends/:username` | `{relation}`. Sends a request; if they had already asked you, it accepts theirs instead |
 | `POST /api/friends/:username/accept` | `{relation: 'friends'}`, or 404 if there's no request |
 | `DELETE /api/friends/:username` | 204: declines a request, cancels your own, or unfriends |
+
+**Recorded runs** (accounts only). A video of the player playing a game, filmed in the browser (camera bubble plus game, or camera only), at most 30 seconds. Free players keep 1, Premium players 3.
+
+| Method and path | Result |
+|---|---|
+| `GET /api/recordings` | your own: `{recordings: [{id, game, score, duration, created, size}], limit}`, newest first |
+| `POST /api/recordings?game=&score=&duration=[&replace=id]` | the body is the video itself, `Content-Type: video/webm` or `video/mp4` (checked against the file's first bytes), at most 20 MB. `game` (up to 60 characters) and `score` (display text, up to 40) lose any markup characters; `duration` is in seconds, at most 30 (as reported by the browser; the size cap bounds the rest). `201 {recording, recordings, limit}`. At the limit: `409` with code `limit`, plus `limit` and your `recordings`, unless `replace` names one of yours, which is deleted in the same step (`404 no_such_recording` if it isn't yours or is gone) |
+| `GET /api/recordings/:id/video` | the video file (range requests work), for its owner and their friends; 404 for anyone else |
+| `DELETE /api/recordings/:id` | 204, or 404 if it isn't yours |
 
 ## Database
 
@@ -98,10 +107,11 @@ Every route except `/api/health` and `/api/auth/login` needs either `X-Player-Id
 | `boards` | each leaderboard and its direction |
 | `scores` | the best score per player per board |
 | `friendships` | requester, addressee, `pending` or `accepted` |
+| `recordings` | recorded runs: owner, game, score text, duration, file type and size. The videos themselves are files in `DATA_DIR/videos/<id>.webm` (or `.mp4`), not in the database; deleting a recording or a player deletes the files |
 
 If the old JSON-file storage (`DATA_DIR/players/*.json`) exists, it's imported once at startup and the folder is renamed to `players.migrated`. All database access goes through `createDb()`, so moving to Postgres later means writing another module with the same methods.
 
-**Backups:** copy `mgs.db` while the server is stopped, or use SQLite's `.backup` command while it runs.
+**Backups:** copy `mgs.db` while the server is stopped, or use SQLite's `.backup` command while it runs. Copy the `videos` folder with it.
 
 ## Before deploying publicly
 
@@ -109,6 +119,7 @@ If the old JSON-file storage (`DATA_DIR/players/*.json`) exists, it's imported o
 - **Cheating:** scores only get plausibility checks (`src/scores.js`). Each built-in game has a range and a whole-number rule: Tap Rush at most 45, Reflex at least 100 ms, Count Up at least 2 s, Stack, Flappy Hop and Echo capped far above human play. A published level's time must be 0.1 s to 1 hour. Its points can't exceed what the level gives (1000 for finishing plus every collectable) when the player submitting owns it, and 2,001,000 otherwise. Rejected scores are logged in the server console. These checks stop impossible values, not a careful cheater: the game runs in the browser, so real validation would mean replaying runs on the server.
 - **CORS:** set `CORS_ORIGIN` to the site's real origin.
 - **HTTPS:** serve over HTTPS, or tokens and passwords cross the network in plain text.
-- **Storage:** put `DATA_DIR` on a persistent volume and back it up. Many hosts wipe local disk when they redeploy.
+- **Storage:** put `DATA_DIR` on a persistent volume and back it up. Many hosts wipe local disk when they redeploy. Videos are the bulk of it (a 30 s recording is about 3 to 6 MB); for many players, move `DATA_DIR/videos` to object storage (S3, R2) by changing the recording methods in `db.js` and the video route.
+- **Camera:** browsers only allow the camera on HTTPS pages and `localhost`. A phone opening `http://<your PC's IP>:3000` can play but not record; the Cloudflare tunnel is HTTPS, so recording works there.
 - **Rate limits:** the login limiter is in memory, per process. Behind a proxy, set Express's `trust proxy` to match it so the client IP is right.
 - **Shared feed:** published games are still per player. A shared feed of everyone's levels would need a new route, for example `GET /api/feed`.

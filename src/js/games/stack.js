@@ -1,7 +1,7 @@
 import { canvasSetup } from './canvas.js';
 
 export const Stack = {
-  name: 'Stack', icon: 'blocks', c1: '#1a1f4d', c2: '#7b3fa0', desc: 'Tap to drop the sliding block. Overhang gets sliced off.',
+  name: 'Stack', canvas: true, icon: 'blocks', c1: '#1a1f4d', c2: '#7b3fa0', desc: 'Tap to drop the sliding block. Overhang gets sliced off.',
   make(ctx) {
     let raf = 0, alive = false, g, W, H, blocks, cur, chips, cam, last, speed, level;
     const BH = 30, stop = () => { alive = false; cancelAnimationFrame(raf); };

@@ -53,14 +53,27 @@ async function req(method, path, body, timeout = 10000) {
       method, signal: ctl.signal, keepalive: !!json && json.length < 60000,   // small writes survive closing the tab
       headers: { ...(TOKEN ? { Authorization: 'Bearer ' + TOKEN } : { 'X-Player-Id': PID }), ...(json ? { 'Content-Type': 'application/json' } : {}) }, body: json,
     });
-    if (!r.ok) {
-      let info = {}; try { info = await r.json(); } catch (x) {}
-      const e = new Error(info.error || method + ' ' + path + ': ' + r.status);
-      e.status = r.status; e.code = info.code; e.field = info.field; throw e;
-    }
+    if (!r.ok) throw await failure(r, method, path);
     return r.status === 204 ? null : r.json();
   } finally { clearTimeout(t); }
 }
+async function failure(r, method, path) {      // an Error with the server's reply: .status, .code, .field, and all of it in .info
+  let info = {}; try { info = await r.json(); } catch (x) {}
+  const e = new Error(info.error || method + ' ' + path + ': ' + r.status);
+  e.status = r.status; e.code = info.code; e.field = info.field; e.info = info;
+  return e;
+}
+// binary bodies (recorded runs): send a Blob as the body and get the JSON reply, or fetch one as a Blob
+async function blobReq(method, path, blob, timeout) {
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), timeout);
+  try {
+    const r = await fetch(API + path, { method, signal: ctl.signal, body: blob, headers: { ...(TOKEN ? { Authorization: 'Bearer ' + TOKEN } : { 'X-Player-Id': PID }), ...(blob ? { 'Content-Type': blob.type.split(';')[0] } : {}) } });
+    if (!r.ok) throw await failure(r, method, path);
+    return blob ? r.json() : r.blob();
+  } finally { clearTimeout(t); }
+}
+export const apiUpload = (path, blob) => blobReq('POST', path, blob, 120000);
+export const apiBlob = (path) => blobReq('GET', path, null, 60000);
 
 /* ---- write queue: in order, retried while the server is down */
 const queue = [];

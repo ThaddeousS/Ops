@@ -2,7 +2,11 @@
 //
 //   npm run seed                      add the fake players (skips ones that already exist)
 //   npm run seed -- --with <username> also make them friends with your account and send it requests
-//   npm run seed -- --reset           remove every fake player (and their scores and friendships)
+//   npm run seed -- --reset           remove every fake player (and their scores and friendships) and the test account
+//
+// It also makes a Premium test account to log in with: test@gmail.com / 12345678 (username PremiumTester), friends
+// with NovaFox, Mochi and LunaByte.
+// Local testing only: don't seed a public server with it.
 //
 // Each fake player also gets a random profile look (card background and avatar badge); a few have Premium
 // (see PREMIUM) and use premium looks.
@@ -15,6 +19,7 @@ const { createDb } = require('../src/db');
 const { hashPassword } = require('../src/auth');
 
 const DOMAIN = 'seed.mgs.test';
+const TEST = { email: 'test@gmail.com', username: 'PremiumTester', password: '12345678' };
 const PASSWORD = 'password123';
 const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(__dirname, '..', 'data'));
 const args = process.argv.slice(2);
@@ -67,7 +72,9 @@ async function main() {
     if (flag('--reset')) {
       const fake = db.playersByEmailDomain(DOMAIN);
       fake.forEach((p) => db.deletePlayer(p.id));
-      console.log(`Removed ${fake.length} fake players.`);
+      const test = db.userByEmail(TEST.email);
+      if (test) db.deletePlayer(test.id);
+      console.log(`Removed ${fake.length} fake players${test ? ' and the test account' : ''}.`);
       return;
     }
 
@@ -122,6 +129,22 @@ async function main() {
 
     // last seen times last, so the steps above don't count as activity
     names.forEach((n, i) => db.touch(ids[n], Date.now() - SEEN_MIN[NAMES.indexOf(n) % SEEN_MIN.length] * 60e3));
+
+    // the Premium test account (kept if it exists; its password and Premium are set again)
+    let test = db.userByEmail(TEST.email);
+    if (!test) {
+      if (db.userByUsername(TEST.username)) console.log(`Skipped the test account: the username ${TEST.username} is taken.`);
+      else {
+        const id = 'seed_' + crypto.randomBytes(12).toString('hex');
+        db.ensureGuest(id);
+        test = db.register(id, { email: TEST.email, username: TEST.username, passHash: await hashPassword(TEST.password) });
+      }
+    } else db.setPassword(test.id, await hashPassword(TEST.password));
+    if (test) {
+      db.setPremium(test.id, true);
+      ['NovaFox', 'Mochi', 'LunaByte'].forEach((n) => { if (ids[n] && db.relation(test.id, ids[n]) === 'none') { db.requestFriend(ids[n], test.id); db.acceptFriend(test.id, ids[n]); } });
+      console.log(`Test account with Premium: ${TEST.email} / ${TEST.password} (username ${test.username}).`);
+    }
 
     // optional: connect them to your own account
     const mine = opt('--with');

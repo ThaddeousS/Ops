@@ -4,6 +4,7 @@ import { ago, gico, mk } from '../feed.js';
 import { store, storeMode, getAccount, logOut } from '../store.js';
 import { fetchBoards, getFriends, searchPlayers, addFriend, acceptFriend, removeFriend, isOnlineNow } from '../social.js';
 import { openAccount } from '../account.js';
+import { recordingsSection } from '../recorder.js';
 import { applyLook, lookOf, myLook, paintBadge, paintBg } from './looks.js';
 import { FRIENDS, FRIEND_GAMES, avatar, bestOf, fmtScore, friendTile, grad, hasPlayed, home, madeTile, rankOf, runsOf, section, tile, toast } from './helpers.js';
 import { deleteDraft, deletePub, getDrafts, getPubs } from '../storage.js';
@@ -255,6 +256,8 @@ export function renderHome() {
     ds.appendChild(mk('div', 'sempty', 'Nothing here yet. Hit Start creating and your levels are saved here as you build.'));
     wrap.appendChild(ds);
   }
+
+  if (online && acct) wrap.appendChild(recordingsSection());   // your recorded runs (friends see them on your profile)
 
   const sc = scoresSection(played);
   wrap.appendChild(sc);

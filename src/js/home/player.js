@@ -11,6 +11,7 @@ import { cleanRec } from '../storage.js';
 import { show } from '../view.js';
 import { dirOf } from '../picker.js';
 import { applyLook, lookOf } from './looks.js';
+import { recordingsSection } from '../recorder.js';
 
 shared.playerName = null;                          // whose profile is showing
 shared.friendPub = null;                           // a friend's level being played (its record, with .by = their username)
@@ -73,6 +74,7 @@ function page(p) {
     gs.appendChild(mk('div', 'sempty', p.username + ' hasn\u2019t published any games yet.'));
     wrap.appendChild(gs);
   }
+  wrap.appendChild(recordingsSection(p));
   wrap.appendChild(scoresList(p));
   return wrap;
 }

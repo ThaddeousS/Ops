@@ -10,6 +10,7 @@ const { DatabaseSync } = require('node:sqlite');
 const LIST_CAP = 30;
 const LISTS = ['drafts', 'published'];
 const SESSION_DAYS = 30;
+const REC_LIMIT = { free: 1, premium: 3 };   // stored recordings per player
 const COLORS = ['#e0457b', '#2f8f5b', '#7b3fa0', '#1d7a8c', '#5b6bd0', '#d9822b', '#c0392b', '#0e7c86'];
 
 const SCHEMA = `
@@ -64,6 +65,17 @@ CREATE TABLE IF NOT EXISTS friendships (
   PRIMARY KEY (requester, addressee)
 );
 CREATE INDEX IF NOT EXISTS friendships_by_addressee ON friendships (addressee);
+CREATE TABLE IF NOT EXISTS recordings (   -- recorded runs (camera + game video, at most 30 s); the video is DATA_DIR/videos/<id>.<webm|mp4>
+  id        TEXT PRIMARY KEY,
+  player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  game      TEXT NOT NULL,
+  score     TEXT NOT NULL,
+  duration  REAL NOT NULL,
+  mime      TEXT NOT NULL,
+  size      INTEGER NOT NULL,
+  created   INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS recordings_by_player ON recordings (player_id, created);
 `;
 
 const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
@@ -113,7 +125,19 @@ function createDb(dataDir) {
   prep('friendReq', 'INSERT INTO friendships (requester, addressee, status, created) VALUES (?, ?, \'pending\', ?)');
   prep('friendAccept', 'UPDATE friendships SET status = \'accepted\' WHERE requester = ? AND addressee = ? AND status = \'pending\'');
   prep('friendDel', 'DELETE FROM friendships WHERE (requester = ? AND addressee = ?) OR (requester = ? AND addressee = ?)');
+  prep('recOf', 'SELECT id, game, score, duration, mime, size, created FROM recordings WHERE player_id = ? ORDER BY created DESC');
+  prep('recGet', 'SELECT * FROM recordings WHERE id = ?');
+  prep('recNew', 'INSERT INTO recordings (id, player_id, game, score, duration, mime, size, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+  prep('recRemove', 'DELETE FROM recordings WHERE id = ? AND player_id = ?');
   prep('friendRows', 'SELECT * FROM friendships WHERE requester = ? OR addressee = ?');
+
+  // recorded videos are files beside the database, not in it (a 30 s video is a few MB)
+  const videoDir = path.join(dataDir, 'videos');
+  fs.mkdirSync(videoDir, { recursive: true });
+  const videoPath = (row) => path.join(videoDir, row.id + (row.mime === 'video/mp4' ? '.mp4' : '.webm'));
+  const unlink = (file) => { try { fs.unlinkSync(file); } catch (e) { if (e.code !== 'ENOENT') console.warn('Could not delete', file, e.message); } };
+  const recLimit = (id) => { const p = q.player.get(id); return p && p.premium === 1 ? REC_LIMIT.premium : REC_LIMIT.free; };
+  const recPublic = (r) => ({ id: r.id, game: r.game, score: r.score, duration: r.duration, created: r.created, size: r.size });
 
   const tx = (fn) => (...args) => {
     db.exec('BEGIN IMMEDIATE');
@@ -175,8 +199,14 @@ function createDb(dataDir) {
     player: (id) => q.player.get(id) || null,
     ensureGuest,
     touch(id, at = Date.now()) { q.touch.run(at, id); },
+    setPassword(id, passHash) { db.prepare('UPDATE players SET pass_hash = ? WHERE id = ? AND kind = \'user\'').run(passHash, id); },
     setPremium(id, on) { db.prepare('UPDATE players SET premium = ? WHERE id = ?').run(on ? 1 : 0, id); },
-    deletePlayer: (id) => db.prepare('DELETE FROM players WHERE id = ?').run(id).changes > 0,   // everything of theirs goes too (cascade)
+    deletePlayer(id) {                                     // everything of theirs goes too (cascade), and their video files
+      const vids = q.recOf.all(id);
+      const gone = db.prepare('DELETE FROM players WHERE id = ?').run(id).changes > 0;
+      if (gone) vids.forEach((r) => unlink(videoPath(r)));
+      return gone;
+    },
     playersByEmailDomain: (domain) => db.prepare('SELECT * FROM players WHERE email LIKE ?').all('%@' + domain),
     register: tx((guestId, { email, username, passHash }) => {
       const p = q.player.get(guestId);
@@ -307,7 +337,41 @@ function createDb(dataDir) {
         stats: { gamesTried: games.size, totalRuns: Object.values(runs).reduce((a, n) => a + n, 0), top5: ranks.filter((r) => r <= 5).length, firsts: ranks.filter((r) => r === 1).length },
         runs, scores,
         published: q.recList.all(id, 'published').map((r) => parse(r.data)).filter(Boolean),
+        recordings: q.recOf.all(id).map(recPublic),
       };
+    },
+
+    /* ---- recorded runs. Free players keep 1, Premium players 3; at the limit a new one must name one to replace. */
+    recLimit,
+    recordings: (id) => q.recOf.all(id).map(recPublic),
+    recording: (recId) => q.recGet.get(recId) || null,
+    videoPath,
+    // saves the video file, then its row; replaceId (one of the player's own) is removed in the same transaction
+    addRecording(id, { game, score, duration, mime }, buf, replaceId) {
+      const row = { id: 'r_' + crypto.randomBytes(12).toString('base64url'), mime };
+      const file = videoPath(row);
+      fs.writeFileSync(file, buf);
+      let replaced = null;
+      try {
+        tx(() => {
+          if (replaceId) {
+            replaced = q.recGet.get(replaceId);
+            if (!replaced || replaced.player_id !== id) throw new DbError(404, 'That recording doesn\'t exist any more', { code: 'no_such_recording' });
+            q.recRemove.run(replaceId, id);
+          }
+          const limit = recLimit(id), have = q.recOf.all(id);
+          if (have.length >= limit) throw new DbError(409, `You can keep ${limit} recorded run${limit === 1 ? '' : 's'}. Pick one to replace.`, { code: 'limit', limit, recordings: have.map(recPublic) });
+          q.recNew.run(row.id, id, game, score, duration, mime, buf.length, Date.now());
+        })();
+      } catch (e) { unlink(file); throw e; }
+      if (replaced) unlink(videoPath(replaced));
+      return recPublic(q.recGet.get(row.id));
+    },
+    deleteRecording(id, recId) {
+      const r = q.recGet.get(recId);
+      if (!r || r.player_id !== id) return false;
+      q.recRemove.run(recId, id); unlink(videoPath(r));
+      return true;
     },
     acceptFriend: (me, otherId) => q.friendAccept.run(otherId, me).changes > 0,
     removeFriend: (me, otherId) => q.friendDel.run(me, otherId, otherId, me).changes > 0,
@@ -315,4 +379,4 @@ function createDb(dataDir) {
   };
 }
 
-module.exports = { createDb, LISTS, DbError };
+module.exports = { createDb, LISTS, DbError, REC_LIMIT };

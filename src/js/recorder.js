@@ -1,0 +1,386 @@
+// Recorded runs: the player films themselves playing a feed game with the camera and microphone. The video
+// (at most 30 seconds) is kept on their profile, where friends can watch it. Accounts only, server mode only.
+// Free players keep 1 recording, Premium players 3; at the limit the player picks one to replace, or throws
+// the new one away.
+//
+// Flow: "Recorded play" (under Tap to play on each slide) asks for the camera and mic, then starts a run with a
+// round camera preview on the slide. The run is recorded from start to finish, stopping the moment it ends (on a result card); recording stops at 30 s even
+// if the run goes on. Then a dialog plays it back with Save / Throw away. Leaving the slide mid-run throws the
+// recording away. The camera is switched off after every recording.
+//
+// What is filmed: every frame is drawn onto a canvas of our own (540 x 960) and recorded from there, with the mic.
+//  - canvas games (Flappy Hop, Stack: def.canvas; published levels: def.pubId): the game picture, with a round
+//    camera bubble in the corner;
+//  - games built from page elements (Tap Rush, Reflex, Count Up, Echo), which a browser can't film: the camera,
+//    full size.
+// Both get a banner with the game's name and live score, and the result card at the end.
+import { shared } from './state.js';
+import { GAMES } from './games/index.js';
+import { ago, gico, mk } from './feed.js';
+import { api, apiBlob, apiUpload, getAccount, storeMode } from './store.js';
+import { toast } from './home/helpers.js';
+
+const MAX = 30, W = 540, H = 960, TAIL = 200;         // seconds; output size; ms to let the last frame (the result card) reach the recording
+const CAM_SVG = '<svg viewBox="0 0 24 24"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>';
+export const recButtonHtml = `<button class="recplay" type="button">${CAM_SVG}<span>Recorded play</span></button>`;   // under Tap to play on each slide
+
+let cam = null, camVid = null, armedS = null, run = null, bubble = null, pill = null;
+
+// can this browser record at all (camera, recorder, canvas capture), and is there a server to keep the video?
+export const recAvailable = () => storeMode() === 'server' && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)
+  && typeof MediaRecorder === 'function' && typeof HTMLCanvasElement.prototype.captureStream === 'function';
+
+// a recording format this browser supports; without a mic, one without an audio codec (Safari refuses those with no sound)
+const pickType = sound => (sound ? ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4;codecs=avc1,mp4a', 'video/mp4']
+  : ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4;codecs=avc1', 'video/mp4'])
+  .find(t => { try { return MediaRecorder.isTypeSupported(t); } catch (e) { return false; } }) || '';
+const clock = s => (s / 60 | 0) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+
+function release() {                                 // camera and mic off, preview gone
+  if (cam) cam.getTracks().forEach(t => t.stop());
+  cam = null; camVid = null;
+  if (bubble) bubble.remove(); if (pill) pill.remove();
+  bubble = pill = null;
+  armedS = null;
+}
+
+/* ---- camera and microphone. Asked for together first (one prompt on most browsers). If that fails, each is asked for
+// on its own, with plain settings as a second try: a phone that refuses one of the settings, or a microphone that is
+// blocked or busy, then still gets its own prompt, and the player is told which one is the problem. */
+const gum = c => navigator.mediaDevices.getUserMedia(c);
+const VIDEO = { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 640 } }, AUDIO = { echoCancellation: true, noiseSuppression: true };
+async function one(kind, fancy) {                     // a stream with just the camera or just the mic; throws the last error
+  try { return await gum({ [kind]: fancy }); }
+  catch (e) {
+    if (e.name === 'NotAllowedError' || e.name === 'SecurityError') throw e;   // blocked: asking again won't help
+    return gum({ [kind]: true });
+  }
+}
+const why = (e, what) => !e ? '' : e.name === 'NotAllowedError' || e.name === 'SecurityError'
+  ? what + ' access is blocked for this site. Allow it in the browser\u2019s site settings (and, on a phone, in the system settings for the browser app), then try again.'
+  : e.name === 'NotFoundError' || e.name === 'OverconstrainedError' ? 'No ' + what.toLowerCase() + ' was found on this device.'
+  : e.name === 'NotReadableError' || e.name === 'AbortError' ? 'The ' + what.toLowerCase() + ' is being used by another app. Close it and try again.'
+  : what + ' couldn\u2019t be started (' + e.name + ').';
+async function getMedia() {
+  if (!window.isSecureContext) { notice('Recording needs a secure page', 'Browsers only allow the camera on HTTPS pages (and localhost). Open the game from its https:// address.'); return null; }
+  try { return await gum({ video: VIDEO, audio: AUDIO }); }
+  catch (e) { console.warn('Camera and microphone request failed:', e.name, e.message); }
+  let mic = null, micErr = null, camS = null, camErr = null;
+  try { mic = await one('audio', AUDIO); } catch (e) { micErr = e; console.warn('Microphone request failed:', e.name, e.message); }
+  try { camS = await one('video', VIDEO); } catch (e) { camErr = e; console.warn('Camera request failed:', e.name, e.message); }
+  if (!camS) { if (mic) mic.getTracks().forEach(t => t.stop()); notice('Can\u2019t use the camera', why(camErr, 'Camera')); return null; }
+  if (!mic) {                                         // camera only: say why, and let them choose
+    if (!await choose('Microphone unavailable', why(micErr, 'Microphone'), 'Record without sound', 'Cancel')) { camS.getTracks().forEach(t => t.stop()); return null; }
+    return camS;
+  }
+  return new MediaStream([...camS.getVideoTracks(), ...mic.getAudioTracks()]);
+}
+function notice(title, text) { choose(title, text, 'OK'); }
+function choose(title, text, yes, no) {                // a small dialog; resolves true for the main button
+  return new Promise(res => {
+    const d = dialog(title), btns = mk('div', 'cwbtns'), y = mk('button', 'cwb main', yes); y.type = 'button';
+    const end = v => { d.close(); res(v); };
+    y.addEventListener('click', () => end(true)); btns.appendChild(y);
+    if (no) { const n = mk('button', 'cwb', no); n.type = 'button'; n.addEventListener('click', () => end(false)); btns.appendChild(n); }
+    d.card.append(mk('h2', null, title), mk('p', null, text), btns); y.focus();
+  });
+}
+
+/* ---- the slide's "Recorded play" button: camera and mic on, then the feed starts the run (resolves true when ready) */
+export async function recordedPlay(S) {
+  if (!getAccount()) { toast('Log in on your profile to record your runs'); return false; }
+  if (run) { toast('Finish the current recording first'); return false; }
+  if (armedS === S && cam) return true;
+  release();
+  const stream = await getMedia();
+  if (!stream) return false;
+  if (shared.view !== 'feed' || shared.cur !== S || S.playing || run) { stream.getTracks().forEach(t => t.stop()); return false; }   // moved on while the browser asked
+  cam = stream; armedS = S;
+  camVid = document.createElement('video');
+  camVid.muted = true; camVid.playsInline = true; camVid.setAttribute('playsinline', ''); camVid.srcObject = cam;
+  camVid.play().catch(() => {});
+  bubble = mk('div', 'recbub'); bubble.appendChild(camVid);
+  pill = mk('div', 'recpill', 'Starting the camera\u2026');
+  S.el.querySelector('.card').append(bubble, pill);
+  await new Promise(res => {                                  // the first camera picture, so the video doesn't open on a grey bubble
+    if (camVid.readyState >= 2) return res();
+    camVid.addEventListener('loadeddata', res, { once: true }); setTimeout(res, 1500);
+  });
+  return armedS === S && !!cam && shared.cur === S && !S.playing;
+}
+
+/* ---- hooks called by the feed slide */
+export function recStart(S) {                          // a run starts
+  if (armedS !== S || run || !cam) return;
+  const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
+  const g = canvas.getContext('2d'), out = canvas.captureStream(30);
+  cam.getAudioTracks().forEach(t => out.addTrack(t));
+  const sound = out.getAudioTracks().length > 0, type = pickType(sound);
+  let mr;
+  try { mr = new MediaRecorder(out, { ...(type ? { mimeType: type } : {}), videoBitsPerSecond: 1500000, ...(sound ? { audioBitsPerSecond: 96000 } : {}) }); }
+  catch (e) {
+    try { mr = new MediaRecorder(out); }                    // the browser's own default format
+    catch (e2) { console.warn('MediaRecorder failed:', e.name, e.message, e2.name, e2.message); toast('This browser can\u2019t record video'); release(); return; }
+  }
+  const r = run = { S, mr, g, chunks: [], t0: performance.now(), phase: 'rec', end: null, label: null, secs: 0 };
+  mr.ondataavailable = e => { if (e.data && e.data.size) r.chunks.push(e.data); };
+  mr.onstop = () => stopped(r);
+  draw(r);                                                     // the first frame is ready before recording begins
+  mr.start(1000);
+  const frame = () => { if (r.phase === 'rec' || r.phase === 'tail') { draw(r); r.raf = requestAnimationFrame(frame); } };
+  r.raf = requestAnimationFrame(frame);
+  r.tick = setInterval(() => {
+    const s = Math.min(MAX, (performance.now() - r.t0) / 1000);
+    if (pill) pill.textContent = 'REC ' + clock(s) + ' / ' + clock(MAX);
+    if (s >= MAX) stopRec(r);                                  // the 30 s cap: the run may go on, unfilmed
+  }, 200);
+  if (pill) { pill.classList.add('live'); pill.textContent = 'REC 0:00 / ' + clock(MAX); }
+}
+export function recFinish(S, res, label) {             // the run ended (res: the result shown on the slide)
+  const r = run; if (!r || r.S !== S) return;
+  r.label = label;
+  if (r.phase === 'rec') { r.phase = 'tail'; r.end = { title: res.title || '', detail: res.detail || '' }; draw(r); setTimeout(() => stopRec(r), TAIL); }   // stops as the run ends, on the result card
+  else if (r.phase === 'stopped') review(r);                 // it had already stopped at 30 s
+}
+export function recHalt(S) {                           // the slide stops (swiped away, left the feed, comments opened)
+  if (armedS === S && !run) { release(); return; }
+  const r = run; if (!r || r.S !== S) return;
+  if (r.phase === 'rec') {                                   // the run didn't end: nothing worth keeping
+    r.discard = true; stopRec(r); toast('Recording stopped \u2014 the run didn\u2019t finish');
+  } else if (r.phase === 'tail') stopRec(r);
+  else if (r.phase === 'stopped') review(r);
+}
+
+function stopRec(r) {
+  if (r.phase !== 'rec' && r.phase !== 'tail') return;
+  r.secs = Math.min(MAX, (performance.now() - r.t0) / 1000);
+  if (!r.label) r.label = r.S.el.querySelector('.score').textContent;
+  r.phase = 'stopping'; clearInterval(r.tick); cancelAnimationFrame(r.raf);
+  try { r.mr.stop(); } catch (e) { stopped(r); }
+}
+function stopped(r) {
+  if (r.phase === 'stopped' || r.phase === 'done') return;
+  r.phase = 'stopped';
+  if (r.discard) { run = null; release(); return; }
+  if (pill) { pill.classList.remove('live'); pill.textContent = 'Recorded ' + clock(r.secs) + ' \u00b7 finish the run to save it'; }
+  if (!r.S.playing) review(r);                               // otherwise when the run ends (recFinish / recHalt)
+}
+
+/* ---- drawing one frame of the video */
+function drawCam(g, x, y, w, h) {                      // the camera, mirrored like a selfie, cropped to fill the box
+  const v = camVid; if (!v || !v.videoWidth) { g.fillStyle = '#222'; g.fillRect(x, y, w, h); return; }
+  const s = Math.max(w / v.videoWidth, h / v.videoHeight), dw = v.videoWidth * s, dh = v.videoHeight * s;
+  g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
+  g.translate(x + w / 2, y + h / 2); g.scale(-1, 1); g.drawImage(v, -dw / 2, -dh / 2, dw, dh);
+  g.restore();
+}
+function wrapText(g, text, x, y, maxW, lh, maxLines) {
+  const words = String(text).split(/\s+/); let line = '', n = 0;
+  for (let i = 0; i < words.length; i++) {
+    const t = line ? line + ' ' + words[i] : words[i];
+    if (g.measureText(t).width > maxW && line) { g.fillText(line, x, y + n * lh); line = words[i]; if (++n >= maxLines) return; }
+    else line = t;
+  }
+  if (line) g.fillText(line, x, y + n * lh);
+}
+function draw(r) {
+  const g = r.g, S = r.S, def = S.def, filmGame = !!(def.pubId || def.canvas);
+  const bg = g.createLinearGradient(0, 0, W * .6, H); bg.addColorStop(0, def.c1); bg.addColorStop(1, def.c2);
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  if (filmGame) {
+    const cv = S.ctx.stage.querySelector('canvas'), top = 96;
+    if (cv && cv.width && cv.height) {                         // the game, as large as fits under the banner
+      const s = Math.min(W / cv.width, (H - top) / cv.height), dw = cv.width * s, dh = cv.height * s;
+      try { g.drawImage(cv, (W - dw) / 2, top + (H - top - dh) / 2, dw, dh); } catch (e) {}
+    }
+    const rad = 82, cx = 18 + rad, cy = H - 18 - rad;          // the camera bubble
+    g.save(); g.beginPath(); g.arc(cx, cy, rad, 0, Math.PI * 2); g.clip(); drawCam(g, cx - rad, cy - rad, rad * 2, rad * 2); g.restore();
+    g.lineWidth = 6; g.strokeStyle = '#fff'; g.beginPath(); g.arc(cx, cy, rad, 0, Math.PI * 2); g.stroke();
+  } else {
+    drawCam(g, 0, 0, W, H);
+    const shade = g.createLinearGradient(0, 0, 0, 260); shade.addColorStop(0, 'rgba(0,0,0,.55)'); shade.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = shade; g.fillRect(0, 0, W, 260);
+  }
+  // banner: game name and live score
+  const score = S.el.querySelector('.score').textContent, info = S.el.querySelector('.info').textContent;
+  g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(0, 0, W, 84);
+  g.textBaseline = 'middle'; g.fillStyle = '#fff';
+  g.textAlign = 'left'; g.font = '700 30px system-ui, -apple-system, Segoe UI, sans-serif'; g.fillText(def.name.slice(0, 22), 22, 34);
+  g.font = '500 20px system-ui, -apple-system, Segoe UI, sans-serif'; g.fillStyle = 'rgba(255,255,255,.75)';
+  g.fillText((getAccount() || {}).username || '', 22, 64);
+  g.textAlign = 'right'; g.fillStyle = '#fff'; g.font = '800 36px system-ui, -apple-system, Segoe UI, sans-serif'; g.fillText(score, W - 22, 34);
+  if (info && info.length < 24) { g.font = '500 20px system-ui, -apple-system, Segoe UI, sans-serif'; g.fillStyle = 'rgba(255,255,255,.75)'; g.fillText(info, W - 22, 64); }
+  const s = Math.min(MAX, (performance.now() - r.t0) / 1000);   // recording dot and time
+  g.fillStyle = '#ff3b4f'; g.beginPath(); g.arc(W - 74, 112, 8, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#fff'; g.font = '700 20px system-ui, -apple-system, Segoe UI, sans-serif'; g.textAlign = 'left'; g.fillText(clock(s), W - 60, 113);
+  if (r.end) {                                                 // the result, held for a moment at the end
+    g.fillStyle = 'rgba(8,10,18,.72)'; g.fillRect(40, H / 2 - 120, W - 80, 220);
+    g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = '800 44px system-ui, -apple-system, Segoe UI, sans-serif';
+    g.fillText(r.end.title.slice(0, 24), W / 2, H / 2 - 62);
+    g.font = '500 24px system-ui, -apple-system, Segoe UI, sans-serif'; g.fillStyle = 'rgba(255,255,255,.85)';
+    wrapText(g, r.end.detail, W / 2, H / 2 - 8, W - 130, 32, 3);
+  }
+}
+
+/* ---- after recording: watch it, then save it or throw it away */
+function dialog(label) {
+  const back = mk('div', 'lkdlg recdlg'), card = mk('div', 'cwcard rcard');
+  back.setAttribute('role', 'dialog'); back.setAttribute('aria-modal', 'true'); back.setAttribute('aria-label', label);
+  back.appendChild(card); document.body.appendChild(back);
+  return { back, card, close: () => back.remove() };
+}
+function videoEl(url) {
+  const v = document.createElement('video');
+  v.className = 'rvid'; v.controls = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.src = url;
+  // Chrome's recordings don't store their length, so the player shows no length and can't seek: jump to the end once to find it
+  v.addEventListener('loadedmetadata', () => {
+    if (v.duration !== Infinity) return;
+    v.currentTime = 1e7;
+    v.addEventListener('timeupdate', function back() { v.removeEventListener('timeupdate', back); v.currentTime = 0; });
+  });
+  return v;
+}
+function review(r) {
+  if (r.phase === 'done') return;
+  r.phase = 'done'; run = null;
+  const S = r.S; release();
+  const type = (r.mr.mimeType || r.chunks[0] && r.chunks[0].type || 'video/webm');
+  const blob = new Blob(r.chunks, { type });
+  if (!blob.size) { toast('The recording came out empty \u2014 try again'); return; }
+  const url = URL.createObjectURL(blob), meta = { game: S.def.name, score: r.label || '', duration: +r.secs.toFixed(1) };
+  const d = dialog('Your recorded run');
+  const done = () => { URL.revokeObjectURL(url); d.close(); };
+  const v = videoEl(url);
+  const btns = mk('div', 'cwbtns'), save = mk('button', 'cwb main', 'Save to profile'), toss = mk('button', 'cwb', 'Throw away');
+  save.type = toss.type = 'button';
+  btns.append(save, toss);
+  d.card.append(mk('h2', null, 'Your run'), mk('p', null, meta.game + (meta.score ? ' \u00b7 ' + meta.score : '') + ' \u00b7 ' + clock(meta.duration)), v, btns);
+  v.play().catch(() => {});
+  toss.addEventListener('click', async () => {
+    if (await confirmIn(d.card, 'Throw this recording away?', 'Throw away')) done();
+  });
+  save.addEventListener('click', async () => {
+    save.disabled = toss.disabled = true; save.textContent = 'Saving\u2026';
+    const ok = await saveFlow(d.card, blob, meta);
+    if (ok) { done(); return; }
+    save.disabled = toss.disabled = false; save.textContent = 'Save to profile';
+  });
+}
+// a yes/no question shown inside the dialog card, in place of its buttons
+function confirmIn(card, text, yes) {
+  return new Promise(res => {
+    const old = [...card.children], box = mk('div', 'rconfirm'), btns = mk('div', 'cwbtns');
+    const y = mk('button', 'cwb main', yes), n = mk('button', 'cwb', 'Cancel'); y.type = n.type = 'button';
+    old.forEach(c => { if (c.tagName !== 'VIDEO') c.style.display = 'none'; });
+    btns.append(y, n); box.append(mk('p', null, text), btns); card.appendChild(box);
+    const end = v => { box.remove(); old.forEach(c => { c.style.display = ''; }); res(v); };
+    y.addEventListener('click', () => end(true)); n.addEventListener('click', () => end(false));
+  });
+}
+// upload; at the limit, ask which stored run to replace first. true = saved (or thrown away from the picker)
+async function saveFlow(card, blob, meta) {
+  let replace = null;
+  try {
+    const mine = await api('GET', '/recordings');
+    if (mine.recordings.length >= mine.limit) {
+      replace = await pickReplace(card, mine.recordings, mine.limit);
+      if (replace === false) return true;                        // threw the new one away
+      if (replace === null) return false;                        // went back
+    }
+  } catch (e) { toast(e.status ? e.message : 'Can\u2019t reach the server \u2014 try again'); return false; }
+  const qs = new URLSearchParams({ game: meta.game, score: meta.score, duration: String(meta.duration), ...(replace ? { replace } : {}) });
+  try { await apiUpload('/recordings?' + qs, blob); toast(replace ? 'Saved \u2014 it replaced your older run' : 'Saved to your profile'); return true; }
+  catch (e) {
+    if (e.code === 'limit' || e.code === 'no_such_recording') return saveFlow(card, blob, meta);   // changed meanwhile (another tab): ask again
+    toast(e.status === 413 ? 'This recording is too large to save' : e.status ? e.message : 'Can\u2019t reach the server \u2014 try again');
+    return false;
+  }
+}
+// resolves to the id to replace, false to throw the new recording away, or null to go back
+function pickReplace(card, list, limit) {
+  return new Promise(res => {
+    const old = [...card.children], box = mk('div', 'rpick');
+    old.forEach(c => { c.style.display = 'none'; });
+    const prem = limit > 1;
+    box.append(mk('h2', null, 'Replace a run?'),
+      mk('p', null, 'You can keep ' + limit + ' recorded run' + (limit === 1 ? '' : 's') + (prem ? '.' : ' (3 with Premium).') + ' Pick one to replace with the new recording.'));
+    const end = v => { box.remove(); old.forEach(c => { c.style.display = ''; }); res(v); };
+    list.forEach(rec => {
+      const row = mk('button', 'rrow'); row.type = 'button';
+      row.append(thumb(rec), recText(rec), mk('span', 'rgo', 'Replace'));
+      row.addEventListener('click', () => end(rec.id));
+      box.appendChild(row);
+    });
+    const btns = mk('div', 'cwbtns'), toss = mk('button', 'cwb', 'Throw away the new one'), back = mk('button', 'cwb ghost', 'Back');
+    toss.type = back.type = 'button';
+    toss.addEventListener('click', () => end(false)); back.addEventListener('click', () => end(null));
+    btns.append(toss, back); box.appendChild(btns); card.appendChild(box);
+  });
+}
+
+/* ---- recorded runs on profile pages */
+function thumb(rec) {
+  const d = GAMES.find(x => x.name === rec.game), th = mk('div', 'rth');
+  th.innerHTML = gico(d ? d.icon : 'flag') + '<span class="rplay"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>';   // static trusted markup
+  th.style.background = d ? `linear-gradient(160deg,${d.c1},${d.c2})` : 'linear-gradient(160deg,#0f3a5c,#2f8f5b)';
+  return th;
+}
+function recText(rec) {
+  const t = mk('div', 'rtext');
+  t.append(mk('b', null, rec.game), mk('small', null, [rec.score, clock(rec.duration), ago(rec.created)].filter(Boolean).join(' \u00b7 ')));
+  return t;
+}
+export async function playRecording(rec, who) {
+  const d = dialog('Recorded run');
+  const x = mk('button', 'rclose', '\u00d7'); x.type = 'button'; x.setAttribute('aria-label', 'Close');
+  const status = mk('p', null, 'Loading\u2026');
+  d.card.append(x, mk('h2', null, rec.game), mk('p', 'rsub', [who, rec.score, ago(rec.created)].filter(Boolean).join(' \u00b7 ')), status);
+  let url = null;
+  const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
+  const close = () => { removeEventListener('keydown', key, true); if (url) URL.revokeObjectURL(url); d.close(); };
+  addEventListener('keydown', key, true);
+  x.addEventListener('click', close);
+  d.back.addEventListener('click', e => { if (e.target === d.back) close(); });
+  try {
+    const blob = await apiBlob('/recordings/' + encodeURIComponent(rec.id) + '/video');
+    if (!d.back.isConnected) return;
+    url = URL.createObjectURL(blob);
+    const v = videoEl(url); status.replaceWith(v); v.play().catch(() => {});
+  } catch (e) { status.textContent = e.status === 404 ? 'This recording isn\u2019t available any more.' : 'Couldn\u2019t load the video.'; }
+}
+// the "Recorded runs" section. own: your profile (with Delete, filled from the server); otherwise p is a friend's profile
+export function recordingsSection(p) {
+  const own = !p, sec = mk('section', 'hsec'), head = mk('div', 'hrowhead'), h2 = mk('h2', null, own ? 'Your recorded runs' : p.username + '\u2019s recorded runs');
+  const list = mk('div', 'slist rlist');
+  head.appendChild(h2); sec.append(head, list);
+  const fill = (recs, limit) => {
+    list.textContent = '';
+    if (own) { h2.querySelector('small') || h2.appendChild(mk('small', 'hnote', '')); h2.querySelector('small').textContent = recs.length + ' of ' + limit; }
+    if (!recs.length) {
+      list.appendChild(mk('div', 'sempty', own ? (recAvailable() ? 'Tap Recorded play on a game in the feed to film a run (up to ' + MAX + ' seconds). Friends can watch it here.' : 'Recording needs a browser with camera access.') : p.username + ' hasn\u2019t recorded any runs yet.'));
+      return;
+    }
+    recs.forEach(rec => {
+      const row = mk('div', 'rrow'), open = mk('button', 'rmain'); open.type = 'button';
+      open.append(thumb(rec), recText(rec));
+      open.addEventListener('click', () => playRecording(rec, own ? 'You' : p.username));
+      row.appendChild(open);
+      if (own) {
+        const del = mk('button', 'fbtn ghost', 'Delete'); del.type = 'button';
+        let armed = false, t = 0;
+        del.addEventListener('click', async () => {
+          if (!armed) { armed = true; del.textContent = 'Sure?'; del.classList.add('warn'); t = setTimeout(() => { armed = false; del.textContent = 'Delete'; del.classList.remove('warn'); }, 3000); return; }
+          clearTimeout(t); del.disabled = true;
+          try { await api('DELETE', '/recordings/' + encodeURIComponent(rec.id)); load(); }
+          catch (e) { del.disabled = false; toast(e.status ? e.message : 'Can\u2019t reach the server'); }
+        });
+        row.appendChild(del);
+      }
+      list.appendChild(row);
+    });
+  };
+  const load = () => api('GET', '/recordings').then(r => fill(r.recordings, r.limit))
+    .catch(() => { list.textContent = ''; list.appendChild(mk('div', 'sempty', 'Can\u2019t load your recordings right now.')); });
+  if (own) { list.appendChild(mk('div', 'sempty', 'Loading\u2026')); load(); } else fill(p.recordings || [], 0);
+  return sec;
+}

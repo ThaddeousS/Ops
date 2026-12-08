@@ -16,8 +16,9 @@ const REC_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/;
 const USERNAME_RE = /^[A-Za-z0-9_]{3,20}$/;
 const MAX_KEY = 200;
+const MAX_REC_SECONDS = 30;
 
-function createApp({ db, staticDir, corsOrigin = '*', bodyLimit = '2mb', authLimit = { max: 20, windowMs: 15 * 60e3 } }) {
+function createApp({ db, staticDir, corsOrigin = '*', bodyLimit = '2mb', videoLimit = '20mb', authLimit = { max: 20, windowMs: 15 * 60e3 } }) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 'loopback');
@@ -158,6 +159,43 @@ function createApp({ db, staticDir, corsOrigin = '*', bodyLimit = '2mb', authLim
     res.sendStatus(db.removeFriend(req.player.id, u.id) ? 204 : 404);
   });
 
+  /* ---- recorded runs (accounts only): a video of at most 30 s, kept on the player's profile for friends to watch */
+  const VIDEO_TYPES = ['video/webm', 'video/mp4'];
+  const rawVideo = express.raw({ type: VIDEO_TYPES, limit: videoLimit });
+  const cleanText = (v, max) => String(v == null ? '' : v).replace(/[<>&"'`\u0000-\u001f]/g, '').trim().slice(0, max);
+  // what the file really is, from its first bytes: WebM (EBML header) or MP4 ("ftyp" box)
+  const sniff = (b) => (b.length > 12 && b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3 ? 'video/webm'
+    : b.length > 12 && b.toString('latin1', 4, 8) === 'ftyp' ? 'video/mp4' : null);
+  app.get('/api/recordings', needUser, (req, res) => res.json({ recordings: db.recordings(req.player.id), limit: db.recLimit(req.player.id) }));
+  // body: the video itself (Content-Type video/webm or video/mp4). Query: game, score (display text), duration (seconds),
+  // replace (id of one of your recordings to replace, needed once you're at your limit)
+  app.post('/api/recordings', needUser, rawVideo, (req, res) => {
+    const buf = req.body, type = String(req.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
+    if (!Buffer.isBuffer(buf) || !buf.length) return fail(res, 400, 'Send the video as the request body (video/webm or video/mp4)');
+    const mime = sniff(buf);
+    if (!mime || mime !== type) return fail(res, 400, 'That isn\'t a WebM or MP4 video');
+    const game = cleanText(req.query.game, 60), score = cleanText(req.query.score, 40), duration = Number(req.query.duration);
+    if (!game) return fail(res, 400, 'game is required');
+    if (!Number.isFinite(duration) || duration <= 0 || duration > MAX_REC_SECONDS + 1) return fail(res, 400, `A recording can be at most ${MAX_REC_SECONDS} seconds`);
+    const replace = req.query.replace ? String(req.query.replace) : null;
+    try {
+      const rec = db.addRecording(req.player.id, { game, score, duration: Math.min(duration, MAX_REC_SECONDS), mime }, buf, replace);
+      res.status(201).json({ recording: rec, recordings: db.recordings(req.player.id), limit: db.recLimit(req.player.id) });
+    } catch (e) {
+      if (e.code === 'limit' || e.code === 'no_such_recording') return fail(res, e.status, e.message, { code: e.code, limit: e.limit, recordings: e.recordings });
+      throw e;
+    }
+  });
+  // the video: for its owner and their friends
+  app.get('/api/recordings/:id/video', needUser, (req, res) => {
+    const r = db.recording(req.params.id);
+    const ok = r && (r.player_id === req.player.id || db.relation(req.player.id, r.player_id) === 'friends');
+    if (!ok) return fail(res, 404, 'No such recording');
+    res.set('Cache-Control', 'private, max-age=86400');
+    res.type(r.mime).sendFile(db.videoPath(r), (err) => { if (err && !res.headersSent) fail(res, 404, 'The video file is missing'); });
+  });
+  app.delete('/api/recordings/:id', needUser, (req, res) => res.sendStatus(db.deleteRecording(req.player.id, req.params.id) ? 204 : 404));
+
   /* ---- level records: /api/drafts and /api/published */
   const listOf = (req, res) => {
     if (!LISTS.includes(req.params.list)) { fail(res, 404, 'unknown list'); return null; }
@@ -204,4 +242,4 @@ function createApp({ db, staticDir, corsOrigin = '*', bodyLimit = '2mb', authLim
   return app;
 }
 
-module.exports = { createApp };
+module.exports = { createApp, MAX_REC_SECONDS };

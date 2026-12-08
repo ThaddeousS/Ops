@@ -2,7 +2,7 @@ import { rnd } from '../util.js';
 import { canvasSetup } from './canvas.js';
 
 export const Flap = {
-  name: 'Flappy Hop', icon: 'bird', c1: '#0e5a8a', c2: '#79d2de', desc: 'Tap to flap through the gaps. Don\u2019t touch anything.',
+  name: 'Flappy Hop', canvas: true, icon: 'bird', c1: '#0e5a8a', c2: '#79d2de', desc: 'Tap to flap through the gaps. Don\u2019t touch anything.',
   make(ctx) {
     let raf = 0, alive = false, g, W, H, bird, pipes, t, last, score;
     const stop = () => { alive = false; cancelAnimationFrame(raf); };
