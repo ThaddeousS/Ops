@@ -365,7 +365,7 @@ function createDb(dataDir) {
     },
     videoPath,
     // saves the video file, then its row; replaceId (one of the player's own) is removed in the same transaction
-    addRecording(id, { game, score, duration, mime, visibility = 'friends' }, buf, replaceId) {
+    addRecording(id, { game, score, duration, mime, visibility = 'friends', created = Date.now() }, buf, replaceId) {   // created: only the seed script sets it
       const row = { id: 'r_' + crypto.randomBytes(12).toString('base64url'), mime };
       const file = videoPath(row);
       fs.writeFileSync(file, buf);
@@ -379,7 +379,7 @@ function createDb(dataDir) {
           }
           const limit = recLimit(id), have = q.recOf.all(id);
           if (have.length >= limit) throw new DbError(409, `You can keep ${limit} recorded run${limit === 1 ? '' : 's'}. Pick one to replace.`, { code: 'limit', limit, recordings: have.map(recPublic) });
-          q.recNew.run(row.id, id, game, score, duration, mime, buf.length, Date.now(), visibility);
+          q.recNew.run(row.id, id, game, score, duration, mime, buf.length, created, visibility);
         })();
       } catch (e) { unlink(file); throw e; }
       if (replaced) unlink(videoPath(replaced));

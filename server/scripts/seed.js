@@ -11,8 +11,12 @@
 // Each fake player also gets a random profile look (card background and avatar badge); a few have Premium
 // (see PREMIUM) and use premium looks.
 //
+// Most fake players also get recorded runs (sample clips from scripts/sample-runs, copied into DATA_DIR/videos), some
+// public, some for friends only, a few private, so Watch runs and friends' profiles have something to show.
+//
 // Fake players use emails ending in @seed.mgs.test and the password "password123", so you can
 // also log in as any of them, e.g. novafox@seed.mgs.test. Safe to run while the server is running.
+const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { createDb } = require('../src/db');
@@ -49,6 +53,19 @@ const LOOKS = {
 };
 const PREMIUM = ['NovaFox', 'LunaByte', 'Rocket_Rae', 'Nimbus', 'Comet', 'Jinx'];   // these have Premium unlocked
 const pick = (list) => list[crypto.randomInt(list.length)];
+
+// sample recorded runs: one short clip per built-in game (made in a browser, like the app's own recordings, with a
+// cartoon player in the camera). The score text matches what the clip shows.
+const SAMPLES = [
+  { file: 'tap-rush.webm', game: 'Tap Rush', score: '13 taps', duration: 8 },
+  { file: 'reflex.webm', game: 'Reflex', score: '221 ms', duration: 7 },
+  { file: 'stack.webm', game: 'Stack', score: '10 floors', duration: 9 },
+  { file: 'flappy-hop.webm', game: 'Flappy Hop', score: '4 pipes', duration: 9 },
+  { file: 'echo.webm', game: 'Echo', score: '4 rounds', duration: 8 },
+  { file: 'count-up.webm', game: 'Count Up', score: '6.60 s', duration: 8 },
+];
+const FRIENDS_ONLY = ['NovaFox', 'Mochi', 'LunaByte', 'Zed'];   // their runs are for friends (NovaFox, Mochi and LunaByte are the test account's friends)
+const NO_RUNS = ['Biscuit', 'Pebble', 'Tofu_Tim'];                 // some players haven't recorded anything
 function randomLook(premium) {
   if (!premium) return { bg: pick(LOOKS.freeBg), badge: pick(LOOKS.freeBadge) };
   const both = crypto.randomInt(3) > 0;          // usually premium background and badge; sometimes just one of them
@@ -113,6 +130,22 @@ async function main() {
       db.setKv(id, 'profile', randomLook(premium)); looks++;
     });
 
+    // recorded runs, for players that have none yet: Premium players up to 3, others 1
+    let runs = 0;
+    Object.entries(ids).forEach(([name, id]) => {
+      if (NO_RUNS.includes(name) || db.recordings(id).length) return;
+      const n = Math.min(db.recLimit(id), PREMIUM.includes(name) ? 1 + crypto.randomInt(3) : 1);
+      const games = SAMPLES.slice();
+      for (let i = games.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [games[i], games[j]] = [games[j], games[i]]; }
+      games.length = n;
+      games.forEach((smp) => {
+        const visibility = FRIENDS_ONLY.includes(name) ? 'friends' : crypto.randomInt(10) < 7 ? 'public' : crypto.randomInt(2) ? 'friends' : 'private';
+        const created = Date.now() - crypto.randomInt(5, 4 * 24 * 60) * 60e3;   // within the last 4 days
+        db.addRecording(id, { game: smp.game, score: smp.score, duration: smp.duration, mime: 'video/webm', visibility, created }, fs.readFileSync(path.join(__dirname, 'sample-runs', smp.file)));
+        runs++;
+      });
+    });
+
     // friendships among the fake players: a few accepted, a few still pending
     const names = Object.keys(ids);
     const link = (a, b, accept) => {
@@ -161,6 +194,7 @@ async function main() {
     }
 
     console.log(`Added ${added} fake players (${names.length} in total). Log in as any of them with <name>@${DOMAIN} / ${PASSWORD}.`);
+    if (runs) console.log(`Gave fake players ${runs} recorded runs (public, friends-only and private) for Watch runs and their profiles.`);
     if (looks) console.log(`Gave ${looks} fake players a profile look (${PREMIUM.join(', ')} have Premium, so theirs can use premium items).`);
     console.log('Try searching for: nova, mo, pixel, rocket, tofu');
   } finally {
