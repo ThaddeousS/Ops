@@ -141,7 +141,7 @@ async function main() {
       games.forEach((smp) => {
         const visibility = FRIENDS_ONLY.includes(name) ? 'friends' : crypto.randomInt(10) < 7 ? 'public' : crypto.randomInt(2) ? 'friends' : 'private';
         const created = Date.now() - crypto.randomInt(5, 4 * 24 * 60) * 60e3;   // within the last 4 days
-        db.addRecording(id, { game: smp.game, score: smp.score, duration: smp.duration, mime: 'video/webm', visibility, created }, fs.readFileSync(path.join(__dirname, 'sample-runs', smp.file)));
+        db.addRecording(id, { game: smp.game, score: smp.score, duration: smp.duration, mime: 'video/webm', visibility, created, status: 'approved' }, fs.readFileSync(path.join(__dirname, 'sample-runs', smp.file)));
         runs++;
       });
     });

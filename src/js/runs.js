@@ -4,7 +4,8 @@
 import { shared } from './state.js';
 import { GAMES } from './games/index.js';
 import { ago, gico, mk } from './feed.js';
-import { apiBlob, api } from './store.js';
+import { apiBlob, api, getAccount } from './store.js';
+import { reportRun } from './recorder.js';
 import { isOnlineNow } from './social.js';
 import { show } from './view.js';
 
@@ -77,12 +78,25 @@ function addSlide(rec) {
   who.append(av, nm);
   if (rec.by.friend) { who.type = 'button'; who.addEventListener('click', e => { e.stopPropagation(); show('player', rec.by.username); }); }
   top.appendChild(who);
+  if (getAccount()) {                                   // report it (accounts only)
+    const flag = mk('button', 'runflag'); flag.type = 'button'; flag.setAttribute('aria-label', 'Report this run');
+    flag.innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>';   // static trusted markup
+    flag.addEventListener('click', async e => {
+      e.stopPropagation(); v.pause();
+      if (await reportRun(rec)) {                       // reported: stop showing it
+        unload(S); S.reported = true;
+        card.textContent = ''; card.classList.add('runnote');
+        card.append(mk('h2', null, 'Reported'), mk('p', null, 'Thanks. This run is hidden for you, and it will be reviewed.'));
+      } else if (cur === S) v.play().catch(() => {});
+    });
+    top.appendChild(flag);
+  }
   const bottom = mk('div', 'runinfo'), th = mk('div', 'runico'); th.innerHTML = gico((gameOf(rec.game) || {}).icon || 'flag');
   const txt = mk('div', 'runtxt'); txt.append(mk('b', null, rec.game), mk('small', null, [rec.score, clock(rec.duration), ago(rec.created)].filter(Boolean).join(' \u00b7 ')));
   bottom.append(th, txt);
   card.append(v, status, paused, sound, top, bottom);
   el.appendChild(card); runsEl.appendChild(el);
-  const S = { el, rec, v, status, paused, sound, url: null, fetching: null };
+  const S = { el, rec, v, status, paused, sound, url: null, fetching: null, reported: false };
   card.addEventListener('click', () => {                // tap: pause / play
     if (!S.url) return;
     if (v.paused) { v.play().catch(() => {}); paused.classList.add('hide'); } else { v.pause(); paused.classList.remove('hide'); }
@@ -98,7 +112,7 @@ function addSlide(rec) {
 }
 
 function load(S) {                                     // fetch the video (once); resolves when it's ready to play
-  if (!S || S.note || S.url) return Promise.resolve();
+  if (!S || S.note || S.reported || S.url) return Promise.resolve();
   if (!S.fetching) {
     const mine = gen;
     S.fetching = apiBlob('/recordings/' + encodeURIComponent(S.rec.id) + '/video').then(blob => {
@@ -126,7 +140,7 @@ async function activate(S) {
   slides.forEach((x, k) => { if (Math.abs(k - i) > 2) unload(x); });   // keep only the ones near by
   if (i >= slides.length - 3) more(gen);
   load(slides[i + 1]);                                                // the next one, ahead of time
-  if (S.note) return;
+  if (S.note || S.reported) return;
   await load(S);
   if (cur !== S || !S.url) return;
   S.v.currentTime = 0; S.paused.classList.add('hide');

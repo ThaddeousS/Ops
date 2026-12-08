@@ -61,6 +61,7 @@ If a server is already running on the port, a second start prints "already runni
 | `npm run server:seed` | Adds 20 fake players with scores, play history, friendships, profile looks (a few have Premium and use premium looks) and recorded runs (short sample clips, some public, some friends-only, a few private), so search, friends, leaderboards, profiles and Watch runs have something to show. Running it again also gives looks to fake players from an earlier seed. |
 | `npm run server:seed -- --with <username>` | Also connects the fake players to your account: three become your friends and three send you friend requests. Sign up in the app first. |
 | `npm run server:samples` | Remakes the sample recorded-run clips the seed uses (`server/scripts/sample-runs`), recording them in headless Chrome. Needs Chrome installed (set `CHROME_PATH` if it isn't found). Only needed to change the clips. |
+| `npm run server:review` | Lists recorded runs held for review and players with moderation strikes. Add `-- --approve <id>`, `-- --reject <id>` or `-- --unban <username>`. See server/README.md, Moderation. |
 | `npm run server:seed -- --reset` | Removes all fake players and the test account, with their scores and friendships. |
 
 To log in as a fake player, use `<name in lower case>@seed.mgs.test` with the password `password123`, for example `novafox@seed.mgs.test`. The seed also makes a **Premium test account**: `test@gmail.com` / `12345678` (username PremiumTester), already friends with NovaFox, Mochi and LunaByte. Use it to try premium looks and the 3-recording limit. Seeding works while the server is running. Never seed a real deployment.
@@ -69,7 +70,7 @@ To log in as a fake player, use `<name in lower case>@seed.mgs.test` with the pa
 
 | Command | What it does |
 |---|---|
-| `npm run server:test` | Runs the API tests (accounts, saving, leaderboards, score checks, friends, profiles). Each test run uses its own temporary database, so your data is not touched. |
+| `npm run server:test` | Runs the API tests (accounts, saving, leaderboards, score checks, friends, profiles, recordings, moderation). Each test run uses its own temporary database, so your data is not touched. |
 
 ### Settings (environment variables)
 
@@ -115,6 +116,8 @@ To test without a server, stop it and open `dist/index.html` as a file. The app 
 ### Recording runs
 
 Log in, open a game in the feed and tap **Recorded play** under Tap to play. Allow the camera and microphone, then choose who can watch the run: **Only me**, **Friends** or **Public**. The run starts with a round camera preview and is recorded until it ends, at most 30 seconds. A dialog then plays the video back with Save to profile and Throw away. Free accounts keep 1 recording and Premium accounts keep 3 (`npm run server:seed` makes some fake players Premium); at the limit, Save asks which one to replace. Saved runs are listed on your profile, where you can change who can watch each one, and on your friends' view of it (except private ones). **Watch runs**, between Start playing and Start creating on the home page, is a swipe feed of public runs and your friends' runs. Guests can watch public ones. Videos are stored as files in `server/data/videos`.
+
+A saved run shows **Checking...** on your profile while the server checks it for nudity (a few seconds), then **Approved** or **Rejected**. Nobody else sees it until it's approved. Each rejection is a strike; after 3, the account can't record any more. Logged-in players can report a run with the flag in Watch runs or the Report button in a friend's player. The first server start after installing loads the moderation model (about 5 seconds, "moderation: ready"). `MODERATION=off npm run server` skips the check.
 
 In headless Chrome, start the browser with `--use-fake-ui-for-media-stream --use-fake-device-for-media-stream` to get a fake camera and microphone without a permission prompt.
 

@@ -128,6 +128,7 @@ function choose(title, text, yes, no, small) {         // a small dialog; resolv
 export async function recordedPlay(S) {
   if (!getAccount()) { toast('Log in on your profile to record your runs'); return false; }
   if (run) { toast('Finish the current recording first'); return false; }
+  if (banned()) { notice('Recording is turned off', banText(3)); return false; }
   if (armedS === S && cam) return true;
   release();
   const stream = await getMedia();
@@ -322,16 +323,18 @@ function confirmIn(card, text, yes) {
 async function saveFlow(card, blob, meta) {
   let replace = null;
   try {
-    const mine = await api('GET', '/recordings');
-    if (mine.recordings.length >= mine.limit) {
-      replace = await pickReplace(card, mine.recordings, mine.limit);
+    const mine = await api('GET', '/recordings'), kept = mine.recordings.filter(r => r.status !== 'rejected');   // rejected ones don't count
+    if (!mine.canRecord) { recBanned = true; notice('Recording is turned off', banText(mine.maxStrikes)); return true; }
+    if (kept.length >= mine.limit) {
+      replace = await pickReplace(card, kept, mine.limit);
       if (replace === false) return true;                        // threw the new one away
       if (replace === null) return false;                        // went back
     }
   } catch (e) { toast(e.status ? e.message : 'Can\u2019t reach the server \u2014 try again'); return false; }
   const qs = new URLSearchParams({ game: meta.game, score: meta.score, duration: String(meta.duration), visibility: meta.visibility || 'friends', ...(replace ? { replace } : {}) });
-  try { await apiUpload('/recordings?' + qs, blob); toast(replace ? 'Saved \u2014 it replaced your older run' : 'Saved to your profile'); return true; }
+  try { await apiUpload('/recordings?' + qs, blob); toast((replace ? 'Saved in place of your older run' : 'Saved to your profile') + ' \u2014 it\u2019s pending until it\u2019s been checked'); return true; }
   catch (e) {
+    if (e.code === 'recording_banned') { recBanned = true; notice('Recording is turned off', e.message); return true; }
     if (e.code === 'limit' || e.code === 'no_such_recording') return saveFlow(card, blob, meta);   // changed meanwhile (another tab): ask again
     toast(e.status === 413 ? 'This recording is too large to save' : e.status ? e.message : 'Can\u2019t reach the server \u2014 try again');
     return false;
@@ -371,11 +374,16 @@ function recText(rec, showVis) {
   t.append(mk('b', null, rec.game), mk('small', null, [rec.score, clock(rec.duration), ago(rec.created), showVis ? visLabel(rec.visibility) : ''].filter(Boolean).join(' \u00b7 ')));
   return t;
 }
-export async function playRecording(rec, who) {
+export async function playRecording(rec, who, own) {
   const d = dialog('Recorded run');
   const x = mk('button', 'rclose', '\u00d7'); x.type = 'button'; x.setAttribute('aria-label', 'Close');
   const status = mk('p', null, 'Loading\u2026');
   d.card.append(x, mk('h2', null, rec.game), mk('p', 'rsub', [who, rec.score, ago(rec.created)].filter(Boolean).join(' \u00b7 ')), status);
+  if (!own) {                                         // someone else's run: it can be reported
+    const rep = mk('button', 'cwb ghost rreport', 'Report'); rep.type = 'button';
+    rep.addEventListener('click', async () => { if (await reportRun(rec)) close(); });
+    d.card.appendChild(rep);
+  }
   let url = null;
   const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
   const close = () => { removeEventListener('keydown', key, true); if (url) URL.revokeObjectURL(url); d.close(); };
@@ -389,22 +397,49 @@ export async function playRecording(rec, who) {
     const v = videoEl(url); status.replaceWith(v); v.play().catch(() => {});
   } catch (e) { status.textContent = e.status === 404 ? 'This recording isn\u2019t available any more.' : 'Couldn\u2019t load the video.'; }
 }
-// the "Recorded runs" section. own: your profile (with Delete, filled from the server); otherwise p is a friend's profile
+// moderation status of one of your own runs, as shown on your profile
+const STATUS = {
+  pending: { cls: 'pending', text: 'Checking\u2026' },
+  review: { cls: 'pending', text: 'Pending: a person will check it' },
+  approved: { cls: 'ok', text: 'Approved' },
+  rejected: { cls: 'bad', text: 'Rejected' },
+};
+const statusText = rec => rec.status === 'review' && rec.reason === 'reported' ? 'Hidden after reports: under review'
+  : rec.status === 'rejected' ? (rec.reason === 'nudity' ? 'Rejected: nudity detected' : rec.reason === 'unreadable' ? 'Rejected: the video couldn\u2019t be read' : 'Rejected by a reviewer')
+  : (STATUS[rec.status] || STATUS.approved).text;
+const banText = max => 'Recording is turned off for your account: ' + max + ' of your runs were removed by moderation.';
+let recBanned = false;                                // learned from the server (the account at startup may be older)
+const banned = () => recBanned || (getAccount() || {}).canRecord === false;
+
+// the "Recorded runs" section. own: your profile (filled from the server, with status, visibility and Delete);
+// otherwise p is a friend's profile (approved runs only, as the server sends them)
 export function recordingsSection(p) {
   const own = !p, sec = mk('section', 'hsec'), head = mk('div', 'hrowhead'), h2 = mk('h2', null, own ? 'Your recorded runs' : p.username + '\u2019s recorded runs');
-  const list = mk('div', 'slist rlist');
-  head.appendChild(h2); sec.append(head, list);
-  const fill = (recs, limit) => {
+  const note = mk('div', 'rnote hide'), list = mk('div', 'slist rlist');
+  head.appendChild(h2); sec.append(head, note, list);
+  let poll = 0;
+  const fill = (recs, st) => {
     list.textContent = '';
-    if (own) { h2.querySelector('small') || h2.appendChild(mk('small', 'hnote', '')); h2.querySelector('small').textContent = recs.length + ' of ' + limit; }
+    if (own) {
+      const counted = recs.filter(r => r.status !== 'rejected').length;
+      h2.querySelector('small') || h2.appendChild(mk('small', 'hnote', ''));
+      h2.querySelector('small').textContent = counted + ' of ' + st.limit;
+      recBanned = !st.canRecord;
+      note.classList.toggle('hide', !st.strikes);
+      note.classList.toggle('bad', !st.canRecord);
+      note.textContent = !st.canRecord ? banText(st.maxStrikes) : st.strikes + ' of your runs ' + (st.strikes === 1 ? 'was' : 'were') + ' removed by moderation. At ' + st.maxStrikes + ', recording is turned off for your account.';
+    }
     if (!recs.length) {
-      list.appendChild(mk('div', 'sempty', own ? (recAvailable() ? 'Tap Recorded play on a game in the feed to film a run (up to ' + MAX + ' seconds). Friends can watch it here.' : 'Recording needs a browser with camera access.') : p.username + ' hasn\u2019t recorded any runs yet.'));
+      list.appendChild(mk('div', 'sempty', own ? (recAvailable() ? 'Tap Recorded play on a game in the feed to film a run (up to ' + MAX + ' seconds). Others can watch it once it\u2019s been checked.' : 'Recording needs a browser with camera access.') : p.username + ' hasn\u2019t shared any recorded runs yet.'));
       return;
     }
     recs.forEach(rec => {
-      const row = mk('div', 'rrow'), open = mk('button', 'rmain'); open.type = 'button';
-      open.append(thumb(rec), recText(rec, own));
-      open.addEventListener('click', () => playRecording(rec, own ? 'You' : p.username));
+      const row = mk('div', 'rrow' + (rec.status === 'rejected' ? ' gone' : '')), open = mk('button', 'rmain'); open.type = 'button';
+      const txt = recText(rec, own);
+      if (own) { const s = STATUS[rec.status] || STATUS.approved; txt.appendChild(mk('span', 'rstatus ' + s.cls, statusText(rec))); }
+      open.append(thumb(rec), txt);
+      if (rec.status === 'rejected') open.disabled = true;                       // its video was deleted
+      else open.addEventListener('click', () => playRecording(rec, own ? 'You' : p.username, own));
       row.appendChild(open);
       if (own) {
         const del = mk('button', 'fbtn ghost', 'Delete'); del.type = 'button';
@@ -415,21 +450,59 @@ export function recordingsSection(p) {
           try { await api('DELETE', '/recordings/' + encodeURIComponent(rec.id)); load(); }
           catch (e) { del.disabled = false; toast(e.status ? e.message : 'Can\u2019t reach the server'); }
         });
-        const vis = mk('button', 'fbtn ghost', visLabel(rec.visibility)); vis.type = 'button';   // change who can watch it
-        vis.setAttribute('aria-label', 'Who can watch: ' + visLabel(rec.visibility) + '. Change');
-        vis.addEventListener('click', async () => {
-          const v = await pickVisibility(rec.visibility, 'Who can watch this run?', 'Current');
-          if (!v || v === rec.visibility) return;
-          try { await api('PUT', '/recordings/' + encodeURIComponent(rec.id), { visibility: v }); toast('Now visible to: ' + visLabel(v)); load(); }
-          catch (e) { toast(e.status ? e.message : 'Can\u2019t reach the server'); }
-        });
-        row.append(vis, del);
+        if (rec.status !== 'rejected') {
+          const vis = mk('button', 'fbtn ghost', visLabel(rec.visibility)); vis.type = 'button';   // change who can watch it
+          vis.setAttribute('aria-label', 'Who can watch: ' + visLabel(rec.visibility) + '. Change');
+          vis.addEventListener('click', async () => {
+            const v = await pickVisibility(rec.visibility, 'Who can watch this run?', 'Current');
+            if (!v || v === rec.visibility) return;
+            try { await api('PUT', '/recordings/' + encodeURIComponent(rec.id), { visibility: v }); toast('Now visible to: ' + visLabel(v)); load(); }
+            catch (e) { toast(e.status ? e.message : 'Can\u2019t reach the server'); }
+          });
+          row.appendChild(vis);
+        }
+        row.appendChild(del);
       }
       list.appendChild(row);
     });
+    // still being checked: look again in a few seconds, while this page is showing
+    clearTimeout(poll);
+    if (own && recs.some(r => r.status === 'pending')) poll = setTimeout(() => { if (sec.isConnected) load(); }, 4000);
   };
-  const load = () => api('GET', '/recordings').then(r => fill(r.recordings, r.limit))
+  const load = () => api('GET', '/recordings').then(r => fill(r.recordings, r))
     .catch(() => { list.textContent = ''; list.appendChild(mk('div', 'sempty', 'Can\u2019t load your recordings right now.')); });
-  if (own) { list.appendChild(mk('div', 'sempty', 'Loading\u2026')); load(); } else fill(p.recordings || [], 0);
+  if (own) { list.appendChild(mk('div', 'sempty', 'Loading\u2026')); load(); } else fill(p.recordings || [], {});
   return sec;
+}
+
+// reporting someone else's run: pick a reason, then the server counts it (3 reports from different players hide it
+// until a person reviews it). Resolves true once reported.
+const REPORT_REASONS = [
+  { id: 'nudity', label: 'Nudity or sexual content' },
+  { id: 'violence', label: 'Violence or dangerous acts' },
+  { id: 'hate', label: 'Bullying, harassment or hate' },
+  { id: 'other', label: 'Something else' },
+];
+export function reportRun(rec) {
+  if (!getAccount()) { toast('Log in to report a run'); return Promise.resolve(false); }
+  return new Promise(res => {
+    const d = dialog('Report this run'), list = mk('div', 'rvis');
+    const end = v => { removeEventListener('keydown', key, true); d.close(); res(v); };
+    const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(false); } };
+    REPORT_REASONS.forEach(o => {
+      const b = mk('button', 'rrow'); b.type = 'button';
+      const t = mk('div', 'rtext'); t.appendChild(mk('b', null, o.label)); b.appendChild(t);
+      b.addEventListener('click', async () => {
+        list.querySelectorAll('button').forEach(x => { x.disabled = true; });
+        try { await api('POST', '/recordings/' + encodeURIComponent(rec.id) + '/report', { reason: o.id }); toast('Thanks for reporting it. We\u2019ll take a look.'); end(true); }
+        catch (e) { list.querySelectorAll('button').forEach(x => { x.disabled = false; }); toast(e.status === 404 ? 'This run isn\u2019t available any more' : e.status ? e.message : 'Can\u2019t reach the server'); }
+      });
+      list.appendChild(b);
+    });
+    const btns = mk('div', 'cwbtns'), cancel = mk('button', 'cwb ghost', 'Cancel'); cancel.type = 'button';
+    cancel.addEventListener('click', () => end(false)); btns.appendChild(cancel);
+    addEventListener('keydown', key, true);
+    d.card.append(mk('h2', null, 'Report this run'), mk('p', null, 'What\u2019s wrong with it?'), list, btns);
+    list.firstChild.focus();
+  });
 }

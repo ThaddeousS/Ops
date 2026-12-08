@@ -10,6 +10,8 @@ const express = require('express');
 const { LISTS } = require('./db');
 const { hashPassword, verifyPassword, dummyVerify, createLimiter } = require('./auth');
 const { checkScore } = require('./scores');
+const { createQueue } = require('./moderation');
+const { STRIKES_TO_BAN } = require('./db');
 
 const PLAYER_RE = /^[A-Za-z0-9_-]{8,64}$/;
 const REC_RE = /^[A-Za-z0-9_-]{1,64}$/;
@@ -18,7 +20,8 @@ const USERNAME_RE = /^[A-Za-z0-9_]{3,20}$/;
 const MAX_KEY = 200;
 const MAX_REC_SECONDS = 30;
 
-function createApp({ db, staticDir, corsOrigin = '*', bodyLimit = '2mb', videoLimit = '20mb', authLimit = { max: 20, windowMs: 15 * 60e3 } }) {
+// moderator: { check(videoFile) } from moderation.js (or a stand-in in tests). Without one, recordings are approved at once.
+function createApp({ db, staticDir, corsOrigin = '*', bodyLimit = '2mb', videoLimit = '20mb', authLimit = { max: 20, windowMs: 15 * 60e3 }, moderator = null }) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 'loopback');
@@ -40,7 +43,11 @@ function createApp({ db, staticDir, corsOrigin = '*', bodyLimit = '2mb', videoLi
   app.use('/api', express.json({ limit: bodyLimit }));
 
   const fail = (res, status, error, extra = {}) => res.status(status).json({ error, ...extra });
-  const account = (p) => (p.kind === 'user' ? { username: p.username, email: p.email, color: p.color, premium: p.premium === 1 } : null);
+  const account = (p) => (p.kind === 'user' ? { username: p.username, email: p.email, color: p.color, premium: p.premium === 1, strikes: p.strikes || 0, canRecord: p.rec_banned !== 1 } : null);
+  // recorded runs are checked one at a time in the background; app.locals.moderation lets tests wait for it
+  const queue = moderator ? createQueue({ db, moderator }) : null;
+  if (queue) queue.start();
+  app.locals.moderation = queue;
   const rateLimit = (req, res) => { if (limited(req.ip)) return true; fail(res, 429, 'Too many attempts. Try again in a few minutes.'); return false; };
 
   app.get('/api/health', (req, res) => res.json({ ok: true }));
@@ -171,10 +178,12 @@ function createApp({ db, staticDir, corsOrigin = '*', bodyLimit = '2mb', videoLi
   // what the file really is, from its first bytes: WebM (EBML header) or MP4 ("ftyp" box)
   const sniff = (b) => (b.length > 12 && b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3 ? 'video/webm'
     : b.length > 12 && b.toString('latin1', 4, 8) === 'ftyp' ? 'video/mp4' : null);
-  app.get('/api/recordings', needUser, (req, res) => res.json({ recordings: db.recordings(req.player.id), limit: db.recLimit(req.player.id) }));
+  const recState = (p) => ({ recordings: db.recordings(p.id), limit: db.recLimit(p.id), strikes: p.strikes || 0, maxStrikes: STRIKES_TO_BAN, canRecord: p.rec_banned !== 1 });
+  app.get('/api/recordings', needUser, (req, res) => res.json(recState(db.player(req.player.id))));
   // body: the video itself (Content-Type video/webm or video/mp4). Query: game, score (display text), duration (seconds),
   // replace (id of one of your recordings to replace, needed once you're at your limit)
   app.post('/api/recordings', needUser, rawVideo, (req, res) => {
+    if (req.player.rec_banned === 1) return fail(res, 403, `Recording is turned off for your account: ${STRIKES_TO_BAN} of your recordings were removed by moderation.`, { code: 'recording_banned' });
     const buf = req.body, type = String(req.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
     if (!Buffer.isBuffer(buf) || !buf.length) return fail(res, 400, 'Send the video as the request body (video/webm or video/mp4)');
     const mime = sniff(buf);
@@ -187,7 +196,8 @@ function createApp({ db, staticDir, corsOrigin = '*', bodyLimit = '2mb', videoLi
     if (!VISIBILITY.includes(visibility)) return fail(res, 400, 'visibility must be private, friends or public');
     try {
       const rec = db.addRecording(req.player.id, { game, score, duration: Math.min(duration, MAX_REC_SECONDS), mime, visibility }, buf, replace);
-      res.status(201).json({ recording: rec, recordings: db.recordings(req.player.id), limit: db.recLimit(req.player.id) });
+      if (queue) queue.add(rec.id); else db.moderate(rec.id, { status: 'approved' });   // no moderator: nothing to wait for
+      res.status(201).json({ ...recState(db.player(req.player.id)), recording: recState(db.player(req.player.id)).recordings.find((r) => r.id === rec.id) });
     } catch (e) {
       if (e.code === 'limit' || e.code === 'no_such_recording') return fail(res, e.status, e.message, { code: e.code, limit: e.limit, recordings: e.recordings });
       throw e;
@@ -204,6 +214,15 @@ function createApp({ db, staticDir, corsOrigin = '*', bodyLimit = '2mb', videoLi
     if (!db.canWatch(r, req.player.id)) return fail(res, 404, 'No such recording');
     res.set('Cache-Control', 'private, max-age=86400');
     res.type(r.mime).sendFile(db.videoPath(r), (err) => { if (err && !res.headersSent) fail(res, 404, 'The video file is missing'); });
+  });
+  // report a run you can watch (not your own): {reason}. Enough reports hide it until someone reviews it
+  const REPORT_REASONS = ['nudity', 'violence', 'hate', 'other'];
+  app.post('/api/recordings/:id/report', needUser, (req, res) => {
+    const reason = String((req.body || {}).reason || '');
+    if (!REPORT_REASONS.includes(reason)) return fail(res, 400, 'reason must be one of ' + REPORT_REASONS.join(', '));
+    const r = db.report(req.params.id, req.player.id, reason);
+    if (!r) return fail(res, 404, 'No such recording');
+    res.json(r);
   });
   app.put('/api/recordings/:id', needUser, (req, res) => {          // change who may watch it: {visibility}
     const v = (req.body || {}).visibility;

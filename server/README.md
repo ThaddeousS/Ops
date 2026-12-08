@@ -33,6 +33,9 @@ To try it on a phone on the same network, open `http://<this-PC's-IP>:3000`. It 
 | `DATA_DIR` | `server/data` | folder for the database file `mgs.db` |
 | `STATIC_DIR` | `../dist` | folder served at `/`; set it to an empty string to serve the API only |
 | `CORS_ORIGIN` | `*` | browser origin allowed to call the API |
+| `MODERATION` | on | `off` approves recorded runs without the nudity check (see Moderation) |
+| `MOD_REJECT` | `0.6` | nudity score (0 to 1) at which a recording is rejected |
+| `MOD_REVIEW` | `0.3` | score at which it's held for a person to look at |
 
 ## Players, guests and accounts
 
@@ -54,7 +57,7 @@ Every route except `/api/health` and `/api/auth/login` needs either `X-Player-Id
 | `POST /api/auth/register` | `{email, username, password}` | 201 `{token, account}`. Must be called as a guest. Username: 3 to 20 letters, numbers or `_`. Password: at least 8 characters. 409 with `field` if the email or username is taken |
 | `POST /api/auth/login` | `{email, password}` | 200 `{token, account}` or 401 |
 | `POST /api/auth/logout` | | 204; ends the session |
-| `GET /api/me` | | `{playerId, account, kv, drafts, published, empty}`: everything for the caller, loaded once at startup. `account` is `{username, email, color}`, or `null` for a guest |
+| `GET /api/me` | | `{playerId, account, kv, drafts, published, empty}`: everything for the caller, loaded once at startup. `account` is `{username, email, color, premium, strikes, canRecord}`, or `null` for a guest |
 
 **Saved data** (guests and accounts)
 
@@ -89,10 +92,11 @@ Every route except `/api/health` and `/api/auth/login` needs either `X-Player-Id
 
 | Method and path | Result |
 |---|---|
-| `GET /api/recordings` | your own: `{recordings: [{id, game, score, duration, created, size, visibility}], limit}`, newest first |
+| `GET /api/recordings` | your own: `{recordings: [{id, game, score, duration, created, size, visibility, status, reason}], limit, strikes, maxStrikes, canRecord}`, newest first. `status` is `pending`, `review`, `approved` or `rejected` (see Moderation); rejected ones stay listed (without their video) and don't count towards the limit |
 | `GET /api/recordings/feed?before=&limit=` | the Watch runs feed: other players' recordings you may watch (public ones, and your friends' `friends` ones; guests get public only), newest first, at most 20 (default 10). Each has `by: {username, color, lastSeen, look, premium, friend}`. For the next page pass the last one's `created` as `before` |
-| `POST /api/recordings?game=&score=&duration=[&replace=id]` | the body is the video itself, `Content-Type: video/webm` or `video/mp4` (checked against the file's first bytes), at most 20 MB. `game` (up to 60 characters) and `score` (display text, up to 40) lose any markup characters; `duration` is in seconds, at most 30 (as reported by the browser; the size cap bounds the rest). `visibility` is `private`, `friends` (the default) or `public`. `201 {recording, recordings, limit}`. At the limit: `409` with code `limit`, plus `limit` and your `recordings`, unless `replace` names one of yours, which is deleted in the same step (`404 no_such_recording` if it isn't yours or is gone) |
-| `GET /api/recordings/:id/video` | the video file (range requests work): for its owner, for their friends unless it's private, and for anyone if it's public; 404 otherwise |
+| `POST /api/recordings?game=&score=&duration=[&replace=id]` | the body is the video itself, `Content-Type: video/webm` or `video/mp4` (checked against the file's first bytes), at most 20 MB. `game` (up to 60 characters) and `score` (display text, up to 40) lose any markup characters; `duration` is in seconds, at most 30 (as reported by the browser; the size cap bounds the rest). `visibility` is `private`, `friends` (the default) or `public`. `201 {recording, recordings, limit, strikes, maxStrikes, canRecord}`; the new recording is `pending` until the check has run. `403 recording_banned` once the account has 3 strikes. At the limit: `409` with code `limit`, plus `limit` and your `recordings`, unless `replace` names one of yours, which is deleted in the same step (`404 no_such_recording` if it isn't yours or is gone) |
+| `GET /api/recordings/:id/video` | the video file (range requests work): for its owner (unless rejected), and, once approved, for their friends unless it's private and for anyone if it's public; 404 otherwise |
+| `POST /api/recordings/:id/report` | body `{reason}`: `nudity`, `violence`, `hate` or `other`. Accounts only, not your own run. 204; reporting the same run twice counts once. At 3 reports the run is hidden (status `review`, reason `reported`) until someone approves it with the review script |
 | `PUT /api/recordings/:id` | body `{visibility}`: change who can watch one of yours. 204, or 404 if it isn't yours |
 | `DELETE /api/recordings/:id` | 204, or 404 if it isn't yours |
 
@@ -109,7 +113,22 @@ Every route except `/api/health` and `/api/auth/login` needs either `X-Player-Id
 | `boards` | each leaderboard and its direction |
 | `scores` | the best score per player per board |
 | `friendships` | requester, addressee, `pending` or `accepted` |
-| `recordings` | recorded runs: owner, game, score text, duration, file type and size, visibility (`private`, `friends`, `public`). The videos themselves are files in `DATA_DIR/videos/<id>.webm` (or `.mp4`), not in the database; deleting a recording or a player deletes the files |
+| `recordings` | recorded runs: owner, game, score text, duration, file type and size, visibility (`private`, `friends`, `public`), moderation `status`, `reason` and `mod_score`. The videos themselves are files in `DATA_DIR/videos/<id>.webm` (or `.mp4`), not in the database; deleting a recording or a player deletes the files |
+| `reports` | one row per player per reported recording, with the reason |
+
+`players` also has `strikes` (recordings rejected by moderation) and `rec_banned` (set at 3 strikes; the account can't record any more).
+
+## Moderation
+
+Every recorded run is checked for nudity on this server before anyone else can see it (`src/moderation.js`). Nothing is sent to an outside service.
+
+- **How:** ffmpeg (`ffmpeg-static`) takes one frame per second (at most 40), and the open-source NSFWJS model (`nsfwjs`, MobileNetV2, on TensorFlow.js with the WebAssembly backend) scores each one. The model loads once at startup, in about 5 seconds ("moderation: ready" in the console); a 30 s run takes about 2 seconds to check. Runs are checked one at a time in the order they arrive. Pending ones left by a restart are checked when the server starts again. If the check itself fails, it's retried a minute later.
+- **Outcome:** a frame's score is Porn + Hentai. Any frame at `MOD_REJECT` (0.6) or more, or 2 frames scored 0.85 or more as "Sexy", rejects the run: its video file is deleted and the owner gets a strike. A score at `MOD_REVIEW` (0.3) or more holds it as `review` (only the owner sees it). Below that it's `approved`. A file ffmpeg can't read is rejected without a strike.
+- **Strikes:** 3 rejections set `players.rec_banned`. The account (`GET /api/me` gives `strikes` and `canRecord`) can't upload recordings any more (`403 recording_banned`), and the app says why when Recorded play is tapped.
+- **Reports:** players can report a run from Watch runs or from a friend's profile. 3 reports hide it for review.
+- **Review script:** `npm run server:review` lists runs held for review and players with strikes. `-- --approve <id>` publishes a held run, `-- --reject <id>` rejects it (with a strike), `-- --unban <username>` clears a player's strikes. It works while the server is running.
+- **Limits:** the model catches nudity, not violence or other harm, and it makes mistakes both ways; reports and the review script cover the rest. Tune it with `MOD_REJECT` / `MOD_REVIEW`.
+- **Size:** these packages add about 400 MB to `node_modules` (TensorFlow.js about 290 MB, ffmpeg 80 MB, the model 40 MB). With `MODERATION=off` they aren't loaded and runs are approved at once.
 
 If the old JSON-file storage (`DATA_DIR/players/*.json`) exists, it's imported once at startup and the folder is renamed to `players.migrated`. All database access goes through `createDb()`, so moving to Postgres later means writing another module with the same methods.
 

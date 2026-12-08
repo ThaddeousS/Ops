@@ -47,7 +47,7 @@ test('sign up keeps the guest data and returns a session', async () => {
   await call('PUT', '/api/kv/' + encodeURIComponent('runs:Stack'), { id: G(1), body: { value: 9 } });
   const token = await signUp(1, 'NovaFox');
   const me = await call('GET', '/api/me', { token });
-  assert.deepStrictEqual(me.body.account, { username: 'NovaFox', email: 'novafox@example.com', color: me.body.account.color, premium: false });
+  assert.deepStrictEqual(me.body.account, { username: 'NovaFox', email: 'novafox@example.com', color: me.body.account.color, premium: false, strikes: 0, canRecord: true });
   assert.strictEqual(me.body.kv['runs:Stack'], 9);
   // the old guest id now belongs to an account and can't be used as a guest
   const asGuest = await call('GET', '/api/me', { id: G(1) });

@@ -513,3 +513,19 @@ button.runwho:hover{background:rgba(0,0,0,.6)}
 .runnote p{margin:0;color:var(--mute);max-width:30ch;line-height:1.45}
 .runnote .cta{border:0;cursor:pointer;font:inherit;font-weight:800}
 .rdetail{margin-top:calc(-8px*var(--cz)) !important;font-size:calc(11px*var(--cz)) !important;opacity:.7;word-break:break-word}
+
+/* ---- moderation (recorder.js, runs.js): status of your own runs, strikes note, report buttons */
+.rstatus{display:inline-block;margin-top:4px;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800}
+.rstatus.pending{background:rgba(255,210,63,.16);color:#ffd23f}
+.rstatus.ok{background:rgba(46,204,113,.16);color:#5ee08f}
+.rstatus.bad{background:rgba(255,59,79,.16);color:#ff7a88}
+.rrow.gone .rmain{cursor:default;opacity:.75}
+.rrow.gone .rth{filter:grayscale(1)}
+.rnote{margin:0 0 10px;padding:10px 14px;border-radius:14px;background:rgba(255,210,63,.1);color:#ffd23f;font-size:13px;line-height:1.4}
+.rnote.bad{background:rgba(255,59,79,.12);color:#ff7a88}
+.rnote.hide{display:none}
+.rreport{margin-top:calc(4px*var(--cz));width:100%;font-size:calc(13px*var(--cz))}
+.runtop{align-items:center;gap:8px}
+.runflag{margin-left:auto;width:38px;height:38px;flex:none;border:0;border-radius:50%;display:grid;place-items:center;background:rgba(0,0,0,.45);cursor:pointer}
+.runflag:hover{background:rgba(0,0,0,.65)}
+.runflag svg{width:18px;height:18px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}

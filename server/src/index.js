@@ -5,9 +5,13 @@
 //   DATA_DIR     folder for the SQLite database mgs.db (default server/data)
 //   STATIC_DIR   folder served at / (default ../dist, the built page); set to "" to serve the API only
 //   CORS_ORIGIN  allowed browser origin for the API (default *)
+//   MODERATION   "off" publishes recorded runs without the nudity check (default: on)
+//   MOD_REJECT   score (0..1) at which a recording is rejected (default 0.6)
+//   MOD_REVIEW   score at which it's held for a person to look at (default 0.3)
 const path = require('path');
 const { createDb } = require('./db');
 const { createApp } = require('./app');
+const { createModerator } = require('./moderation');
 
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '0.0.0.0';
@@ -15,7 +19,13 @@ const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(__dirname, '..',
 const STATIC_DIR = process.env.STATIC_DIR === '' ? null : path.resolve(process.env.STATIC_DIR || path.join(__dirname, '..', '..', 'dist'));
 
 const db = createDb(DATA_DIR);
-const app = createApp({ db, staticDir: STATIC_DIR, corsOrigin: process.env.CORS_ORIGIN || '*' });
+// recorded runs are checked for nudity on this server before others can see them (MODERATION=off approves them unchecked)
+const moderation = process.env.MODERATION === 'off' ? null : createModerator({
+  rejectAt: Number(process.env.MOD_REJECT) || undefined, reviewAt: Number(process.env.MOD_REVIEW) || undefined,
+});
+if (!moderation) console.warn('MODERATION=off: recorded runs are published without being checked.');
+const app = createApp({ db, staticDir: STATIC_DIR, corsOrigin: process.env.CORS_ORIGIN || '*', moderator: moderation });
+if (moderation) moderation.warm().then(() => console.log('  moderation: ready (self-hosted NSFW check of recorded runs)'), (e) => console.error('  moderation: the model failed to load:', e.message));
 
 // (Express 5 calls this callback with the error when listening fails.)
 const server = app.listen(PORT, HOST, (err) => {

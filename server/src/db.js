@@ -10,7 +10,9 @@ const { DatabaseSync } = require('node:sqlite');
 const LIST_CAP = 30;
 const LISTS = ['drafts', 'published'];
 const SESSION_DAYS = 30;
-const REC_LIMIT = { free: 1, premium: 3 };   // stored recordings per player
+const REC_LIMIT = { free: 1, premium: 3 };   // stored recordings per player (rejected ones don't count)
+const STRIKES_TO_BAN = 3;                     // rejected recordings before a player can't record any more
+const REPORTS_TO_HIDE = 3;                    // reports from different players that hide a run until someone reviews it
 const COLORS = ['#e0457b', '#2f8f5b', '#7b3fa0', '#1d7a8c', '#5b6bd0', '#d9822b', '#c0392b', '#0e7c86'];
 
 const SCHEMA = `
@@ -23,7 +25,9 @@ CREATE TABLE IF NOT EXISTS players (
   color     TEXT NOT NULL,
   created   INTEGER NOT NULL,
   last_seen INTEGER NOT NULL,
-  premium   INTEGER NOT NULL DEFAULT 0   -- Premium unlocked (premium profile looks). No subscription yet: only the seed script sets it
+  premium   INTEGER NOT NULL DEFAULT 0,  -- Premium unlocked (premium profile looks). No subscription yet: only the seed script sets it
+  strikes   INTEGER NOT NULL DEFAULT 0,  -- recordings rejected by moderation
+  rec_banned INTEGER NOT NULL DEFAULT 0  -- 1 once strikes reach STRIKES_TO_BAN: no more recording
 );
 CREATE TABLE IF NOT EXISTS sessions (
   token_hash TEXT PRIMARY KEY,
@@ -77,6 +81,13 @@ CREATE TABLE IF NOT EXISTS recordings (   -- recorded runs (camera + game video,
   visibility TEXT NOT NULL DEFAULT 'friends' CHECK (visibility IN ('private', 'friends', 'public'))   -- who may watch it, besides its owner
 );
 CREATE INDEX IF NOT EXISTS recordings_by_player ON recordings (player_id, created);
+CREATE TABLE IF NOT EXISTS reports (       -- players reporting a recorded run
+  recording_id TEXT NOT NULL REFERENCES recordings(id) ON DELETE CASCADE,
+  reporter_id  TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  reason       TEXT NOT NULL,
+  created      INTEGER NOT NULL,
+  PRIMARY KEY (recording_id, reporter_id)
+);
 `;
 
 const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
@@ -92,8 +103,16 @@ function createDb(dataDir) {
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
   db.exec(SCHEMA);
   // columns added after the first release (CREATE TABLE IF NOT EXISTS doesn't add them to an existing table)
-  if (!db.prepare('PRAGMA table_info(players)').all().some((c) => c.name === 'premium')) db.exec('ALTER TABLE players ADD COLUMN premium INTEGER NOT NULL DEFAULT 0');
-  if (!db.prepare('PRAGMA table_info(recordings)').all().some((c) => c.name === 'visibility')) db.exec("ALTER TABLE recordings ADD COLUMN visibility TEXT NOT NULL DEFAULT 'friends' CHECK (visibility IN ('private', 'friends', 'public'))");
+  const addColumn = (table, name, def) => { if (!db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${def}`); };
+  addColumn('players', 'premium', 'INTEGER NOT NULL DEFAULT 0');
+  addColumn('players', 'strikes', 'INTEGER NOT NULL DEFAULT 0');
+  addColumn('players', 'rec_banned', 'INTEGER NOT NULL DEFAULT 0');
+  addColumn('recordings', 'visibility', "TEXT NOT NULL DEFAULT 'friends' CHECK (visibility IN ('private', 'friends', 'public'))");
+  // moderation: pending (being checked), review (hidden until a person looks), approved, rejected (video deleted).
+  // Recordings from before moderation existed count as approved.
+  addColumn('recordings', 'status', "TEXT NOT NULL DEFAULT 'approved' CHECK (status IN ('pending', 'review', 'approved', 'rejected'))");
+  addColumn('recordings', 'reason', 'TEXT');          // why it was rejected or held: nudity, flagged, reported, unreadable, removed
+  addColumn('recordings', 'mod_score', 'REAL');       // the worst frame's score from the classifier, 0..1
   db.exec('CREATE INDEX IF NOT EXISTS recordings_by_time ON recordings (visibility, created)');
 
   const q = {};
@@ -132,6 +151,10 @@ function createDb(dataDir) {
   prep('recGet', 'SELECT * FROM recordings WHERE id = ?');
   prep('recNew', 'INSERT INTO recordings (id, player_id, game, score, duration, mime, size, created, visibility) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
   prep('recVis', 'UPDATE recordings SET visibility = ? WHERE id = ? AND player_id = ?');
+  prep('recMod', 'UPDATE recordings SET status = ?, reason = ?, mod_score = ? WHERE id = ?');
+  prep('strike', 'UPDATE players SET strikes = strikes + 1, rec_banned = CASE WHEN strikes + 1 >= ' + STRIKES_TO_BAN + ' THEN 1 ELSE rec_banned END WHERE id = ?');
+  prep('reportAdd', 'INSERT OR IGNORE INTO reports (recording_id, reporter_id, reason, created) VALUES (?, ?, ?, ?)');
+  prep('reportCount', 'SELECT COUNT(*) AS n FROM reports WHERE recording_id = ?');
   prep('recRemove', 'DELETE FROM recordings WHERE id = ? AND player_id = ?');
   prep('friendRows', 'SELECT * FROM friendships WHERE requester = ? OR addressee = ?');
 
@@ -141,9 +164,11 @@ function createDb(dataDir) {
   const videoPath = (row) => path.join(videoDir, row.id + (row.mime === 'video/mp4' ? '.mp4' : '.webm'));
   const unlink = (file) => { try { fs.unlinkSync(file); } catch (e) { if (e.code !== 'ENOENT') console.warn('Could not delete', file, e.message); } };
   const recLimit = (id) => { const p = q.player.get(id); return p && p.premium === 1 ? REC_LIMIT.premium : REC_LIMIT.free; };
-  const recPublic = (r) => ({ id: r.id, game: r.game, score: r.score, duration: r.duration, created: r.created, size: r.size, visibility: r.visibility });
-  // who may watch a recording: its owner; friends unless it's private; anyone (guests too) if it's public
-  const canWatch = (r, viewerId) => !!r && (r.player_id === viewerId || r.visibility === 'public' || (r.visibility === 'friends' && !!viewerId && relation(viewerId, r.player_id) === 'friends'));
+  const recPublic = (r) => ({ id: r.id, game: r.game, score: r.score, duration: r.duration, created: r.created, size: r.size, visibility: r.visibility, status: r.status, reason: r.reason || null });
+  const counts = (r) => r.status !== 'rejected';      // toward the 1 / 3 limit
+  // who may watch a recording: its owner (unless it was rejected: the video is gone); others only once it's approved,
+  // then friends unless it's private, and anyone (guests too) if it's public
+  const canWatch = (r, viewerId) => !!r && r.status !== 'rejected' && (r.player_id === viewerId || (r.status === 'approved' && (r.visibility === 'public' || (r.visibility === 'friends' && !!viewerId && relation(viewerId, r.player_id) === 'friends'))));
 
   const tx = (fn) => (...args) => {
     db.exec('BEGIN IMMEDIATE');
@@ -205,6 +230,30 @@ function createDb(dataDir) {
     player: (id) => q.player.get(id) || null,
     ensureGuest,
     touch(id, at = Date.now()) { q.touch.run(at, id); },
+    // moderation results. Rejected: the video is deleted, and the owner gets a strike unless it wasn't their fault
+    moderate(recId, { status, reason = null, score = null, strike = status === 'rejected' }) {
+      const r = q.recGet.get(recId);
+      if (!r) return { owner: null };
+      q.recMod.run(status, reason, score, recId);
+      if (status === 'rejected') { unlink(videoPath(r)); if (strike) q.strike.run(r.player_id); }
+      const p = q.player.get(r.player_id) || {};
+      return { owner: p.username || p.id, strikes: p.strikes || 0, banned: p.rec_banned === 1 };
+    },
+    pendingRecordings: () => db.prepare("SELECT id FROM recordings WHERE status = 'pending' ORDER BY created").all().map((r) => r.id),
+    reviewList: () => db.prepare(`SELECT r.*, p.username, (SELECT COUNT(*) FROM reports x WHERE x.recording_id = r.id) AS reports,
+      (SELECT GROUP_CONCAT(reason, ', ') FROM reports x WHERE x.recording_id = r.id) AS report_reasons
+      FROM recordings r JOIN players p ON p.id = r.player_id WHERE r.status = 'review' ORDER BY r.created`).all(),
+    // a player reports a run they can watch. Enough reports from different players hide it until someone reviews it.
+    report(recId, reporterId, reason) {
+      const r = q.recGet.get(recId);
+      if (!r || r.player_id === reporterId || !canWatch(r, reporterId)) return null;
+      q.reportAdd.run(recId, reporterId, reason, Date.now());
+      const n = q.reportCount.get(recId).n;
+      if (n >= REPORTS_TO_HIDE && r.status === 'approved') q.recMod.run('review', 'reported', r.mod_score, recId);
+      return { reports: n, hidden: n >= REPORTS_TO_HIDE };
+    },
+    playersWithStrikes: () => db.prepare("SELECT username, strikes, rec_banned FROM players WHERE strikes > 0 AND kind = 'user' ORDER BY strikes DESC").all(),
+    setStrikes(id, n) { db.prepare('UPDATE players SET strikes = ?, rec_banned = ? WHERE id = ?').run(n, n >= STRIKES_TO_BAN ? 1 : 0, id); },
     setPassword(id, passHash) { db.prepare('UPDATE players SET pass_hash = ? WHERE id = ? AND kind = \'user\'').run(passHash, id); },
     setPremium(id, on) { db.prepare('UPDATE players SET premium = ? WHERE id = ?').run(on ? 1 : 0, id); },
     deletePlayer(id) {                                     // everything of theirs goes too (cascade), and their video files
@@ -349,7 +398,7 @@ function createDb(dataDir) {
 
     /* ---- recorded runs. Free players keep 1, Premium players 3; at the limit a new one must name one to replace. */
     recLimit,
-    recordings: (id) => q.recOf.all(id).map(recPublic),
+    recordings: (id) => q.recOf.all(id).map(recPublic),    // your own, every status
     recording: (recId) => q.recGet.get(recId) || null,
     canWatch,
     setRecordingVisibility: (id, recId, visibility) => q.recVis.run(visibility, recId, id).changes > 0,
@@ -359,13 +408,14 @@ function createDb(dataDir) {
       const friends = isUser ? friendIds(viewerId) : [];
       const fr = friends.length ? ` OR (r.visibility = 'friends' AND r.player_id IN (${friends.map(() => '?').join(',')}))` : '';
       return db.prepare(`SELECT r.*, p.username, p.color, p.last_seen, p.premium, p.id AS pid FROM recordings r JOIN players p ON p.id = r.player_id
-        WHERE p.kind = 'user' AND r.player_id != ? AND r.created < ? AND (r.visibility = 'public'${fr})
+        WHERE p.kind = 'user' AND r.status = 'approved' AND r.player_id != ? AND r.created < ? AND (r.visibility = 'public'${fr})
         ORDER BY r.created DESC LIMIT ?`).all(viewerId, before, ...friends, limit)
         .map((r) => ({ ...recPublic(r), by: { ...publicOf({ id: r.pid, username: r.username, color: r.color, last_seen: r.last_seen, premium: r.premium }), friend: friends.includes(r.pid) } }));
     },
     videoPath,
     // saves the video file, then its row; replaceId (one of the player's own) is removed in the same transaction
-    addRecording(id, { game, score, duration, mime, visibility = 'friends', created = Date.now() }, buf, replaceId) {   // created: only the seed script sets it
+    // new recordings start "pending" until moderation has checked them (the seed script adds its clips as approved)
+    addRecording(id, { game, score, duration, mime, visibility = 'friends', created = Date.now(), status = 'pending' }, buf, replaceId) {   // created, status: only the seed script sets them
       const row = { id: 'r_' + crypto.randomBytes(12).toString('base64url'), mime };
       const file = videoPath(row);
       fs.writeFileSync(file, buf);
@@ -377,9 +427,10 @@ function createDb(dataDir) {
             if (!replaced || replaced.player_id !== id) throw new DbError(404, 'That recording doesn\'t exist any more', { code: 'no_such_recording' });
             q.recRemove.run(replaceId, id);
           }
-          const limit = recLimit(id), have = q.recOf.all(id);
+          const limit = recLimit(id), have = q.recOf.all(id).filter(counts);
           if (have.length >= limit) throw new DbError(409, `You can keep ${limit} recorded run${limit === 1 ? '' : 's'}. Pick one to replace.`, { code: 'limit', limit, recordings: have.map(recPublic) });
           q.recNew.run(row.id, id, game, score, duration, mime, buf.length, created, visibility);
+          if (status !== 'approved') q.recMod.run(status, null, null, row.id);
         })();
       } catch (e) { unlink(file); throw e; }
       if (replaced) unlink(videoPath(replaced));
@@ -397,4 +448,4 @@ function createDb(dataDir) {
   };
 }
 
-module.exports = { createDb, LISTS, DbError, REC_LIMIT };
+module.exports = { createDb, LISTS, DbError, REC_LIMIT, STRIKES_TO_BAN, REPORTS_TO_HIDE };
