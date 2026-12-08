@@ -1,6 +1,7 @@
 import { shared } from '../state.js';
 import { gico, mk } from '../feed.js';
-import { store } from '../store.js';
+import { store, storeMode } from '../store.js';
+import { cachedBoard } from '../social.js';
 import { show } from '../view.js';
 
 /* ---------------------------------------------------- home / profile page */
@@ -13,6 +14,7 @@ export const fmtScore = (d, v) => d.fmt ? d.fmt(v) : String(v);
 export const grad = d => `linear-gradient(160deg,${d.c1},${d.c2})`;
 export function rankOf(d) {                       // sample scores win ties, same as the leaderboard
   const b = bestOf(d); if (b == null) return null;
+  if (storeMode() === 'server') { const data = cachedBoard(d.key || d.name); return data && data.you ? data.you.rank : null; }   // real rank (guests: where they would place)
   return d.board.filter(e => d.lower ? e.s <= b : e.s >= b).length + 1;
 }
 export function tile(d) {

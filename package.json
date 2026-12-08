@@ -12,6 +12,7 @@
     "server": "npm --prefix server start",
     "server:dev": "npm --prefix server run dev",
     "server:test": "npm --prefix server test",
+    "server:seed": "npm --prefix server run seed --",
     "postinstall": "npm --prefix server install"
   },
   "devDependencies": {

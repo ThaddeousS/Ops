@@ -2,15 +2,16 @@
   "name": "minigame-shorts-server",
   "version": "1.0.0",
   "private": true,
-  "description": "API server for Minigame Shorts: stores each player's scores, drafts and published games.",
+  "description": "API server for Minigame Shorts: players, accounts, saved games, leaderboards and friends in SQLite.",
   "main": "src/index.js",
   "engines": {
-    "node": ">=18"
+    "node": ">=22.13"
   },
   "scripts": {
-    "start": "node src/index.js",
-    "dev": "node --watch src/index.js",
-    "test": "node --test \"test/**/*.test.js\""
+    "start": "node --disable-warning=ExperimentalWarning src/index.js",
+    "dev": "node --disable-warning=ExperimentalWarning --watch src/index.js",
+    "seed": "node --disable-warning=ExperimentalWarning scripts/seed.js",
+    "test": "node --disable-warning=ExperimentalWarning --test \"test/**/*.test.js\""
   },
   "dependencies": {
     "express": "^5.3.0"

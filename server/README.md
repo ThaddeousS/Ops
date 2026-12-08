@@ -1,6 +1,8 @@
 # Minigame Shorts server
 
-Stores each player's data so it no longer lives only in one browser's localStorage. It also serves the built page (`../dist/index.html`), so the app and the API share one origin.
+Keeps every player's data in a SQLite database: guests and accounts, saved games, leaderboards and friends. It also serves the built page (`../dist/index.html`), so the app and the API share one origin.
+
+Requires Node 22.13 or later. It uses the built-in `node:sqlite`, so there is nothing native to compile. The npm scripts hide Node's "SQLite is experimental" warning.
 
 ## Run
 
@@ -11,7 +13,16 @@ From the repo root: `npm install` (also installs the server's packages), then:
 - `npm run server:dev`: starts the server and restarts it when its code changes
 - `npm run server:test`: runs the API tests
 
-To try it on a phone on the same network, open `http://<this-PC's-IP>:3000`. It listens on all interfaces by default.
+To try it on a phone on the same network, open `http://<this-PC's-IP>:3000`. It listens on all interfaces by default. If a server is already running on the port, a second start prints "already running" and exits.
+
+## Test data
+
+`npm run server:seed` (from the repo root) adds 20 fake players: NovaFox, Mochi, LunaByte, Zed and others. Each has scores on the built-in games, play history, friendships with the other fake players, and a mix of online and offline times. That gives search, friends and leaderboards something to show.
+
+- `npm run server:seed -- --with <your username>`: also makes NovaFox, Mochi and LunaByte your friends, and has Zed, Ghosty and Kiwi send you friend requests. Sign up in the app first.
+- `npm run server:seed -- --reset`: removes every fake player, with their scores and friendships.
+- Logging in as a fake player: `<name in lower case>@seed.mgs.test` with the password `password123`, for example `novafox@seed.mgs.test`.
+- Running it again adds only players that are missing. It works while the server is running. Fake players are recognised by their `@seed.mgs.test` email; never seed a real deployment.
 
 ## Configuration (environment variables)
 
@@ -19,33 +30,84 @@ To try it on a phone on the same network, open `http://<this-PC's-IP>:3000`. It 
 |---|---|---|
 | `PORT` | `3000` | port to listen on |
 | `HOST` | `0.0.0.0` | network interface to listen on |
-| `DATA_DIR` | `server/data` | where player files are written |
+| `DATA_DIR` | `server/data` | folder for the database file `mgs.db` |
 | `STATIC_DIR` | `../dist` | folder served at `/`; set it to an empty string to serve the API only |
 | `CORS_ORIGIN` | `*` | browser origin allowed to call the API |
 
+## Players, guests and accounts
+
+- **Guest:** the browser makes an anonymous id once (localStorage `mgs:player`) and sends it as `X-Player-Id`. A guest can play, create and save. Guests aren't listed on leaderboards or in search, and can't have friends.
+- **Account:** made with email + username + password. Signing up turns the calling guest into the account, so everything it made comes along. Logging in returns a session token (valid 30 days) that the browser sends as `Authorization: Bearer <token>`.
+  - The username is public: it's shown in search, friend lists and leaderboards. The email is private and never sent to other players.
+  - Once a guest id has become an account, it's refused as a guest (`401`, code `not_guest`). The client then makes a new guest id.
+- **Passwords:** hashed with scrypt and a random salt (`src/auth.js`). Session tokens are stored hashed (SHA-256).
+- **Rate limit:** login and sign-up allow 20 attempts per IP address per 15 minutes.
+
 ## API
 
-Every route except `/api/health` needs an `X-Player-Id` header (8 to 64 characters from `A-Z a-z 0-9 _ -`). The browser makes this id once and keeps it in localStorage under `mgs:player`. There are no accounts yet, so anyone who knows an id can use that player's data.
+Every route except `/api/health` and `/api/auth/login` needs either `X-Player-Id` (8 to 64 characters from `A-Z a-z 0-9 _ -`) or `Authorization: Bearer <token>`. Errors come back as `{error, code?, field?}`.
+
+**Accounts**
 
 | Method and path | Body | Result |
 |---|---|---|
-| `GET /api/health` | | `{ok:true}` |
-| `GET /api/me` | | `{playerId, kv, drafts, published, empty}`: everything for the player, loaded once at startup |
-| `PUT /api/kv/:key` | `{value}` | 204. Sets a small value: a best score (key = game name or metric key), `runs:<game>`, `last:<game>`, `react:<game>`, `comments:<game>`. A `null` value deletes the key |
+| `POST /api/auth/register` | `{email, username, password}` | 201 `{token, account}`. Must be called as a guest. Username: 3 to 20 letters, numbers or `_`. Password: at least 8 characters. 409 with `field` if the email or username is taken |
+| `POST /api/auth/login` | `{email, password}` | 200 `{token, account}` or 401 |
+| `POST /api/auth/logout` | | 204; ends the session |
+| `GET /api/me` | | `{playerId, account, kv, drafts, published, empty}`: everything for the caller, loaded once at startup. `account` is `{username, email, color}`, or `null` for a guest |
+
+**Saved data** (guests and accounts)
+
+| Method and path | Body | Result |
+|---|---|---|
+| `PUT /api/kv/:key` | `{value}` | 204. Small values: a best score (key = game name or metric key), `runs:<game>`, `last:<game>`, `react:<game>`, `comments:<game>`. A `null` value deletes the key |
 | `DELETE /api/kv/:key` | | 204 |
-| `GET /api/drafts`, `GET /api/published` | | list of level records, newest first |
+| `GET /api/drafts`, `GET /api/published` | | level records, newest first |
 | `PUT /api/drafts/:id`, `PUT /api/published/:id` | level record (`id` must match, and it needs a `level` array) | 204. Inserts or replaces it and moves it to the front. Each list keeps at most 30 records |
-| `DELETE /api/drafts/:id`, `DELETE /api/published/:id` | | 204, or 404 if it isn't there |
-| `POST /api/import` | `{kv, drafts, published}` | 200 `{imported:true}`, or 409 if the player already has data. A one-time move of a browser's old localStorage data |
+| `DELETE /api/drafts/:id`, `DELETE /api/published/:id` | | 204, or 404 |
+| `POST /api/import` | `{kv, drafts, published}` | 200, or 409 if the player already has data. A one-time move of a browser's old localStorage data |
 
-## Storage
+**Leaderboards**
 
-`src/db.js` writes one JSON file per player (`DATA_DIR/players/<id>.json`). Each write replaces the whole file atomically (it writes a temporary file, then renames it), and writes for one player happen one at a time. All storage goes through `createDb()`, so moving to a real database (SQLite, Postgres, a key/value service) means writing another module with the same methods.
+| Method and path | Body | Result |
+|---|---|---|
+| `POST /api/scores` | `{scores: [{board, value, lower}]}` | `{improved}`. Keeps only better scores. The first score on a board fixes its direction (`lower: true` means lower is better) |
+| `GET /api/leaderboard/:board?limit=10&scope=friends` | | `{board, lower, top: [{rank, username, color, value, you, friend}], you: {value, rank} or null}`. Accounts only; tied scores share a rank. For a guest, `you` is where they would place. `scope=friends` (accounts only) limits it to you and your friends |
+
+**Players and friends** (accounts only, otherwise 403 with code `login_required`)
+
+| Method and path | Result |
+|---|---|
+| `GET /api/players?q=text` | up to 20 accounts whose username contains `text` (at least 2 characters), prefix matches first: `[{username, color, lastSeen, relation}]`. `relation` is `none`, `pending-out`, `pending-in` or `friends` |
+| `GET /api/friends` | `{friends: [{username, color, lastSeen, scores: {board: value}}], incoming: [...], outgoing: [...]}` |
+| `POST /api/friends/:username` | `{relation}`. Sends a request; if they had already asked you, it accepts theirs instead |
+| `POST /api/friends/:username/accept` | `{relation: 'friends'}`, or 404 if there's no request |
+| `DELETE /api/friends/:username` | 204: declines a request, cancels your own, or unfriends |
+
+## Database
+
+`src/db.js` creates `DATA_DIR/mgs.db` (WAL mode, foreign keys on) with these tables:
+
+| Table | Holds |
+|---|---|
+| `players` | every player: `kind` guest/user, email, username, password hash, avatar colour, created, last seen |
+| `sessions` | login sessions (hashed token, expiry) |
+| `kv` | small saved values, one row per key |
+| `records` | drafts and published levels (JSON), ordered by `seq` |
+| `boards` | each leaderboard and its direction |
+| `scores` | the best score per player per board |
+| `friendships` | requester, addressee, `pending` or `accepted` |
+
+If the old JSON-file storage (`DATA_DIR/players/*.json`) exists, it's imported once at startup and the folder is renamed to `players.migrated`. All database access goes through `createDb()`, so moving to Postgres later means writing another module with the same methods.
+
+**Backups:** copy `mgs.db` while the server is stopped, or use SQLite's `.backup` command while it runs.
 
 ## Before deploying publicly
 
-- **Accounts:** add real sign-in. Today the player id is the only key.
+- **Email:** there's no email verification and no password reset yet; both need an email-sending service.
+- **Cheating:** scores aren't checked. The game runs in the browser, so a determined player can send any score; validating runs on the server would mean replaying them there.
 - **CORS:** set `CORS_ORIGIN` to the site's real origin.
-- **Abuse limits:** add rate limiting and request size limits per player. The JSON body limit is 2 MB.
-- **Storage:** use a database or a persistent volume for `DATA_DIR`. Many hosts wipe local disk when they redeploy.
-- **Shared feed:** published games are still per player, as before. A shared feed of everyone's games would need a new route, for example `GET /api/feed`.
+- **HTTPS:** serve over HTTPS, or tokens and passwords cross the network in plain text.
+- **Storage:** put `DATA_DIR` on a persistent volume and back it up. Many hosts wipe local disk when they redeploy.
+- **Rate limits:** the login limiter is in memory, per process. Behind a proxy, set Express's `trust proxy` to match it so the client IP is right.
+- **Shared feed:** published games are still per player. A shared feed of everyone's levels would need a new route, for example `GET /api/feed`.

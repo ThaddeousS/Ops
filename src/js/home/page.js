@@ -1,8 +1,10 @@
 import { shared } from '../state.js';
 import { GAMES } from '../games/index.js';
 import { ago, gico, mk } from '../feed.js';
-import { store } from '../store.js';
-import { FRIENDS, FRIEND_GAMES, avatar, bestOf, fmtScore, friendTile, grad, hasPlayed, home, madeTile, rankOf, runsOf, section, tile } from './helpers.js';
+import { store, storeMode, getAccount, logOut } from '../store.js';
+import { fetchBoards, getFriends, searchPlayers, addFriend, acceptFriend, removeFriend, isOnlineNow } from '../social.js';
+import { openAccount } from '../account.js';
+import { FRIENDS, FRIEND_GAMES, avatar, bestOf, fmtScore, friendTile, grad, hasPlayed, home, madeTile, rankOf, runsOf, section, tile, toast } from './helpers.js';
 import { deleteDraft, deletePub, getDrafts, getPubs } from '../storage.js';
 import { show } from '../view.js';
 import { dirOf } from '../picker.js';
@@ -82,30 +84,38 @@ function draftTile(dr) {
   b.addEventListener('click', () => show('platformer', dr.mode, false, dr.id));
   return b;
 }
-export function renderHome() {
-  home.textContent = '';
-  const wrap = mk('div', 'hwrap');
-  const played = GAMES.filter(hasPlayed).sort((a, b) => (store.get('last:' + b.name) || 0) - (store.get('last:' + a.name) || 0));
+function profileCard(played, online, acct) {
   const ranks = GAMES.map(rankOf).filter(r => r != null);
-
   const prof = mk('div', 'prof'), top = mk('div', 'ptop'), info = mk('div', 'pinfo'), stats = mk('div', 'pstats');
-  info.append(mk('h1', null, 'Player'), mk('p', null, 'Your profile \u00b7 scores are saved on this device'));
-  top.append(mk('div', 'pav', 'P'), info);
+  const name = acct ? acct.username : online ? 'Guest' : 'Player';
+  info.append(mk('h1', null, name), mk('p', null, acct ? 'Logged in as ' + acct.email
+    : online ? 'Playing as a guest \u00b7 log in or sign up to keep your games on every device, join the leaderboards and add friends'
+    : 'Your profile \u00b7 scores are saved on this device'));
+  if (online) {                                    // accounts need the server
+    const btns = mk('div', 'pbtns');
+    if (acct) {
+      const out = mk('button', 'pbtn', 'Log out'); out.type = 'button';
+      out.addEventListener('click', () => { out.disabled = true; out.textContent = 'Logging out\u2026'; logOut(); });
+      btns.append(out);
+    } else {
+      const li = mk('button', 'pbtn main', 'Log in'), su = mk('button', 'pbtn', 'Sign up'); li.type = su.type = 'button';
+      li.addEventListener('click', () => openAccount('login')); su.addEventListener('click', () => openAccount('signup'));
+      btns.append(li, su);
+    }
+    info.appendChild(btns);
+  }
+  const av = mk('div', 'pav', name[0].toUpperCase());
+  if (acct) { av.style.background = acct.color; av.style.color = '#fff'; }
+  top.append(av, info);
   [[played.length, 'Games tried'], [GAMES.reduce((a, d) => a + runsOf(d), 0), 'Total runs'],
    [ranks.filter(r => r <= 5).length, 'Top-5 spots'], [ranks.filter(r => r === 1).length, '1st-place spots']].forEach(([v, t]) => {
     const s = mk('div', 'pst'); s.append(mk('b', null, v), mk('span', null, t)); stats.appendChild(s);
   });
-  prof.append(top, stats); wrap.appendChild(prof);
+  prof.append(top, stats);
+  return prof;
+}
 
-  const mine = [...getPubs().map(pb => ({ t: pb.updated, el: pubTile(pb) })), ...getDrafts().map(dr => ({ t: dr.updated, el: draftTile(dr) }))].sort((x, y) => y.t - x.t);
-  if (mine.length) wrap.appendChild(section('Your games', mine.map(m => m.el)));
-  else {
-    const ds = mk('section', 'hsec');
-    ds.appendChild(mk('div', 'hrowhead')).appendChild(mk('h2', null, 'Your games'));
-    ds.appendChild(mk('div', 'sempty', 'Nothing here yet. Hit Start creating and your levels are saved here as you build.'));
-    wrap.appendChild(ds);
-  }
-
+function scoresSection(played) {
   const sc = mk('section', 'hsec'), sl = mk('div', 'slist');
   sc.appendChild(mk('div', 'hrowhead')).appendChild(mk('h2', null, 'Your scores'));
   if (!played.length) sl.appendChild(mk('div', 'sempty', 'Nothing played yet. Hit Start playing to begin.'));
@@ -120,8 +130,11 @@ export function renderHome() {
     row.addEventListener('click', () => show('feed', d));
     sl.appendChild(row);
   });
-  sc.appendChild(sl); wrap.appendChild(sc);
+  sc.appendChild(sl);
+  return sc;
+}
 
+function sampleFriendsSection() {                  // without a server: placeholder friends
   const fs = mk('section', 'hsec'), fl = mk('div', 'flist'), fh = mk('h2', null, 'Friends');
   fh.appendChild(mk('small', 'hnote', 'Sample friends'));
   fs.appendChild(mk('div', 'hrowhead')).appendChild(fh);
@@ -131,14 +144,128 @@ export function renderHome() {
     nm.append(mk('b', null, f.n), status);
     card.append(avatar(f, 'fav ' + f.st), nm); fl.appendChild(card);
   });
-  fs.appendChild(fl); wrap.appendChild(fs);
+  fs.appendChild(fl);
+  return fs;
+}
+
+function guestFriendsSection() {
+  const fs = mk('section', 'hsec');
+  fs.appendChild(mk('div', 'hrowhead')).appendChild(mk('h2', null, 'Friends'));
+  const box = mk('div', 'sempty fprompt'), b = mk('button', 'pbtn main', 'Log in or sign up'); b.type = 'button';
+  b.addEventListener('click', () => openAccount('signup'));
+  box.append(mk('p', null, 'Log in or sign up to find other players, add friends and compare scores.'), b);
+  fs.appendChild(box);
+  return fs;
+}
+
+// real friends: search, requests, friend list. onFriends(list) runs each time the list loads.
+function friendsSection(onFriends) {
+  const fs = mk('section', 'hsec');
+  fs.appendChild(mk('div', 'hrowhead')).appendChild(mk('h2', null, 'Friends'));
+  const box = mk('div', 'fsearch'), input = mk('input'), results = mk('div', 'fresults'), lists = mk('div');
+  input.type = 'search'; input.placeholder = 'Find players by username'; input.autocomplete = 'off'; input.maxLength = 20;
+  input.setAttribute('aria-label', 'Find players by username');
+  box.append(input, results); lists.appendChild(mk('div', 'sempty', 'Loading friends\u2026'));
+  fs.append(box, lists);
+
+  const btn = (label, cls, fn, confirm) => {     // confirm: label for a second tap before acting
+    const b = mk('button', 'fbtn' + (cls ? ' ' + cls : ''), label); b.type = 'button';
+    if (!fn) { b.disabled = true; return b; }
+    let armed = 0;
+    b.addEventListener('click', async e => {
+      e.stopPropagation();
+      if (confirm && !armed) { armed = setTimeout(() => { armed = 0; b.textContent = label; }, 2500); b.textContent = confirm; return; }
+      clearTimeout(armed); b.disabled = true;
+      try { await fn(); } catch (ex) { toast(ex.status ? ex.message : 'Can\u2019t reach the server'); b.disabled = false; b.textContent = label; armed = 0; }
+    });
+    return b;
+  };
+  const status = p => isOnlineNow(p.lastSeen) ? mk('small', 'live', 'Online') : mk('small', null, 'Seen ' + ago(p.lastSeen));
+  const card = (p, sub, ...btns) => {
+    const c = mk('div', 'fcard'), nm = mk('div', 'fname'), acts = mk('div', 'facts');
+    nm.append(mk('b', null, p.username), sub); acts.append(...btns);
+    c.append(avatar({ n: p.username, c: p.color }, 'fav ' + (isOnlineNow(p.lastSeen) ? 'online' : 'offline')), nm, acts);
+    return c;
+  };
+  const group = (title, items) => { if (title) lists.appendChild(mk('div', 'fsub', title)); const l = mk('div', 'flist'); l.append(...items); lists.appendChild(l); };
+
+  async function load() {
+    let d;
+    try { d = await getFriends(); } catch (e) { lists.textContent = ''; lists.appendChild(mk('div', 'sempty', 'Couldn\u2019t load your friends right now.')); return; }
+    lists.textContent = '';
+    if (d.incoming.length) group('Friend requests', d.incoming.map(p => card(p, mk('small', null, 'Wants to be friends'),
+      btn('Accept', '', async () => { await acceptFriend(p.username); toast('You and ' + p.username + ' are now friends'); refresh(); }),
+      btn('Decline', 'ghost', async () => { await removeFriend(p.username); refresh(); }))));
+    if (d.friends.length) group(d.incoming.length ? 'Your friends' : '', d.friends.map(p => card(p, status(p), btn('Remove', 'ghost', async () => { await removeFriend(p.username); refresh(); }, 'Remove?'))));
+    else lists.appendChild(mk('div', 'sempty', 'No friends yet. Search for players above to send a request.'));
+    if (d.outgoing.length) group('Requests you sent', d.outgoing.map(p => card(p, mk('small', null, 'Waiting for an answer'),
+      btn('Cancel', 'ghost', async () => { await removeFriend(p.username); refresh(); }))));
+    onFriends(d.friends);
+  }
+
+  let timer = 0, seq = 0;
+  async function search() {
+    const text = input.value.trim(), my = ++seq;
+    if (text.length < 2) { results.textContent = ''; return; }
+    let list;
+    try { list = await searchPlayers(text); } catch (e) { if (my === seq) { results.textContent = ''; results.appendChild(mk('div', 'sempty', e.status ? e.message : 'Can\u2019t reach the server')); } return; }
+    if (my !== seq) return;                         // a newer search is on its way
+    results.textContent = '';
+    if (!list.length) { results.appendChild(mk('div', 'sempty', 'No players found')); return; }
+    const l = mk('div', 'flist');
+    list.forEach(p => l.appendChild(card(p, status(p),
+      p.relation === 'friends' ? btn('Friends', 'ghost') : p.relation === 'pending-out' ? btn('Requested', 'ghost')
+      : p.relation === 'pending-in' ? btn('Accept', '', async () => { await acceptFriend(p.username); toast('You and ' + p.username + ' are now friends'); refresh(); })
+      : btn('Add friend', '', async () => { await addFriend(p.username); toast('Friend request sent to ' + p.username); refresh(); }))));
+    results.appendChild(l);
+  }
+  const refresh = () => { load(); search(); };
+  input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(search, 300); });
+  input.addEventListener('keydown', e => e.stopPropagation());   // typing a space must not start a game
+  load();
+  return fs;
+}
+
+export function renderHome() {
+  home.textContent = '';
+  const wrap = mk('div', 'hwrap');
+  const online = storeMode() === 'server', acct = getAccount();
+  const played = GAMES.filter(hasPlayed).sort((a, b) => (store.get('last:' + b.name) || 0) - (store.get('last:' + a.name) || 0));
+
+  const prof = profileCard(played, online, acct);
+  wrap.appendChild(prof);
+
+  const mine = [...getPubs().map(pb => ({ t: pb.updated, el: pubTile(pb) })), ...getDrafts().map(dr => ({ t: dr.updated, el: draftTile(dr) }))].sort((x, y) => y.t - x.t);
+  if (mine.length) wrap.appendChild(section('Your games', mine.map(m => m.el)));
+  else {
+    const ds = mk('section', 'hsec');
+    ds.appendChild(mk('div', 'hrowhead')).appendChild(mk('h2', null, 'Your games'));
+    ds.appendChild(mk('div', 'sempty', 'Nothing here yet. Hit Start creating and your levels are saved here as you build.'));
+    wrap.appendChild(ds);
+  }
+
+  const sc = scoresSection(played);
+  wrap.appendChild(sc);
+
+  const friendGames = mk('div');                   // "Games friends have played", filled once friends load
+  if (!online) wrap.appendChild(sampleFriendsSection());
+  else if (!acct) wrap.appendChild(guestFriendsSection());
+  else wrap.appendChild(friendsSection(friends => {
+    const theirs = [];
+    friends.forEach(f => GAMES.filter(d => typeof f.scores[d.key || d.name] === 'number').slice(0, 2)
+      .forEach(d => theirs.push(friendTile(d, { n: f.username, c: f.color }, f.scores[d.key || d.name]))));
+    friendGames.textContent = '';
+    if (theirs.length) friendGames.appendChild(section('Games friends have played', theirs));
+  }));
 
   if (played.length) wrap.appendChild(section('Recently played', played.slice(0, 6).map(tile)));
-  const theirs = [];                               // each friend's two best-ranked games
-  FRIENDS.forEach(f => GAMES.map(d => { const i = d.board.findIndex(e => e.n === f.n); return i < 0 ? null : { d, s: d.board[i].s, i }; })
-    .filter(Boolean).sort((a, b) => a.i - b.i).slice(0, 2).forEach(x => theirs.push(friendTile(x.d, f, x.s))));
-  wrap.appendChild(section('Games friends have played', theirs, 'Sample scores'));
-  wrap.appendChild(section('Games friends created', FRIEND_GAMES.map(madeTile), 'Sample games'));
+  if (!online) {
+    const theirs = [];                             // each sample friend's two best-ranked games
+    FRIENDS.forEach(f => GAMES.map(d => { const i = d.board.findIndex(e => e.n === f.n); return i < 0 ? null : { d, s: d.board[i].s, i }; })
+      .filter(Boolean).sort((a, b) => a.i - b.i).slice(0, 2).forEach(x => theirs.push(friendTile(x.d, f, x.s))));
+    wrap.appendChild(section('Games friends have played', theirs, 'Sample scores'));
+    wrap.appendChild(section('Games friends created', FRIEND_GAMES.map(madeTile), 'Sample games'));
+  } else wrap.appendChild(friendGames);
   home.appendChild(wrap);
 
   const bar = mk('div', 'startbar'), start = mk('button', 'startbtn', ''); start.innerHTML = gico('play') + '<span>Start playing</span>'; start.type = 'button';
@@ -146,5 +273,11 @@ export function renderHome() {
   const make = mk('button', 'createbtn', 'Start creating'); make.type = 'button';
   make.addEventListener('click', () => show('create'));
   bar.append(start, make); home.appendChild(bar);
-}
 
+  // real ranks come from the server: redraw the profile and scores once they arrive
+  if (online) fetchBoards(GAMES.map(d => d.key || d.name)).then(changed => {
+    if (!changed || !wrap.isConnected) return;
+    prof.replaceWith(profileCard(played, online, acct));
+    sc.replaceWith(scoresSection(played));
+  });
+}

@@ -1,7 +1,8 @@
 import { shared } from './state.js';
 import { shuffle } from './util.js';
 import { GAMES } from './games/index.js';
-import { store } from './store.js';
+import { store, storeMode, getAccount, submitScore } from './store.js';
+import { cachedBoard, fetchBoard } from './social.js';
 
 /* ------------------------------------------------------------------- feed */
 export const feed = document.getElementById('feed');
@@ -95,12 +96,13 @@ export function addSlide(def) {
         const v = vals[k]; if (v == null) return;
         const pre = metrics.length > 1 ? m.label + ': ' : '';
         if (beats(v, store.get(keyOf(m)), m)) {                                  // only ever replaced by a better score
-          store.set(keyOf(m), v); nb = true;
+          store.set(keyOf(m), v); nb = true; submitScore(keyOf(m), v, m.lower);
           const rank = boardRows(m).findIndex(x => x.you) + 1;
           if (rank <= 5) places.push(pre + (rank === 1 ? 'You took 1st place!' : 'You placed #' + rank + ' on the leaderboard!'));
         } else places.push(pre + 'Your best of ' + fmt(store.get(keyOf(m)), m) + ' stays on the board.');
       });
       showBest(); const place = places.join(' ');
+      if (nb) setTimeout(() => loadBoards(true), 1500);                            // once the new best has reached the server
       icoEl.innerHTML = gico(nb ? 'trophy' : def.icon); h2.textContent = r.title;
       pEl.textContent = [nb ? 'New best!' : '', place, r.detail || ''].filter(Boolean).join(' '); cta.textContent = 'Tap to play again';
       ov.classList.remove('hide');
@@ -132,21 +134,28 @@ export function addSlide(def) {
   }
   S.refreshRail = refreshRail;
 
-  /* leaderboard: sample scores plus this viewer's own best */
+  /* leaderboard: real players from the server (top 5), or sample scores without a server; plus this viewer's own best */
   const lb = q('.lb'), lbChip = q('.lbchip'), lbPanel = q('.lbp'), top1 = q('.top1');
+  const online = () => storeMode() === 'server';
   const beats = (a, b, m = metrics[0]) => b == null || (m.lower ? a < b : a > b);
   function boardRows(m = metrics[0]) {
-    // One "Player" row: the saved high score. It is never replaced by a worse run; a run in
+    // One row for this viewer: the saved high score. It is never replaced by a worse run; a run in
     // progress only takes the row over (tagged LIVE) while it is actually beating the high score.
     const best = store.get(keyOf(m)), live = m === metrics[0] ? S.liveScore : null;
-    const rows = m.board.map(r => ({ ...r }));
-    if (live != null && beats(live, best, m)) rows.push({ n: 'Player', s: live, you: true, live: true });
-    else if (best != null) rows.push({ n: 'Player', s: best, you: true });
+    const me = getAccount(), myName = me ? me.username : online() ? 'You' : 'Player';
+    let rows;
+    if (online()) { const data = cachedBoard(keyOf(m)); rows = data ? data.top.filter(r => !r.you).map(r => ({ n: r.username, s: r.value, friend: r.friend })) : []; }
+    else rows = m.board.map(r => ({ ...r }));
+    if (live != null && beats(live, best, m)) rows.push({ n: myName, s: live, you: true, live: true });
+    else if (best != null) rows.push({ n: myName, s: best, you: true });
     return rows.sort((a, b) => m.lower ? a.s - b.s : b.s - a.s);
+  }
+  function loadBoards(force) {
+    if (online()) Promise.all(metrics.map(m => fetchBoard(keyOf(m), force))).then(refreshBoard);
   }
   function refreshBoard() {
     const m = metrics[tab], rows = boardRows(m), first = boardRows(metrics[0])[0];
-    top1.textContent = first.n + ' \u00b7 ' + fmt(first.s);
+    top1.textContent = first ? first.n + ' \u00b7 ' + fmt(first.s) : 'No scores yet';
     lbPanel.textContent = '';
     lbPanel.appendChild(mk('div', 'lbh', 'Top 5 \u00b7 ' + def.name));
     if (metrics.length > 1) {                                                    // time / score tabs
@@ -155,20 +164,24 @@ export function addSlide(def) {
       lbPanel.appendChild(tabs);
     }
     rows.slice(0, 5).forEach((r, i) => {
-      const row = mk('div', 'lbr r' + (i + 1) + (r.you ? ' you' : ''));
+      const row = mk('div', 'lbr r' + (i + 1) + (r.you ? ' you' : '') + (r.friend ? ' fr' : ''));
       const nm = mk('span', 'nm', r.n); if (r.live) nm.append(mk('span', 'lv', 'LIVE'));
       row.append(mk('span', 'rk', i + 1), nm, mk('span', 'sc', fmt(r.s, m)));
       lbPanel.appendChild(row);
     });
-    const liveRank = rows.findIndex(r => r.live) + 1, rank = rows.findIndex(r => r.you && !r.live) + 1;
-    if (liveRank > 5) lbPanel.appendChild(mk('div', 'lbme', `Playing now: ${fmt(rows[liveRank - 1].s, m)} \u00b7 rank #${liveRank}`));
-    if (rank > 5) lbPanel.appendChild(mk('div', 'lbme', `Your best: ${fmt(rows[rank - 1].s, m)} \u00b7 rank #${rank}`));
+    if (!rows.length) lbPanel.appendChild(mk('div', 'lbme', 'No scores yet \u2014 be the first!'));
+    const liveRank = rows.findIndex(r => r.live) + 1, idxRank = rows.findIndex(r => r.you && !r.live) + 1;
+    const srv = online() && (cachedBoard(keyOf(m)) || {}).you;                    // the server knows the rank past the top 5
+    const rank = idxRank > 5 && srv ? srv.rank : idxRank;
+    if (liveRank > 5) lbPanel.appendChild(mk('div', 'lbme', online() ? `Playing now: ${fmt(rows[liveRank - 1].s, m)}` : `Playing now: ${fmt(rows[liveRank - 1].s, m)} \u00b7 rank #${liveRank}`));
+    if (idxRank > 5) lbPanel.appendChild(mk('div', 'lbme', `Your best: ${fmt(rows[idxRank - 1].s, m)} \u00b7 rank #${rank}`));
     if (S.liveScore != null && !liveRank && tab === 0) lbPanel.appendChild(mk('div', 'lbme', `This run: ${fmt(S.liveScore)}`));
-    lbPanel.appendChild(mk('div', 'lbn', 'Sample scores. Your best is saved on this device.'));
+    lbPanel.appendChild(mk('div', 'lbn', !online() ? 'Sample scores. Your best is saved on this device.'
+      : getAccount() ? 'Everyone with an account. Friends are highlighted.' : 'Guests aren\u2019t listed. Log in or sign up on your profile to join the leaderboard.'));
   }
   lbChip.addEventListener('click', () => {
     const open = !lb.classList.contains('open'); closeBoards();
-    if (open) { lb.classList.add('open'); lbChip.setAttribute('aria-expanded', 'true'); }
+    if (open) { lb.classList.add('open'); lbChip.setAttribute('aria-expanded', 'true'); loadBoards(); }
   });
   const syncAll = () => slides.forEach(s => { if (s.def === def) s.refreshRail(); });
   function react(kind) { store.set('react:' + def.name, store.get('react:' + def.name) === kind ? null : kind); syncAll(); }
@@ -217,6 +230,7 @@ export function addSlide(def) {
   ov.addEventListener('click', S.start);
   slides.push(S);
   S.reset();
+  loadBoards();
   io.observe(el);
 }
 

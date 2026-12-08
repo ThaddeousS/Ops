@@ -1,100 +1,190 @@
-// HTTP API for Minigame Shorts. All /api routes except /api/health need an
-// X-Player-Id header: an anonymous id the browser makes once (no accounts yet).
-const path = require('path');
+// HTTP API for Minigame Shorts.
+//
+// Who is calling (every /api route except /api/health and /api/auth/login):
+//   - an account: "Authorization: Bearer <token>" from sign-up or login
+//   - a guest:    "X-Player-Id: <id>", an anonymous id the browser makes once
+// Signing up turns the calling guest into an account, keeping all of its data.
+// Search, friends and friends-only leaderboards need an account.
 const fs = require('fs');
 const express = require('express');
 const { LISTS } = require('./db');
+const { hashPassword, verifyPassword, dummyVerify, createLimiter } = require('./auth');
 
 const PLAYER_RE = /^[A-Za-z0-9_-]{8,64}$/;
 const REC_RE = /^[A-Za-z0-9_-]{1,64}$/;
+const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/;
+const USERNAME_RE = /^[A-Za-z0-9_]{3,20}$/;
 const MAX_KEY = 200;
 
-function createApp({ db, staticDir, corsOrigin = '*', bodyLimit = '2mb' }) {
+function createApp({ db, staticDir, corsOrigin = '*', bodyLimit = '2mb', authLimit = { max: 20, windowMs: 15 * 60e3 } }) {
   const app = express();
   app.disable('x-powered-by');
+  app.set('trust proxy', 'loopback');
+  const limited = createLimiter(authLimit);
 
   // CORS: the page may be opened from file:// (origin "null") or another host while developing.
   app.use('/api', (req, res, next) => {
     res.set('Access-Control-Allow-Origin', corsOrigin);
     res.set('Access-Control-Allow-Methods', 'GET,PUT,POST,DELETE,OPTIONS');
-    res.set('Access-Control-Allow-Headers', 'Content-Type, X-Player-Id');
+    res.set('Access-Control-Allow-Headers', 'Content-Type, X-Player-Id, Authorization');
     res.set('Access-Control-Max-Age', '600');
     if (req.method === 'OPTIONS') return res.sendStatus(204);
     next();
   });
   app.use('/api', express.json({ limit: bodyLimit }));
 
+  const fail = (res, status, error, extra = {}) => res.status(status).json({ error, ...extra });
+  const account = (p) => (p.kind === 'user' ? { username: p.username, email: p.email, color: p.color } : null);
+  const rateLimit = (req, res) => { if (limited(req.ip)) return true; fail(res, 429, 'Too many attempts. Try again in a few minutes.'); return false; };
+
   app.get('/api/health', (req, res) => res.json({ ok: true }));
 
-  // every other /api route: identify the player
-  app.use('/api', (req, res, next) => {
-    const id = req.get('X-Player-Id');
-    if (!id || !PLAYER_RE.test(id)) return res.status(400).json({ error: 'missing or invalid X-Player-Id header' });
-    req.playerId = id;
-    next();
+  // log in from any device (no guest id needed)
+  app.post('/api/auth/login', async (req, res) => {
+    if (!rateLimit(req, res)) return;
+    const email = String((req.body || {}).email || '').trim(), password = String((req.body || {}).password || '');
+    const user = email ? db.userByEmail(email) : null;
+    const ok = user ? await verifyPassword(password, user.pass_hash) : await dummyVerify(password);
+    if (!ok) return fail(res, 401, 'Wrong email or password');
+    db.touch(user.id);
+    res.json({ token: db.createSession(user.id), account: account(user) });
   });
 
-  const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res)).catch(next);
-  const listOf = (req, res) => {
-    const list = req.params.list;
-    if (!LISTS.includes(list)) { res.status(404).json({ error: 'unknown list' }); return null; }
-    return list;
+  // identify the caller
+  app.use('/api', (req, res, next) => {
+    const auth = req.get('Authorization');
+    if (auth) {
+      const m = /^Bearer (\S+)$/.exec(auth), p = m && db.sessionPlayer(m[1]);
+      if (!p) return fail(res, 401, 'Your session has ended. Please log in again.', { code: 'bad_token' });
+      req.player = p; req.token = m[1];
+    } else {
+      const id = req.get('X-Player-Id');
+      if (!id || !PLAYER_RE.test(id)) return fail(res, 400, 'missing or invalid X-Player-Id header');
+      const p = db.ensureGuest(id);
+      if (p.kind !== 'guest') return fail(res, 401, 'This id belongs to an account; log in instead', { code: 'not_guest' });
+      req.player = p;
+    }
+    if (Date.now() - req.player.last_seen > 60e3) db.touch(req.player.id);   // for "online" in friend lists
+    next();
+  });
+  const needUser = (req, res, next) => (req.player.kind === 'user' ? next() : fail(res, 403, 'Log in to use this', { code: 'login_required' }));
+  const userParam = (req, res) => {
+    const u = db.userByUsername(req.params.username || '');
+    if (!u) { fail(res, 404, 'No player with that name'); return null; }
+    return u;
   };
 
-  // everything for one player, used by the client at startup
-  app.get('/api/me', wrap(async (req, res) => {
-    const p = await db.get(req.playerId);
-    res.json({ playerId: req.playerId, kv: p.kv, drafts: p.drafts, published: p.published, empty: p.empty });
-  }));
+  /* ---- account */
+  app.post('/api/auth/register', async (req, res) => {
+    if (!rateLimit(req, res)) return;
+    if (req.player.kind !== 'guest') return fail(res, 400, 'You are already logged in');
+    const b = req.body || {};
+    const email = String(b.email || '').trim().toLowerCase(), username = String(b.username || '').trim(), password = String(b.password || '');
+    if (!EMAIL_RE.test(email) || email.length > 254) return fail(res, 400, 'Enter a valid email address', { field: 'email' });
+    if (!USERNAME_RE.test(username)) return fail(res, 400, 'Username: 3 to 20 letters, numbers or _', { field: 'username' });
+    if (password.length < 8 || password.length > 200) return fail(res, 400, 'Password: at least 8 characters', { field: 'password' });
+    const user = db.register(req.player.id, { email, username, passHash: await hashPassword(password) });
+    res.status(201).json({ token: db.createSession(user.id), account: account(user) });
+  });
+  app.post('/api/auth/logout', (req, res) => { if (req.token) db.deleteSession(req.token); res.sendStatus(204); });
 
-  // small values: scores ("best"), run counts, last played, likes, comments...
-  app.put('/api/kv/:key', wrap(async (req, res) => {
+  // everything for the caller, used by the client at startup
+  app.get('/api/me', (req, res) => {
+    const d = db.getAll(req.player.id);
+    res.json({ playerId: req.player.id, account: account(req.player), kv: d.kv, drafts: d.drafts, published: d.published, empty: d.empty });
+  });
+
+  /* ---- small values: run counts, last played, likes, comments, best scores */
+  app.put('/api/kv/:key', (req, res) => {
     const key = req.params.key;
-    if (key.length > MAX_KEY) return res.status(400).json({ error: 'key too long' });
-    if (!req.body || !('value' in req.body)) return res.status(400).json({ error: 'body must be {"value": ...}' });
-    await db.setKv(req.playerId, key, req.body.value);
+    if (key.length > MAX_KEY) return fail(res, 400, 'key too long');
+    if (!req.body || !('value' in req.body)) return fail(res, 400, 'body must be {"value": ...}');
+    db.setKv(req.player.id, key, req.body.value);
     res.sendStatus(204);
-  }));
-  app.delete('/api/kv/:key', wrap(async (req, res) => { await db.setKv(req.playerId, req.params.key, null); res.sendStatus(204); }));
+  });
+  app.delete('/api/kv/:key', (req, res) => { db.setKv(req.player.id, req.params.key, null); res.sendStatus(204); });
 
-  // level records: /api/drafts and /api/published
-  app.get('/api/:list', wrap(async (req, res, next) => {
+  /* ---- leaderboards */
+  app.post('/api/scores', (req, res) => {
+    const list = (req.body || {}).scores;
+    if (!Array.isArray(list) || list.length > 100) return fail(res, 400, 'body must be {"scores": [{board, value, lower}]} (at most 100)');
+    const clean = [];
+    for (const s of list) {
+      if (!s || typeof s.board !== 'string' || !s.board || s.board.length > MAX_KEY || typeof s.value !== 'number' || !Number.isFinite(s.value)) return fail(res, 400, 'each score needs a board name and a number');
+      clean.push({ board: s.board, value: s.value, lower: !!s.lower });
+    }
+    res.json({ improved: db.submitScores(req.player.id, clean) });
+  });
+  app.get('/api/leaderboard/:board', (req, res) => {
+    const friendsOnly = req.query.scope === 'friends';
+    if (friendsOnly && req.player.kind !== 'user') return fail(res, 403, 'Log in to see friends', { code: 'login_required' });
+    const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 10));
+    res.json(db.leaderboard(req.params.board, req.player.id, { limit, friendsOnly }));
+  });
+
+  /* ---- players and friends (accounts only) */
+  app.get('/api/players', needUser, (req, res) => {
+    const text = String(req.query.q || '').trim();
+    if (text.length < 2) return fail(res, 400, 'Type at least 2 characters');
+    res.json(db.search(req.player.id, text.slice(0, 20)));
+  });
+  app.get('/api/friends', needUser, (req, res) => res.json(db.friends(req.player.id)));
+  app.post('/api/friends/:username', needUser, (req, res) => {
+    const u = userParam(req, res); if (!u) return;
+    res.json({ relation: db.requestFriend(req.player.id, u.id) });
+  });
+  app.post('/api/friends/:username/accept', needUser, (req, res) => {
+    const u = userParam(req, res); if (!u) return;
+    if (!db.acceptFriend(req.player.id, u.id)) return fail(res, 404, 'No request from that player');
+    res.json({ relation: 'friends' });
+  });
+  // decline a request, cancel your own, or unfriend
+  app.delete('/api/friends/:username', needUser, (req, res) => {
+    const u = userParam(req, res); if (!u) return;
+    res.sendStatus(db.removeFriend(req.player.id, u.id) ? 204 : 404);
+  });
+
+  /* ---- level records: /api/drafts and /api/published */
+  const listOf = (req, res) => {
+    if (!LISTS.includes(req.params.list)) { fail(res, 404, 'unknown list'); return null; }
+    return req.params.list;
+  };
+  app.get('/api/:list', (req, res) => {
     const list = listOf(req, res); if (!list) return;
-    res.json((await db.get(req.playerId))[list]);
-  }));
-  app.put('/api/:list/:id', wrap(async (req, res) => {
+    res.json(db.getAll(req.player.id)[list]);
+  });
+  app.put('/api/:list/:id', (req, res) => {
     const list = listOf(req, res); if (!list) return;
     const rec = req.body, id = req.params.id;
-    if (!REC_RE.test(id)) return res.status(400).json({ error: 'invalid id' });
-    if (!rec || typeof rec !== 'object' || rec.id !== id || !Array.isArray(rec.level)) return res.status(400).json({ error: 'body must be a level record with a matching id' });
-    await db.putRecord(req.playerId, list, rec);
+    if (!REC_RE.test(id)) return fail(res, 400, 'invalid id');
+    if (!rec || typeof rec !== 'object' || rec.id !== id || !Array.isArray(rec.level)) return fail(res, 400, 'body must be a level record with a matching id');
+    db.putRecord(req.player.id, list, rec);
     res.sendStatus(204);
-  }));
-  app.delete('/api/:list/:id', wrap(async (req, res) => {
+  });
+  app.delete('/api/:list/:id', (req, res) => {
     const list = listOf(req, res); if (!list) return;
-    const found = await db.deleteRecord(req.playerId, list, req.params.id);
-    res.sendStatus(found ? 204 : 404);
-  }));
+    res.sendStatus(db.deleteRecord(req.player.id, list, req.params.id) ? 204 : 404);
+  });
 
   // one-time move of a browser's old localStorage data into an empty player
-  app.post('/api/import', wrap(async (req, res) => {
+  app.post('/api/import', (req, res) => {
     const b = req.body || {};
     const data = { kv: b.kv && typeof b.kv === 'object' && !Array.isArray(b.kv) ? b.kv : {} };
     for (const l of LISTS) data[l] = Array.isArray(b[l]) ? b[l].filter((r) => r && typeof r === 'object' && REC_RE.test(r.id || '')) : [];
-    const done = await db.importAll(req.playerId, data);
+    const done = db.importAll(req.player.id, data);
     res.status(done ? 200 : 409).json({ imported: done });
-  }));
+  });
 
-  app.use('/api', (req, res) => res.status(404).json({ error: 'not found' }));
+  app.use('/api', (req, res) => fail(res, 404, 'not found'));
 
   // the built page (dist/index.html), so one server serves app and API from the same origin
   if (staticDir && fs.existsSync(staticDir)) app.use(express.static(staticDir));
 
-  // errors (bad JSON, too large, disk problems)
+  // errors (bad JSON, too large, conflicts from the database, disk problems)
   app.use((err, req, res, next) => {
     const status = err.status || err.statusCode || 500;
     if (status >= 500) console.error(err);
-    res.status(status).json({ error: status >= 500 ? 'server error' : err.message });
+    res.status(status).json({ error: status >= 500 ? 'server error' : err.message, ...(err.field ? { field: err.field } : {}) });
   });
 
   return app;

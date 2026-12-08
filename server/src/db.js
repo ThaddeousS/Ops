@@ -1,78 +1,271 @@
-// Player data store. One JSON file per player in DATA_DIR:
-//   { id, created, updated, kv: { [key]: value }, drafts: [rec...], published: [rec...] }
-// Lists are newest first and capped at LIST_CAP, the same rules the client used with localStorage.
-// Everything goes through this module, so it can be swapped for a real database later
-// without touching the HTTP layer.
+// SQLite database (node:sqlite, built into Node 22.13+): one file, DATA_DIR/mgs.db.
+// Holds every player (guests and accounts), their saved values and levels, sessions,
+// leaderboard scores and friendships. The HTTP layer only talks to the methods returned
+// by createDb(), so another database can replace this module later.
 const fs = require('fs');
-const fsp = fs.promises;
 const path = require('path');
+const crypto = require('crypto');
+const { DatabaseSync } = require('node:sqlite');
 
 const LIST_CAP = 30;
 const LISTS = ['drafts', 'published'];
+const SESSION_DAYS = 30;
+const COLORS = ['#e0457b', '#2f8f5b', '#7b3fa0', '#1d7a8c', '#5b6bd0', '#d9822b', '#c0392b', '#0e7c86'];
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS players (
+  id        TEXT PRIMARY KEY,
+  kind      TEXT NOT NULL DEFAULT 'guest' CHECK (kind IN ('guest', 'user')),
+  email     TEXT UNIQUE COLLATE NOCASE,
+  username  TEXT UNIQUE COLLATE NOCASE,
+  pass_hash TEXT,
+  color     TEXT NOT NULL,
+  created   INTEGER NOT NULL,
+  last_seen INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sessions (
+  token_hash TEXT PRIMARY KEY,
+  player_id  TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  created    INTEGER NOT NULL,
+  expires    INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS kv (
+  player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  key       TEXT NOT NULL,
+  value     TEXT NOT NULL,
+  PRIMARY KEY (player_id, key)
+);
+CREATE TABLE IF NOT EXISTS records (
+  player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  list      TEXT NOT NULL,
+  id        TEXT NOT NULL,
+  seq       INTEGER NOT NULL,
+  data      TEXT NOT NULL,
+  PRIMARY KEY (player_id, list, id)
+);
+CREATE TABLE IF NOT EXISTS boards (
+  key   TEXT PRIMARY KEY,
+  lower INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS scores (
+  board     TEXT NOT NULL REFERENCES boards(key),
+  player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  value     REAL NOT NULL,
+  updated   INTEGER NOT NULL,
+  PRIMARY KEY (board, player_id)
+);
+CREATE INDEX IF NOT EXISTS scores_by_value ON scores (board, value);
+CREATE TABLE IF NOT EXISTS friendships (
+  requester TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  addressee TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  status    TEXT NOT NULL CHECK (status IN ('pending', 'accepted')),
+  created   INTEGER NOT NULL,
+  PRIMARY KEY (requester, addressee)
+);
+CREATE INDEX IF NOT EXISTS friendships_by_addressee ON friendships (addressee);
+`;
+
+const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
+const parse = (s) => { try { return JSON.parse(s); } catch (e) { return null; } };
+
+class DbError extends Error {
+  constructor(status, message, extra = {}) { super(message); this.status = status; Object.assign(this, extra); }
+}
 
 function createDb(dataDir) {
-  const dir = path.join(dataDir, 'players');
-  fs.mkdirSync(dir, { recursive: true });
-  const cache = new Map();   // id -> player object (loaded players stay in memory)
-  const writes = new Map();  // id -> promise chain, so writes to one file never overlap
+  fs.mkdirSync(dataDir, { recursive: true });
+  const db = new DatabaseSync(path.join(dataDir, 'mgs.db'));
+  db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
+  db.exec(SCHEMA);
 
-  const fileOf = (id) => path.join(dir, id + '.json');
-  const blank = (id) => ({ id, created: Date.now(), updated: Date.now(), kv: {}, drafts: [], published: [] });
+  const q = {};
+  const prep = (name, sql) => { q[name] = db.prepare(sql); };
+  prep('player', 'SELECT * FROM players WHERE id = ?');
+  prep('byEmail', 'SELECT * FROM players WHERE email = ? AND kind = \'user\'');
+  prep('byUsername', 'SELECT * FROM players WHERE username = ? AND kind = \'user\'');
+  prep('nameTaken', 'SELECT 1 FROM players WHERE username = ?');
+  prep('newGuest', 'INSERT INTO players (id, kind, color, created, last_seen) VALUES (?, \'guest\', ?, ?, ?)');
+  prep('touch', 'UPDATE players SET last_seen = ? WHERE id = ?');
+  prep('upgrade', 'UPDATE players SET kind = \'user\', email = ?, username = ?, pass_hash = ? WHERE id = ? AND kind = \'guest\'');
+  prep('kvAll', 'SELECT key, value FROM kv WHERE player_id = ?');
+  prep('kvSet', 'INSERT INTO kv (player_id, key, value) VALUES (?, ?, ?) ON CONFLICT (player_id, key) DO UPDATE SET value = excluded.value');
+  prep('kvDel', 'DELETE FROM kv WHERE player_id = ? AND key = ?');
+  prep('recList', 'SELECT data FROM records WHERE player_id = ? AND list = ? ORDER BY seq DESC');
+  prep('recMaxSeq', 'SELECT COALESCE(MAX(seq), 0) AS m FROM records WHERE player_id = ? AND list = ?');
+  prep('recPut', 'INSERT INTO records (player_id, list, id, seq, data) VALUES (?, ?, ?, ?, ?) ON CONFLICT (player_id, list, id) DO UPDATE SET seq = excluded.seq, data = excluded.data');
+  prep('recTrim', 'DELETE FROM records WHERE player_id = ? AND list = ? AND id NOT IN (SELECT id FROM records WHERE player_id = ? AND list = ? ORDER BY seq DESC LIMIT ' + LIST_CAP + ')');
+  prep('recDel', 'DELETE FROM records WHERE player_id = ? AND list = ? AND id = ?');
+  prep('counts', 'SELECT (SELECT COUNT(*) FROM kv WHERE player_id = ?) + (SELECT COUNT(*) FROM records WHERE player_id = ?) AS n');
+  prep('sessNew', 'INSERT INTO sessions (token_hash, player_id, created, expires) VALUES (?, ?, ?, ?)');
+  prep('sessGet', 'SELECT p.* FROM sessions s JOIN players p ON p.id = s.player_id WHERE s.token_hash = ? AND s.expires > ?');
+  prep('sessDel', 'DELETE FROM sessions WHERE token_hash = ?');
+  prep('sessPurge', 'DELETE FROM sessions WHERE expires <= ?');
+  prep('boardGet', 'SELECT * FROM boards WHERE key = ?');
+  prep('boardNew', 'INSERT OR IGNORE INTO boards (key, lower) VALUES (?, ?)');
+  prep('scoreGet', 'SELECT value FROM scores WHERE board = ? AND player_id = ?');
+  prep('scoreSet', 'INSERT INTO scores (board, player_id, value, updated) VALUES (?, ?, ?, ?) ON CONFLICT (board, player_id) DO UPDATE SET value = excluded.value, updated = excluded.updated');
+  prep('scoresOf', 'SELECT board, value FROM scores WHERE player_id = ?');
+  prep('pair', 'SELECT * FROM friendships WHERE (requester = ? AND addressee = ?) OR (requester = ? AND addressee = ?)');
+  prep('friendReq', 'INSERT INTO friendships (requester, addressee, status, created) VALUES (?, ?, \'pending\', ?)');
+  prep('friendAccept', 'UPDATE friendships SET status = \'accepted\' WHERE requester = ? AND addressee = ? AND status = \'pending\'');
+  prep('friendDel', 'DELETE FROM friendships WHERE (requester = ? AND addressee = ?) OR (requester = ? AND addressee = ?)');
+  prep('friendRows', 'SELECT * FROM friendships WHERE requester = ? OR addressee = ?');
 
-  async function load(id) {
-    if (cache.has(id)) return cache.get(id);
-    let p;
-    try { p = JSON.parse(await fsp.readFile(fileOf(id), 'utf8')); }
-    catch (e) { if (e.code !== 'ENOENT') throw e; p = blank(id); p.isNew = true; }
-    if (cache.has(id)) return cache.get(id); // another request loaded it meanwhile
-    cache.set(id, p);
+  const tx = (fn) => (...args) => {
+    db.exec('BEGIN IMMEDIATE');
+    try { const r = fn(...args); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; }
+  };
+  const pickColor = () => COLORS[crypto.randomInt(COLORS.length)];
+  const publicOf = (p) => ({ username: p.username, color: p.color, lastSeen: p.last_seen });
+
+  function ensureGuest(id) {
+    let p = q.player.get(id);
+    if (!p) { const now = Date.now(); q.newGuest.run(id, pickColor(), now, now); p = q.player.get(id); }
     return p;
   }
 
-  function persist(p) {
-    p.updated = Date.now(); delete p.isNew;
-    const file = fileOf(p.id), tmp = file + '.tmp';
-    const next = (writes.get(p.id) || Promise.resolve()).then(async () => {
-      await fsp.writeFile(tmp, JSON.stringify(p));
-      await fsp.rename(tmp, file);                    // atomic replace: a crash never leaves half a file
-    });
-    writes.set(p.id, next.catch(() => {}));
-    return next;
+  const putRecordRaw = (id, list, rec) => {
+    const seq = q.recMaxSeq.get(id, list).m + 1;
+    q.recPut.run(id, list, rec.id, seq, JSON.stringify(rec));
+    q.recTrim.run(id, list, id, list);
+  };
+
+  // friendship status between the viewer and another player, from the viewer's side
+  function relation(me, other) {
+    const r = q.pair.get(me, other, other, me);
+    if (!r) return 'none';
+    if (r.status === 'accepted') return 'friends';
+    return r.requester === me ? 'pending-out' : 'pending-in';
+  }
+  function friendIds(me) {
+    return q.friendRows.all(me, me).filter((r) => r.status === 'accepted').map((r) => (r.requester === me ? r.addressee : r.requester));
   }
 
-  const isEmpty = (p) => !Object.keys(p.kv).length && !p.drafts.length && !p.published.length;
+  // one-time move from the earlier JSON-file storage (DATA_DIR/players/*.json)
+  const oldDir = path.join(dataDir, 'players');
+  if (fs.existsSync(oldDir)) {
+    tx(() => {
+      for (const f of fs.readdirSync(oldDir).filter((n) => n.endsWith('.json'))) {
+        const p = parse(fs.readFileSync(path.join(oldDir, f), 'utf8'));
+        if (!p || !p.id || q.player.get(p.id)) continue;
+        ensureGuest(p.id);
+        for (const [k, v] of Object.entries(p.kv || {})) q.kvSet.run(p.id, k, JSON.stringify(v));
+        for (const l of LISTS) for (const rec of (p[l] || []).slice().reverse()) putRecordRaw(p.id, l, rec);
+      }
+    })();
+    fs.renameSync(oldDir, oldDir + '.migrated');
+  }
 
   return {
     LIST_CAP,
-    async get(id) { const p = await load(id); return { kv: p.kv, drafts: p.drafts, published: p.published, empty: isEmpty(p) }; },
-    async setKv(id, key, value) {
-      const p = await load(id);
-      if (value === null || value === undefined) delete p.kv[key]; else p.kv[key] = value;
-      await persist(p);
+    DbError,
+    close() { db.close(); },
+
+    /* ---- players and sessions */
+    player: (id) => q.player.get(id) || null,
+    ensureGuest,
+    touch(id, at = Date.now()) { q.touch.run(at, id); },
+    deletePlayer: (id) => db.prepare('DELETE FROM players WHERE id = ?').run(id).changes > 0,   // everything of theirs goes too (cascade)
+    playersByEmailDomain: (domain) => db.prepare('SELECT * FROM players WHERE email LIKE ?').all('%@' + domain),
+    register: tx((guestId, { email, username, passHash }) => {
+      const p = q.player.get(guestId);
+      if (!p || p.kind !== 'guest') throw new DbError(400, 'only a guest can sign up');
+      if (q.byEmail.get(email)) throw new DbError(409, 'That email already has an account', { field: 'email' });
+      if (q.nameTaken.get(username)) throw new DbError(409, 'That username is taken', { field: 'username' });
+      q.upgrade.run(email, username, passHash, guestId);
+      return q.player.get(guestId);
+    }),
+    userByEmail: (email) => q.byEmail.get(email) || null,
+    userByUsername: (username) => q.byUsername.get(username) || null,
+    createSession(playerId) {
+      const token = crypto.randomBytes(32).toString('base64url'), now = Date.now();
+      q.sessNew.run(sha256(token), playerId, now, now + SESSION_DAYS * 864e5);
+      q.sessPurge.run(now);
+      return token;
     },
-    async putRecord(id, list, rec) {
-      const p = await load(id);
-      p[list] = [rec, ...p[list].filter((r) => r.id !== rec.id)].slice(0, LIST_CAP);
-      await persist(p);
+    sessionPlayer: (token) => q.sessGet.get(sha256(token), Date.now()) || null,
+    deleteSession(token) { q.sessDel.run(sha256(token)); },
+
+    /* ---- saved data */
+    getAll(id) {
+      const kv = {};
+      for (const r of q.kvAll.all(id)) kv[r.key] = parse(r.value);
+      const out = { kv };
+      for (const l of LISTS) out[l] = q.recList.all(id, l).map((r) => parse(r.data)).filter(Boolean);
+      out.empty = q.counts.get(id, id).n === 0;
+      return out;
     },
-    async deleteRecord(id, list, recId) {
-      const p = await load(id);
-      const before = p[list].length;
-      p[list] = p[list].filter((r) => r.id !== recId);
-      if (p[list].length !== before) await persist(p);
-      return p[list].length !== before;
+    setKv(id, key, value) {
+      if (value === null || value === undefined) q.kvDel.run(id, key); else q.kvSet.run(id, key, JSON.stringify(value));
     },
-    // one-time upload of data the browser had in localStorage; only into an empty player
-    async importAll(id, data) {
-      const p = await load(id);
-      if (!isEmpty(p)) return false;
-      p.kv = { ...data.kv };
-      for (const l of LISTS) p[l] = data[l].slice(0, LIST_CAP);
-      await persist(p);
+    putRecord: tx((id, list, rec) => putRecordRaw(id, list, rec)),
+    deleteRecord: (id, list, recId) => q.recDel.run(id, list, recId).changes > 0,
+    importAll: tx((id, data) => {
+      if (q.counts.get(id, id).n) return false;
+      for (const [k, v] of Object.entries(data.kv)) if (v !== null && v !== undefined) q.kvSet.run(id, k, JSON.stringify(v));
+      for (const l of LISTS) for (const rec of data[l].slice(0, LIST_CAP).reverse()) putRecordRaw(id, l, rec);
       return true;
+    }),
+
+    /* ---- leaderboards. A board's direction (lower is better or not) is fixed by its first score. */
+    submitScores: tx((id, scores) => {
+      const now = Date.now(); let improved = 0;
+      for (const { board, value, lower } of scores) {
+        q.boardNew.run(board, lower ? 1 : 0);
+        const low = q.boardGet.get(board).lower === 1, old = q.scoreGet.get(board, id);
+        if (!old || (low ? value < old.value : value > old.value)) { q.scoreSet.run(board, id, value, now); improved++; }
+      }
+      return improved;
+    }),
+    leaderboard(board, viewerId, { limit = 10, friendsOnly = false } = {}) {
+      const b = q.boardGet.get(board);
+      if (!b) return { board, lower: null, top: [], you: null };
+      const low = b.lower === 1, cmp = low ? '<' : '>';
+      const friends = new Set(viewerId ? friendIds(viewerId) : []);
+      const scope = friendsOnly ? [...friends, viewerId].filter(Boolean) : null;
+      const inScope = scope ? ` AND p.id IN (${scope.map(() => '?').join(',') || 'NULL'})` : '';
+      const rows = db.prepare(`SELECT p.id, p.username, p.color, s.value FROM scores s JOIN players p ON p.id = s.player_id
+        WHERE s.board = ? AND p.kind = 'user'${inScope} ORDER BY s.value ${low ? 'ASC' : 'DESC'}, s.updated ASC LIMIT ?`).all(board, ...(scope || []), limit);
+      const rankOf = (value) => db.prepare(`SELECT COUNT(*) AS n FROM scores s JOIN players p ON p.id = s.player_id
+        WHERE s.board = ? AND p.kind = 'user'${inScope} AND s.value ${cmp} ?`).get(board, ...(scope || []), value).n + 1;
+      const top = rows.map((r) => ({ rank: rankOf(r.value), username: r.username, color: r.color, value: r.value, you: r.id === viewerId, friend: friends.has(r.id) }));
+      const mine = viewerId ? q.scoreGet.get(board, viewerId) : null;
+      return { board, lower: low, top, you: mine ? { value: mine.value, rank: rankOf(mine.value) } : null };
     },
-    async flush() { await Promise.all([...writes.values()]); },
+
+    /* ---- players: search and friends (accounts only) */
+    search(viewerId, text, limit = 20) {
+      const like = '%' + text.replace(/[\\%_]/g, (c) => '\\' + c) + '%';
+      return db.prepare(`SELECT * FROM players WHERE kind = 'user' AND id != ? AND username LIKE ? ESCAPE '\\'
+        ORDER BY (username LIKE ? ESCAPE '\\') DESC, username COLLATE NOCASE LIMIT ?`).all(viewerId, like, like.slice(1), limit)
+        .map((p) => ({ ...publicOf(p), relation: relation(viewerId, p.id) }));
+    },
+    friends(me) {
+      const rows = q.friendRows.all(me, me), out = { friends: [], incoming: [], outgoing: [] };
+      for (const r of rows) {
+        const other = q.player.get(r.requester === me ? r.addressee : r.requester);
+        if (!other || other.kind !== 'user') continue;
+        if (r.status === 'accepted') {
+          const scores = {};
+          for (const s of q.scoresOf.all(other.id)) scores[s.board] = s.value;
+          out.friends.push({ ...publicOf(other), scores });
+        } else (r.requester === me ? out.outgoing : out.incoming).push({ ...publicOf(other), since: r.created });
+      }
+      out.friends.sort((a, b) => b.lastSeen - a.lastSeen);
+      return out;
+    },
+    // send a request; if they had already asked you, this accepts it instead
+    requestFriend: tx((me, otherId) => {
+      if (me === otherId) throw new DbError(400, 'You can\'t add yourself');
+      const rel = relation(me, otherId);
+      if (rel === 'none') q.friendReq.run(me, otherId, Date.now());
+      else if (rel === 'pending-in') q.friendAccept.run(otherId, me);
+      return relation(me, otherId);
+    }),
+    acceptFriend: (me, otherId) => q.friendAccept.run(otherId, me).changes > 0,
+    removeFriend: (me, otherId) => q.friendDel.run(me, otherId, otherId, me).changes > 0,
+    relation,
   };
 }
 
-module.exports = { createDb, LISTS };
+module.exports = { createDb, LISTS, DbError };

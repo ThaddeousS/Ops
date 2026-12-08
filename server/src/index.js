@@ -2,7 +2,7 @@
 // Environment variables (all optional):
 //   PORT         port to listen on (default 3000)
 //   HOST         interface (default 0.0.0.0, so phones on the same network can connect)
-//   DATA_DIR     where player files are kept (default server/data)
+//   DATA_DIR     folder for the SQLite database mgs.db (default server/data)
 //   STATIC_DIR   folder served at / (default ../dist, the built page); set to "" to serve the API only
 //   CORS_ORIGIN  allowed browser origin for the API (default *)
 const path = require('path');
@@ -35,6 +35,6 @@ async function portError(err) {
   process.exit(1);
 }
 
-const stop = () => { server.close(); db.flush().finally(() => process.exit(0)); };
+const stop = () => { server.close(); db.close(); process.exit(0); };
 process.on('SIGINT', stop);
 process.on('SIGTERM', stop);

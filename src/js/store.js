@@ -1,10 +1,14 @@
-// Player data: scores, run counts, likes, comments (key/value) and level records (drafts, published).
+// Player data: scores, run counts, likes, comments (key/value) and level records (drafts, published),
+// plus the player's account (log in / sign up / log out) and a small API helper for the social features.
 //
 // Server mode: everything is loaded from the API once at startup (initStore) and kept in memory, so
 // reads stay synchronous. Writes update memory at once and are sent to the server in order through a
 // queue that retries while the server is unreachable.
 // Local mode: if no server answers at startup, data lives in this browser's localStorage under
 // "mgs:<key>", exactly like the builds before the server existed (and like the Claude artifact).
+//
+// Who the server sees: a logged-in account ("mgs:token", sent as a Bearer token), otherwise a guest
+// ("mgs:player", an anonymous id). Signing up turns the guest into the account, keeping its data.
 //
 // API address: build with MGS_API=https://host/api to fix it. Otherwise a page served over http(s)
 // uses /api on its own host, and a page opened from a file uses http://localhost:3000/api.
@@ -15,9 +19,10 @@ const FROM_FILE = location.protocol === 'file:';
 const API = (CONFIGURED || (FROM_FILE ? 'http://localhost:3000/api' : '/api')).replace(/\/$/, '');
 const LS = 'mgs:';
 const LIST_CAP = 30;
-const PLAYER_KEY = LS + 'player';
+const PLAYER_KEY = LS + 'player', TOKEN_KEY = LS + 'token';
 
 let online = false;
+let account = null;                            // { username, email, color } when logged in
 let kv = {};                                   // server mode: all key/values; local mode: lazy cache
 const lists = { drafts: [], published: [] };
 
@@ -25,18 +30,20 @@ const ls = {
   get(k) { try { const raw = localStorage.getItem(LS + k); return raw == null ? null : JSON.parse(raw); } catch (e) { return null; } },
   set(k, v) { try { localStorage.setItem(LS + k, JSON.stringify(v)); } catch (e) {} },
 };
+const raw = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} },
+};
 
-function playerId() {                          // anonymous id for this browser (no accounts yet)
-  let id = null;
-  try { id = localStorage.getItem(PLAYER_KEY); } catch (e) {}
-  if (!id || !/^[A-Za-z0-9_-]{8,64}$/.test(id)) {
-    const b = crypto.getRandomValues(new Uint8Array(16));
-    id = 'p_' + Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
-    try { localStorage.setItem(PLAYER_KEY, id); } catch (e) {}
-  }
+function newGuestId() {
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  const id = 'p_' + Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+  raw.set(PLAYER_KEY, id);
   return id;
 }
-const PID = playerId();
+let PID = raw.get(PLAYER_KEY);                 // anonymous id for this browser while nobody is logged in
+if (!PID || !/^[A-Za-z0-9_-]{8,64}$/.test(PID)) PID = newGuestId();
+let TOKEN = raw.get(TOKEN_KEY);
 
 async function req(method, path, body, timeout = 10000) {
   const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), timeout);
@@ -44,9 +51,13 @@ async function req(method, path, body, timeout = 10000) {
   try {
     const r = await fetch(API + path, {
       method, signal: ctl.signal, keepalive: !!json && json.length < 60000,   // small writes survive closing the tab
-      headers: { 'X-Player-Id': PID, ...(json ? { 'Content-Type': 'application/json' } : {}) }, body: json,
+      headers: { ...(TOKEN ? { Authorization: 'Bearer ' + TOKEN } : { 'X-Player-Id': PID }), ...(json ? { 'Content-Type': 'application/json' } : {}) }, body: json,
     });
-    if (!r.ok) { const e = new Error(method + ' ' + path + ': ' + r.status); e.status = r.status; throw e; }
+    if (!r.ok) {
+      let info = {}; try { info = await r.json(); } catch (x) {}
+      const e = new Error(info.error || method + ' ' + path + ': ' + r.status);
+      e.status = r.status; e.code = info.code; e.field = info.field; throw e;
+    }
     return r.status === 204 ? null : r.json();
   } finally { clearTimeout(t); }
 }
@@ -54,9 +65,9 @@ async function req(method, path, body, timeout = 10000) {
 /* ---- write queue: in order, retried while the server is down */
 const queue = [];
 let pumping = false, warned = false;
-function send(method, path, body) {
-  const op = { method, path, body };
-  const i = queue.findIndex((o, n) => o.path === path && !(pumping && n === 0));   // a newer write to the same thing replaces an unsent one
+function send(method, path, body, key = path) {
+  const op = { method, path, body, key };
+  const i = queue.findIndex((o, n) => o.key === key && !(pumping && n === 0));   // a newer write to the same thing replaces an unsent one
   if (i >= 0) queue[i] = op; else queue.push(op);
   pump();
 }
@@ -70,6 +81,7 @@ async function pump() {
       queue.shift();
       if (warned) { warned = false; toast('Connected again \u2014 everything is saved'); }
     } catch (e) {
+      if (e.status === 401 && e.code === 'bad_token') { sessionEnded(); return; }
       if (e.status && e.status < 500 && e.status !== 408 && e.status !== 429) {   // rejected for good (or already deleted): drop it
         if (e.status !== 404) console.warn('Save rejected by server', e.message);
         queue.shift(); continue;
@@ -80,6 +92,7 @@ async function pump() {
   }
   pumping = false;
 }
+const settle = async (ms = 4000) => { const end = Date.now() + ms; while (queue.length && Date.now() < end) await new Promise(r => setTimeout(r, 100)); };
 addEventListener('beforeunload', e => { if (queue.length) { e.preventDefault(); e.returnValue = ''; } });   // unsaved changes
 
 /* ---- startup */
@@ -88,7 +101,7 @@ function localSnapshot() {                    // what the pre-server builds kept
   try {
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
-      if (!k.startsWith(LS) || k === PLAYER_KEY) continue;
+      if (!k.startsWith(LS) || k === PLAYER_KEY || k === TOKEN_KEY) continue;
       const key = k.slice(LS.length), v = ls.get(key);
       if (key in lists) { if (Array.isArray(v)) out[key] = v; } else if (v !== null) out.kv[key] = v;
     }
@@ -96,11 +109,20 @@ function localSnapshot() {                    // what the pre-server builds kept
   return out;
 }
 
+async function loadMe() {
+  try { return await req('GET', '/me'); }
+  catch (e) {
+    if (e.status === 401 && e.code === 'bad_token') { TOKEN = null; raw.set(TOKEN_KEY, null); toast('Your session ended \u2014 please log in again'); return req('GET', '/me'); }
+    if (e.status === 401 && e.code === 'not_guest') { PID = newGuestId(); return req('GET', '/me'); }   // that id became an account
+    throw e;
+  }
+}
+
 export async function initStore() {
   try {
     await req('GET', '/health', undefined, 1500);
-    let me = await req('GET', '/me');
-    if (me.empty) {                           // first visit with a server: bring this browser's old data along
+    let me = await loadMe();
+    if (me.empty && !me.account) {            // first visit with a server: bring this browser's old data along
       const old = localSnapshot();
       if (Object.keys(old.kv).length || old.drafts.length || old.published.length) {
         await req('POST', '/import', old);
@@ -109,9 +131,10 @@ export async function initStore() {
       }
     }
     kv = me.kv || {}; lists.drafts = me.drafts || []; lists.published = me.published || [];
+    account = me.account || null;
     online = true;
   } catch (e) {
-    online = false; kv = {};
+    online = false; account = null; kv = {};
     lists.drafts = Array.isArray(ls.get('drafts')) ? ls.get('drafts') : [];
     lists.published = Array.isArray(ls.get('published')) ? ls.get('published') : [];
     if (CONFIGURED || FROM_FILE) toast('Server not reachable \u2014 saving on this device only');
@@ -119,6 +142,36 @@ export async function initStore() {
 }
 
 export const storeMode = () => (online ? 'server' : 'local');
+export const getAccount = () => account;
+
+/* ---- account. Each of these reloads the page so everything starts again as the new player. */
+function sessionEnded() { TOKEN = null; raw.set(TOKEN_KEY, null); queue.length = 0; location.reload(); }
+export async function signUp(fields) {        // the current guest becomes this account, keeping its data
+  await settle();
+  const r = await req('POST', '/auth/register', fields);
+  TOKEN = r.token; raw.set(TOKEN_KEY, r.token);
+  newGuestId();                                // the old guest id is the account now; logging out starts a fresh guest
+  location.reload();
+}
+export async function logIn(fields) {         // switch to an account; this browser's guest is kept for after logging out
+  await settle();
+  const r = await req('POST', '/auth/login', fields);
+  TOKEN = r.token; raw.set(TOKEN_KEY, r.token);
+  location.reload();
+}
+export async function logOut() {
+  await settle();
+  try { await req('POST', '/auth/logout'); } catch (e) {}
+  TOKEN = null; raw.set(TOKEN_KEY, null);
+  location.reload();
+}
+
+/* ---- for the social features (leaderboards, players, friends): returns the parsed reply, throws on errors */
+export const api = (method, path, body) => req(method, path, body);
+// a better score for a leaderboard; queued like other writes (one pending update per board)
+export function submitScore(board, value, lower) {
+  if (online) send('POST', '/scores', { scores: [{ board, value, lower: !!lower }] }, 'score:' + board);
+}
 
 /* ---- key/value: scores ("best"), "runs:<game>", "last:<game>", "react:<game>", "comments:<game>" */
 export const store = {

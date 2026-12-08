@@ -7,7 +7,7 @@ const path = require('path');
 const { createDb } = require('../src/db');
 const { createApp } = require('../src/app');
 
-let server, base, dataDir;
+let server, base, dataDir, db;
 const P = 'player_test_0001', Q = 'player_test_0002';
 const call = (method, url, { id = P, body } = {}) => fetch(base + url, {
   method, headers: { ...(id ? { 'X-Player-Id': id } : {}), ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
@@ -17,11 +17,12 @@ const rec = (id, extra = {}) => ({ id, mode: 'static', level: [{ kind: 'floor' }
 
 before(async () => {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mgs-test-'));
-  const app = createApp({ db: createDb(dataDir) });
+  db = createDb(dataDir);
+  const app = createApp({ db });
   await new Promise((r) => { server = app.listen(0, '127.0.0.1', r); });
   base = `http://127.0.0.1:${server.address().port}`;
 });
-after(() => { server.close(); fs.rmSync(dataDir, { recursive: true, force: true }); });
+after(() => { server.close(); db.close(); fs.rmSync(dataDir, { recursive: true, force: true }); });
 
 test('health needs no player id', async () => {
   const r = await call('GET', '/api/health', { id: null });
@@ -36,7 +37,7 @@ test('player id is required and validated', async () => {
 
 test('new player is empty', async () => {
   const me = await (await call('GET', '/api/me')).json();
-  assert.deepStrictEqual(me, { playerId: P, kv: {}, drafts: [], published: [], empty: true });
+  assert.deepStrictEqual(me, { playerId: P, account: null, kv: {}, drafts: [], published: [], empty: true });
 });
 
 test('kv set, overwrite, delete; keys with spaces and colons', async () => {
@@ -91,7 +92,7 @@ test('import only fills an empty player', async () => {
 
 test('data survives a restart (written to disk)', async () => {
   const db2 = createDb(dataDir);
-  const p = await db2.get(P);
+  const p = db2.getAll(P); db2.close();
   assert.strictEqual(p.kv['runs:Tap Rush'], 4);
   assert.strictEqual(p.drafts.length, 30);
 });

@@ -1,6 +1,8 @@
 import '../styles.css';
 import { shared } from './state.js';
 import { initStore } from './store.js';
+import { backfillScores } from './social.js';
+import { GAMES } from './games/index.js';
 import { getDrafts, getPubs } from './storage.js';
 import { syncPubGames } from './published.js';
 import { curBlank, curScroll, show } from './view.js';
@@ -18,5 +20,6 @@ document.getElementById('homeBtn').addEventListener('click', () => show('home'))
 initStore().then(() => {                                  // player data first (server, or this browser when offline)
   addEventListener('hashchange', () => { const [v, a, id, pid, bl, sc] = fromHash(); if (v !== shared.view || (v === 'setup' && a !== setupMode) || (v === 'template' && a !== templateMode) || (v === 'platformer' && (a !== shared.scrollMode || (!!bl && !shared.curDraft.id) !== curBlank || (!shared.curDraft.id && !pid && a !== 'static' && a !== 'maze' && sc !== curScroll) || (id || null) !== shared.curDraft.id || (pid || null) !== (shared.curPub && shared.curPub.id || null)))) show(v, a, true, id, pid, bl, sc); });
   syncPubGames();
+  backfillScores(GAMES);                                  // put bests this player already had on the leaderboards
   const [v, a, id, pid, bl, sc] = fromHash(); show(v, a, true, id, pid, bl, sc);
 });

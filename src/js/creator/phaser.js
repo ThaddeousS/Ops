@@ -40,6 +40,7 @@ export function startCreate() {
       type: Phaser.AUTO, parent: createView, transparent: true,
       scale: mz ? { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH, width: 720, height: 720 } : { mode: Phaser.Scale.RESIZE, width: '100%', height: '100%' },
       physics: { default: 'matter', matter: { gravity: { y: mz ? 0 : 1.1 }, debug: false } },
+      input: { touch: true },                                    // always listen for touch: Phaser otherwise decides once at start (DevTools device mode switched on later, touch laptops)
       scene: { create: createScene, update: updateScene }
     });
   }).catch(() => { if (shared.view === 'platformer') msg.textContent = 'Couldn\u2019t load Phaser. Go back home and try again.'; });

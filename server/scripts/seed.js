@@ -1,0 +1,115 @@
+// Fills the database with fake players for testing search, friends and leaderboards.
+//
+//   npm run seed                      add the fake players (skips ones that already exist)
+//   npm run seed -- --with <username> also make them friends with your account and send it requests
+//   npm run seed -- --reset           remove every fake player (and their scores and friendships)
+//
+// Fake players use emails ending in @seed.mgs.test and the password "password123", so you can
+// also log in as any of them, e.g. novafox@seed.mgs.test. Safe to run while the server is running.
+const path = require('path');
+const crypto = require('crypto');
+const { createDb } = require('../src/db');
+const { hashPassword } = require('../src/auth');
+
+const DOMAIN = 'seed.mgs.test';
+const PASSWORD = 'password123';
+const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(__dirname, '..', 'data'));
+const args = process.argv.slice(2);
+const flag = (name) => args.includes(name);
+const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : null; };
+
+// the built-in games' leaderboards: [board, lower is better, best possible, typical]
+const BOARDS = [
+  ['Tap Rush', false, 48, 28],
+  ['Reflex', true, 165, 240],
+  ['Stack', false, 40, 18],
+  ['Flappy Hop', false, 55, 15],
+  ['Echo', false, 20, 9],
+  ['Count Up', true, 13.5, 22],
+];
+const NAMES = ['NovaFox', 'Mochi', 'LunaByte', 'Zed', 'Ghosty', 'PixelPete', 'Quark', 'Turbo', 'Sprout', 'Comet',
+  'Biscuit', 'Waffles', 'Jinx', 'Pebble', 'Rocket_Rae', 'Kiwi', 'Echo_Eli', 'Marble', 'Nimbus', 'Tofu_Tim'];
+// how recently each one was around: most online now or today, a few gone for days
+const SEEN_MIN = [0, 1, 2, 0, 45, 130, 300, 600, 1, 900, 1500, 2880, 30, 4320, 0, 200, 7200, 75, 10080, 2];
+
+const rand = (a, b) => a + crypto.randomInt(1e6) / 1e6 * (b - a);
+const score = (best, typical, lower, skill) => {      // skill 0..1: 1 = near the best possible
+  const v = typical + (best - typical) * skill * rand(0.85, 1.05);
+  const clamped = lower ? Math.max(best, v) : Math.min(best, v);
+  return best % 1 || typical % 1 ? +clamped.toFixed(2) : Math.round(clamped);
+};
+
+async function main() {
+  const db = createDb(DATA_DIR);
+  try {
+    if (flag('--reset')) {
+      const fake = db.playersByEmailDomain(DOMAIN);
+      fake.forEach((p) => db.deletePlayer(p.id));
+      console.log(`Removed ${fake.length} fake players.`);
+      return;
+    }
+
+    const passHash = await hashPassword(PASSWORD);
+    const ids = {};
+    let added = 0;
+    NAMES.forEach((name, i) => {
+      const email = name.toLowerCase() + '@' + DOMAIN;
+      const existing = db.userByEmail(email);
+      if (existing) { ids[name] = existing.id; return; }
+      if (db.userByUsername(name)) { console.log(`Skipped ${name}: a real account already has that username.`); return; }
+      const id = 'seed_' + crypto.randomBytes(12).toString('hex');
+      db.ensureGuest(id);
+      db.register(id, { email, username: name, passHash });
+      ids[name] = id; added++;
+
+      // saved data, like a real player's: best scores, run counts, last played
+      const skill = rand(0.15, 1);
+      const played = BOARDS.filter(() => rand(0, 1) < 0.85);
+      const scores = played.map(([board, lower, best, typical]) => ({ board, lower, value: score(best, typical, lower, skill) }));
+      db.submitScores(id, scores);
+      scores.forEach((s) => {
+        db.setKv(id, s.board, s.value);
+        db.setKv(id, 'runs:' + s.board, crypto.randomInt(1, 60));
+        db.setKv(id, 'last:' + s.board, Date.now() - crypto.randomInt(1, 14 * 24 * 60) * 60e3);
+      });
+    });
+
+    // friendships among the fake players: a few accepted, a few still pending
+    const names = Object.keys(ids);
+    const link = (a, b, accept) => {
+      if (!ids[a] || !ids[b]) return;
+      if (db.relation(ids[a], ids[b]) !== 'none') return;
+      db.requestFriend(ids[a], ids[b]);
+      if (accept) db.acceptFriend(ids[b], ids[a]);
+    };
+    for (let i = 0; i < names.length; i++) {
+      link(names[i], names[(i + 1) % names.length], true);
+      link(names[i], names[(i + 3) % names.length], true);
+      if (i % 4 === 0) link(names[i], names[(i + 7) % names.length], false);
+    }
+
+    // last seen times last, so the steps above don't count as activity
+    names.forEach((n, i) => db.touch(ids[n], Date.now() - SEEN_MIN[NAMES.indexOf(n) % SEEN_MIN.length] * 60e3));
+
+    // optional: connect them to your own account
+    const mine = opt('--with');
+    if (mine) {
+      const me = db.userByUsername(mine);
+      if (!me) console.log(`No account named "${mine}" - sign up in the app first, then run this again.`);
+      else {
+        let friends = 0, requests = 0;
+        ['NovaFox', 'Mochi', 'LunaByte'].forEach((n) => { if (ids[n] && db.relation(me.id, ids[n]) === 'none') { db.requestFriend(ids[n], me.id); db.acceptFriend(me.id, ids[n]); friends++; } });
+        ['Zed', 'Ghosty', 'Kiwi'].forEach((n) => { if (ids[n] && db.relation(me.id, ids[n]) === 'none') { db.requestFriend(ids[n], me.id); requests++; } });
+        ['Quark', 'Turbo', 'Comet'].forEach((n) => db.touch(ids[n], Date.now()));   // a few more people online right now
+        console.log(`Connected to ${me.username}: ${friends} new friends, ${requests} friend requests waiting.`);
+      }
+    }
+
+    console.log(`Added ${added} fake players (${names.length} in total). Log in as any of them with <name>@${DOMAIN} / ${PASSWORD}.`);
+    console.log('Try searching for: nova, mo, pixel, rocket, tofu');
+  } finally {
+    db.close();
+  }
+}
+
+main().catch((e) => { console.error(e); process.exit(1); });
