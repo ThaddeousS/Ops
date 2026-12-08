@@ -73,7 +73,8 @@ CREATE TABLE IF NOT EXISTS recordings (   -- recorded runs (camera + game video,
   duration  REAL NOT NULL,
   mime      TEXT NOT NULL,
   size      INTEGER NOT NULL,
-  created   INTEGER NOT NULL
+  created   INTEGER NOT NULL,
+  visibility TEXT NOT NULL DEFAULT 'friends' CHECK (visibility IN ('private', 'friends', 'public'))   -- who may watch it, besides its owner
 );
 CREATE INDEX IF NOT EXISTS recordings_by_player ON recordings (player_id, created);
 `;
@@ -92,6 +93,8 @@ function createDb(dataDir) {
   db.exec(SCHEMA);
   // columns added after the first release (CREATE TABLE IF NOT EXISTS doesn't add them to an existing table)
   if (!db.prepare('PRAGMA table_info(players)').all().some((c) => c.name === 'premium')) db.exec('ALTER TABLE players ADD COLUMN premium INTEGER NOT NULL DEFAULT 0');
+  if (!db.prepare('PRAGMA table_info(recordings)').all().some((c) => c.name === 'visibility')) db.exec("ALTER TABLE recordings ADD COLUMN visibility TEXT NOT NULL DEFAULT 'friends' CHECK (visibility IN ('private', 'friends', 'public'))");
+  db.exec('CREATE INDEX IF NOT EXISTS recordings_by_time ON recordings (visibility, created)');
 
   const q = {};
   const prep = (name, sql) => { q[name] = db.prepare(sql); };
@@ -125,9 +128,10 @@ function createDb(dataDir) {
   prep('friendReq', 'INSERT INTO friendships (requester, addressee, status, created) VALUES (?, ?, \'pending\', ?)');
   prep('friendAccept', 'UPDATE friendships SET status = \'accepted\' WHERE requester = ? AND addressee = ? AND status = \'pending\'');
   prep('friendDel', 'DELETE FROM friendships WHERE (requester = ? AND addressee = ?) OR (requester = ? AND addressee = ?)');
-  prep('recOf', 'SELECT id, game, score, duration, mime, size, created FROM recordings WHERE player_id = ? ORDER BY created DESC');
+  prep('recOf', 'SELECT * FROM recordings WHERE player_id = ? ORDER BY created DESC');
   prep('recGet', 'SELECT * FROM recordings WHERE id = ?');
-  prep('recNew', 'INSERT INTO recordings (id, player_id, game, score, duration, mime, size, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+  prep('recNew', 'INSERT INTO recordings (id, player_id, game, score, duration, mime, size, created, visibility) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+  prep('recVis', 'UPDATE recordings SET visibility = ? WHERE id = ? AND player_id = ?');
   prep('recRemove', 'DELETE FROM recordings WHERE id = ? AND player_id = ?');
   prep('friendRows', 'SELECT * FROM friendships WHERE requester = ? OR addressee = ?');
 
@@ -137,7 +141,9 @@ function createDb(dataDir) {
   const videoPath = (row) => path.join(videoDir, row.id + (row.mime === 'video/mp4' ? '.mp4' : '.webm'));
   const unlink = (file) => { try { fs.unlinkSync(file); } catch (e) { if (e.code !== 'ENOENT') console.warn('Could not delete', file, e.message); } };
   const recLimit = (id) => { const p = q.player.get(id); return p && p.premium === 1 ? REC_LIMIT.premium : REC_LIMIT.free; };
-  const recPublic = (r) => ({ id: r.id, game: r.game, score: r.score, duration: r.duration, created: r.created, size: r.size });
+  const recPublic = (r) => ({ id: r.id, game: r.game, score: r.score, duration: r.duration, created: r.created, size: r.size, visibility: r.visibility });
+  // who may watch a recording: its owner; friends unless it's private; anyone (guests too) if it's public
+  const canWatch = (r, viewerId) => !!r && (r.player_id === viewerId || r.visibility === 'public' || (r.visibility === 'friends' && !!viewerId && relation(viewerId, r.player_id) === 'friends'));
 
   const tx = (fn) => (...args) => {
     db.exec('BEGIN IMMEDIATE');
@@ -312,7 +318,7 @@ function createDb(dataDir) {
       return relation(me, otherId);
     }),
     // a player's public profile: stats, best scores with ranks, and published levels. The route decides who may see it.
-    profile(id) {
+    profile(id, viewerId = id) {
       const p = q.player.get(id);
       if (!p || p.kind !== 'user') return null;
       const runs = {};
@@ -337,7 +343,7 @@ function createDb(dataDir) {
         stats: { gamesTried: games.size, totalRuns: Object.values(runs).reduce((a, n) => a + n, 0), top5: ranks.filter((r) => r <= 5).length, firsts: ranks.filter((r) => r === 1).length },
         runs, scores,
         published: q.recList.all(id, 'published').map((r) => parse(r.data)).filter(Boolean),
-        recordings: q.recOf.all(id).map(recPublic),
+        recordings: q.recOf.all(id).filter((r) => canWatch(r, viewerId)).map(recPublic),
       };
     },
 
@@ -345,9 +351,21 @@ function createDb(dataDir) {
     recLimit,
     recordings: (id) => q.recOf.all(id).map(recPublic),
     recording: (recId) => q.recGet.get(recId) || null,
+    canWatch,
+    setRecordingVisibility: (id, recId, visibility) => q.recVis.run(visibility, recId, id).changes > 0,
+    // the "Watch runs" feed: other players' recordings this viewer may watch (public ones, and friends' unless private),
+    // newest first, before the time `before` (for paging). Guests (no account) see public ones only.
+    recordingFeed(viewerId, { before = Date.now() + 1, limit = 10, isUser = true } = {}) {
+      const friends = isUser ? friendIds(viewerId) : [];
+      const fr = friends.length ? ` OR (r.visibility = 'friends' AND r.player_id IN (${friends.map(() => '?').join(',')}))` : '';
+      return db.prepare(`SELECT r.*, p.username, p.color, p.last_seen, p.premium, p.id AS pid FROM recordings r JOIN players p ON p.id = r.player_id
+        WHERE p.kind = 'user' AND r.player_id != ? AND r.created < ? AND (r.visibility = 'public'${fr})
+        ORDER BY r.created DESC LIMIT ?`).all(viewerId, before, ...friends, limit)
+        .map((r) => ({ ...recPublic(r), by: { ...publicOf({ id: r.pid, username: r.username, color: r.color, last_seen: r.last_seen, premium: r.premium }), friend: friends.includes(r.pid) } }));
+    },
     videoPath,
     // saves the video file, then its row; replaceId (one of the player's own) is removed in the same transaction
-    addRecording(id, { game, score, duration, mime }, buf, replaceId) {
+    addRecording(id, { game, score, duration, mime, visibility = 'friends' }, buf, replaceId) {
       const row = { id: 'r_' + crypto.randomBytes(12).toString('base64url'), mime };
       const file = videoPath(row);
       fs.writeFileSync(file, buf);
@@ -361,7 +379,7 @@ function createDb(dataDir) {
           }
           const limit = recLimit(id), have = q.recOf.all(id);
           if (have.length >= limit) throw new DbError(409, `You can keep ${limit} recorded run${limit === 1 ? '' : 's'}. Pick one to replace.`, { code: 'limit', limit, recordings: have.map(recPublic) });
-          q.recNew.run(row.id, id, game, score, duration, mime, buf.length, Date.now());
+          q.recNew.run(row.id, id, game, score, duration, mime, buf.length, Date.now(), visibility);
         })();
       } catch (e) { unlink(file); throw e; }
       if (replaced) unlink(videoPath(replaced));

@@ -24,6 +24,10 @@ function createApp({ db, staticDir, corsOrigin = '*', bodyLimit = '2mb', videoLi
   app.set('trust proxy', 'loopback');
   const limited = createLimiter(authLimit);
 
+  // the page records runs with the camera and microphone (src/js/recorder.js): say so explicitly, so no proxy or
+  // host default can switch either off. "self" = this site, including the page served from here.
+  app.use((req, res, next) => { res.set('Permissions-Policy', 'camera=(self), microphone=(self), autoplay=(self), fullscreen=(self)'); next(); });
+
   // CORS: the page may be opened from file:// (origin "null") or another host while developing.
   app.use('/api', (req, res, next) => {
     res.set('Access-Control-Allow-Origin', corsOrigin);
@@ -142,7 +146,7 @@ function createApp({ db, staticDir, corsOrigin = '*', bodyLimit = '2mb', videoLi
     const u = userParam(req, res); if (!u) return;
     const rel = u.id === req.player.id ? 'self' : db.relation(req.player.id, u.id);
     if (rel !== 'self' && rel !== 'friends') return fail(res, 403, 'Only friends can see this profile', { code: 'not_friends' });
-    res.json({ ...db.profile(u.id), relation: rel });
+    res.json({ ...db.profile(u.id, req.player.id), relation: rel });
   });
   app.post('/api/friends/:username', needUser, (req, res) => {
     const u = userParam(req, res); if (!u) return;
@@ -161,6 +165,7 @@ function createApp({ db, staticDir, corsOrigin = '*', bodyLimit = '2mb', videoLi
 
   /* ---- recorded runs (accounts only): a video of at most 30 s, kept on the player's profile for friends to watch */
   const VIDEO_TYPES = ['video/webm', 'video/mp4'];
+  const VISIBILITY = ['private', 'friends', 'public'];   // who may watch: only you, your friends, anyone
   const rawVideo = express.raw({ type: VIDEO_TYPES, limit: videoLimit });
   const cleanText = (v, max) => String(v == null ? '' : v).replace(/[<>&"'`\u0000-\u001f]/g, '').trim().slice(0, max);
   // what the file really is, from its first bytes: WebM (EBML header) or MP4 ("ftyp" box)
@@ -178,21 +183,32 @@ function createApp({ db, staticDir, corsOrigin = '*', bodyLimit = '2mb', videoLi
     if (!game) return fail(res, 400, 'game is required');
     if (!Number.isFinite(duration) || duration <= 0 || duration > MAX_REC_SECONDS + 1) return fail(res, 400, `A recording can be at most ${MAX_REC_SECONDS} seconds`);
     const replace = req.query.replace ? String(req.query.replace) : null;
+    const visibility = req.query.visibility == null ? 'friends' : String(req.query.visibility);
+    if (!VISIBILITY.includes(visibility)) return fail(res, 400, 'visibility must be private, friends or public');
     try {
-      const rec = db.addRecording(req.player.id, { game, score, duration: Math.min(duration, MAX_REC_SECONDS), mime }, buf, replace);
+      const rec = db.addRecording(req.player.id, { game, score, duration: Math.min(duration, MAX_REC_SECONDS), mime, visibility }, buf, replace);
       res.status(201).json({ recording: rec, recordings: db.recordings(req.player.id), limit: db.recLimit(req.player.id) });
     } catch (e) {
       if (e.code === 'limit' || e.code === 'no_such_recording') return fail(res, e.status, e.message, { code: e.code, limit: e.limit, recordings: e.recordings });
       throw e;
     }
   });
-  // the video: for its owner and their friends
-  app.get('/api/recordings/:id/video', needUser, (req, res) => {
+  // the "Watch runs" feed: public recordings and friends' ones, newest first. ?before=<created> for the next page
+  app.get('/api/recordings/feed', (req, res) => {
+    const before = Number(req.query.before) || Date.now() + 1, limit = Math.min(20, Math.max(1, Number(req.query.limit) || 10));
+    res.json({ recordings: db.recordingFeed(req.player.id, { before, limit, isUser: req.player.kind === 'user' }) });
+  });
+  // the video: for its owner, their friends unless it's private, and anyone (guests too) if it's public
+  app.get('/api/recordings/:id/video', (req, res) => {
     const r = db.recording(req.params.id);
-    const ok = r && (r.player_id === req.player.id || db.relation(req.player.id, r.player_id) === 'friends');
-    if (!ok) return fail(res, 404, 'No such recording');
+    if (!db.canWatch(r, req.player.id)) return fail(res, 404, 'No such recording');
     res.set('Cache-Control', 'private, max-age=86400');
     res.type(r.mime).sendFile(db.videoPath(r), (err) => { if (err && !res.headersSent) fail(res, 404, 'The video file is missing'); });
+  });
+  app.put('/api/recordings/:id', needUser, (req, res) => {          // change who may watch it: {visibility}
+    const v = (req.body || {}).visibility;
+    if (!VISIBILITY.includes(v)) return fail(res, 400, 'visibility must be private, friends or public');
+    res.sendStatus(db.setRecordingVisibility(req.player.id, req.params.id, v) ? 204 : 404);
   });
   app.delete('/api/recordings/:id', needUser, (req, res) => res.sendStatus(db.deleteRecording(req.player.id, req.params.id) ? 204 : 404));
 

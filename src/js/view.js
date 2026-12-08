@@ -9,6 +9,7 @@ import { renderPlayer } from './home/player.js';
 import { renderEditProfile } from './home/editprofile.js';
 import { MODES, renderDirections, renderPicker, renderPuzzles, renderSetup, renderTemplates, renderTiles } from './picker.js';
 import { startCreate, stopCreate } from './creator/phaser.js';
+import { closeRuns, openRuns, runsEl } from './runs.js';
 
 /* ------------------------------------------------------------ view switch */
 function teardownFeed() {
@@ -29,6 +30,7 @@ export function show(v, def, silent, draftId, pubId, blank, scroll) {
   if (shared.view === 'editprofile' && v !== 'editprofile') shared.leaveGuard = null;   // the edit page's unsaved-changes check ends with the page
   if (shared.view === 'feed' && v !== 'feed') teardownFeed();
   if (shared.view === 'platformer' && v !== 'platformer') stopCreate();
+  if (shared.view === 'runs' && v !== 'runs') closeRuns();
   shared.view = v;
   const f = v === 'feed', pk = v === 'create' || v === 'direction' || v === 'template' || v === 'setup' || v === 'puzzle' || v === 'tiles', pl = v === 'platformer', c = pk || pl, pr = v === 'player', ep = v === 'editprofile', h = v === 'home' || pr || ep;
   if (pl) {
@@ -38,17 +40,19 @@ export function show(v, def, silent, draftId, pubId, blank, scroll) {
     shared.curDraft = { id: dr ? dr.id : null }; curBlank = !!blank && !dr && !pb;
     curScroll = (shared.scrollMode === 'static' || shared.scrollMode === 'maze') ? null : ((dr || pb || {}).scroll || scroll || 'manual');
   }
+  const rv = v === 'runs';                                                       // Watch runs: the feed of recorded runs
+  document.body.classList.toggle('in-runs', rv); runsEl.classList.toggle('hidden', !rv);
   document.body.classList.toggle('in-feed', f); document.body.classList.toggle('in-create', c);
   feed.classList.toggle('hidden', !f); home.classList.toggle('hidden', !h);
   createView.classList.toggle('hidden', !c); createView.classList.toggle('picker', pk);
-  if (f) buildFeed(def); else if (pl) startCreate(); else if (v === 'direction') renderDirections(); else if (v === 'puzzle') renderPuzzles(); else if (v === 'tiles') renderTiles(); else if (v === 'template') renderTemplates(def); else if (v === 'setup') renderSetup(def); else if (pk) renderPicker(); else if (pr) { renderPlayer(def); home.scrollTop = 0; } else if (ep) { renderEditProfile(); home.scrollTop = 0; } else { renderHome(); home.scrollTop = 0; }
+  if (f) buildFeed(def); else if (rv) openRuns(); else if (pl) startCreate(); else if (v === 'direction') renderDirections(); else if (v === 'puzzle') renderPuzzles(); else if (v === 'tiles') renderTiles(); else if (v === 'template') renderTemplates(def); else if (v === 'setup') renderSetup(def); else if (pk) renderPicker(); else if (pr) { renderPlayer(def); home.scrollTop = 0; } else if (ep) { renderEditProfile(); home.scrollTop = 0; } else { renderHome(); home.scrollTop = 0; }
   if (pk && v !== 'create') {                                                    // a back arrow on every picker screen, to the screen before
     const to = v === 'template' && def !== 'maze' || v === 'setup' ? 'direction' : v === 'template' || v === 'tiles' ? 'puzzle' : 'create';
     const bb = mk('button', 'homebtn pkback'); bb.type = 'button'; bb.setAttribute('aria-label', 'Back');
     bb.innerHTML = '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>';     // static trusted markup
     bb.addEventListener('click', () => show(to)); createView.appendChild(bb);
   }
-  if (!silent) { try { const want = f ? '#play' : v === 'create' ? '#create' : v === 'direction' ? '#create-platformer' : v === 'puzzle' ? '#create-puzzle' : v === 'tiles' ? '#create-tiles' : v === 'template' ? (def === 'maze' ? '#create-maze' : '#create-static') : v === 'setup' ? '#setup-' + def : pr ? '#player-' + def : ep ? '#profile-edit' : pl ? (shared.curPub ? '#game-' + shared.curPub.id : shared.curDraft.id ? '#edit-' + shared.curDraft.id : '#build-' + shared.scrollMode + (curBlank ? '-blank' : '') + (curScroll === 'auto' ? '-auto' : '')) : '#home'; if (location.hash !== want) location.hash = want; } catch (e) {} }
+  if (!silent) { try { const want = f ? '#play' : rv ? '#runs' : v === 'create' ? '#create' : v === 'direction' ? '#create-platformer' : v === 'puzzle' ? '#create-puzzle' : v === 'tiles' ? '#create-tiles' : v === 'template' ? (def === 'maze' ? '#create-maze' : '#create-static') : v === 'setup' ? '#setup-' + def : pr ? '#player-' + def : ep ? '#profile-edit' : pl ? (shared.curPub ? '#game-' + shared.curPub.id : shared.curDraft.id ? '#edit-' + shared.curDraft.id : '#build-' + shared.scrollMode + (curBlank ? '-blank' : '') + (curScroll === 'auto' ? '-auto' : '')) : '#home'; if (location.hash !== want) location.hash = want; } catch (e) {} }
 }
 export const createView = document.getElementById('create');
 

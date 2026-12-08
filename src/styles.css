@@ -471,3 +471,45 @@ button.rrow:hover,.rmain:hover{background:rgba(255,255,255,.11)}
   background:rgba(255,255,255,.1);color:#fff;font-size:calc(22px*var(--cz));line-height:1;cursor:pointer}
 .rsub{margin-bottom:calc(12px*var(--cz)) !important}
 .fbtn.warn{background:#ff3b4f;color:#fff}
+
+/* ---- choosing who can watch a recording (recorder.js) */
+.rvis{display:flex;flex-direction:column;gap:calc(8px*var(--cz));margin:calc(4px*var(--cz)) 0 calc(14px*var(--cz));text-align:left}
+.rvis .rrow.on{box-shadow:inset 0 0 0 2px #ffd23f}
+.rvis .rtext small{white-space:normal}
+.rlist .rrow .fbtn{margin-left:6px}
+
+/* ---- home: the third start button, Watch runs (server mode) */
+.home.sb3{padding-bottom:calc(var(--sb-room) + var(--cb-h) + var(--sb-gap))}
+.watchbtn{display:flex;align-items:center;justify-content:center;gap:8px}
+.watchbtn svg{width:1.1em;height:1.1em;fill:#ff3b4f;flex:none}
+
+/* ---- Watch runs (#runs, runs.js): a swipe feed of recorded runs, same frame as the games feed */
+body.in-runs .homebtn{display:grid}
+.runcard{display:grid;place-items:center;cursor:pointer;background:#111}
+.runvid{position:absolute;left:0;right:0;width:100%;top:calc(var(--pad) / 2 + 62px + env(safe-area-inset-top));height:calc(100% - var(--pad) / 2 - 146px - env(safe-area-inset-top) - env(safe-area-inset-bottom));object-fit:contain;background:transparent}   /* between the player bar and the info bar, so neither covers the video */
+.runcard:not(.runnote){background:#0b0d12 !important}
+.runstatus{position:absolute;z-index:2;color:#fff;font-weight:700;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+.runpaused{position:absolute;z-index:2;width:76px;height:76px;border-radius:50%;display:grid;place-items:center;background:rgba(0,0,0,.45);pointer-events:none}
+.runpaused svg{width:36px;height:36px;fill:#fff;margin-left:4px}
+.runstatus.hide,.runpaused.hide,.runsound.hide{display:none}
+.runsound{position:absolute;z-index:3;top:calc(var(--pad) / 2 + 74px + env(safe-area-inset-top));right:12px;padding:8px 14px;border:0;border-radius:999px;
+  background:rgba(0,0,0,.6);color:#fff;font:inherit;font-weight:800;font-size:13px;cursor:pointer}
+.runtop{position:absolute;z-index:3;top:calc(var(--pad) / 2 + 12px + env(safe-area-inset-top));left:62px;right:12px;display:flex}
+.runwho{display:flex;align-items:center;gap:10px;padding:5px 12px 5px 5px;border:0;border-radius:999px;background:rgba(0,0,0,.45);color:#fff;font:inherit;text-align:left;max-width:100%}
+button.runwho{cursor:pointer}
+button.runwho:hover{background:rgba(0,0,0,.6)}
+.runav{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:900;color:#fff;flex:none}
+.runname{min-width:0}
+.runname b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.runname small{font-size:11px;color:rgba(255,255,255,.75)}
+.runinfo{position:absolute;z-index:3;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:10px;
+  padding:10px 12px;border-radius:16px;background:rgba(0,0,0,.5);color:#fff;pointer-events:none}
+.runico{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;background:rgba(255,255,255,.12);flex:none}
+.runico .gi{width:22px;height:22px}
+.runtxt b{display:block;font-size:15px}
+.runtxt small{font-size:12px;color:rgba(255,255,255,.78)}
+.runnote{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:30px;text-align:center;cursor:default;background:linear-gradient(160deg,#1a1f4d,#0f3a5c)}
+.runnote h2{margin:0;font-size:26px}
+.runnote p{margin:0;color:var(--mute);max-width:30ch;line-height:1.45}
+.runnote .cta{border:0;cursor:pointer;font:inherit;font-weight:800}
+.rdetail{margin-top:calc(-8px*var(--cz)) !important;font-size:calc(11px*var(--cz)) !important;opacity:.7;word-break:break-word}

@@ -113,7 +113,7 @@ To test without a server, stop it and open `dist/index.html` as a file. The app 
 
 ### Recording runs
 
-Log in, open a game in the feed and tap **Recorded play** under Tap to play. Allow the camera and microphone. The run starts with a round camera preview and is recorded until it ends, at most 30 seconds. A dialog then plays the video back with Save to profile and Throw away. Free accounts keep 1 recording and Premium accounts keep 3 (`npm run server:seed` makes some fake players Premium); at the limit, Save asks which one to replace. Saved runs are listed on your profile and on your friends' view of it. Videos are stored as files in `server/data/videos`.
+Log in, open a game in the feed and tap **Recorded play** under Tap to play. Allow the camera and microphone, then choose who can watch the run: **Only me**, **Friends** or **Public**. The run starts with a round camera preview and is recorded until it ends, at most 30 seconds. A dialog then plays the video back with Save to profile and Throw away. Free accounts keep 1 recording and Premium accounts keep 3 (`npm run server:seed` makes some fake players Premium); at the limit, Save asks which one to replace. Saved runs are listed on your profile, where you can change who can watch each one, and on your friends' view of it (except private ones). **Watch runs**, between Start playing and Start creating on the home page, is a swipe feed of public runs and your friends' runs. Guests can watch public ones. Videos are stored as files in `server/data/videos`.
 
 In headless Chrome, start the browser with `--use-fake-ui-for-media-stream --use-fake-device-for-media-stream` to get a fake camera and microphone without a permission prompt.
 

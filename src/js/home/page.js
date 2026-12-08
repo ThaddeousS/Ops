@@ -287,7 +287,14 @@ export function renderHome() {
   start.addEventListener('click', () => show('feed', null));
   const make = mk('button', 'createbtn', 'Start creating'); make.type = 'button';
   make.addEventListener('click', () => show('create'));
-  bar.append(start, make); home.appendChild(bar);
+  if (online) {                                    // Watch runs: friends' and public recorded runs, between the two
+    const watch = mk('button', 'createbtn watchbtn'); watch.type = 'button';
+    watch.innerHTML = '<svg viewBox="0 0 24 24"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg><span>Watch runs</span>';   // static trusted markup
+    watch.addEventListener('click', () => show('runs'));
+    bar.append(start, watch, make);
+  } else bar.append(start, make);
+  home.classList.toggle('sb3', online);
+  home.appendChild(bar);
 
   // real ranks come from the server: redraw the profile and scores once they arrive
   if (online) fetchBoards(GAMES.map(d => d.key || d.name)).then(changed => {

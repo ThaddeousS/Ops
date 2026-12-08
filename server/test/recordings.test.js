@@ -19,8 +19,8 @@ const call = async (method, url, { token, body } = {}) => {
 };
 const WEBM = (tag) => Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), Buffer.alloc(40, 1), Buffer.from(tag)]);
 const MP4 = (tag) => Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from('ftypisom'), Buffer.alloc(40, 2), Buffer.from(tag)]);
-const upload = async (token, buf, { type = 'video/webm', game = 'Stack', score = '12', duration = 14.2, replace } = {}) => {
-  const qs = new URLSearchParams({ game, score, duration: String(duration), ...(replace ? { replace } : {}) });
+const upload = async (token, buf, { type = 'video/webm', game = 'Stack', score = '12', duration = 14.2, replace, visibility } = {}) => {
+  const qs = new URLSearchParams({ game, score, duration: String(duration), ...(replace ? { replace } : {}), ...(visibility ? { visibility } : {}) });
   const r = await fetch(base + '/api/recordings?' + qs, { method: 'POST', headers: { ...(token ? { Authorization: 'Bearer ' + token } : { 'X-Player-Id': 'guest_rec_anon' }), 'Content-Type': type }, body: buf });
   return { status: r.status, body: await json(r) };
 };
@@ -125,4 +125,47 @@ test('delete your own; deleting a player removes their files', async () => {
   assert.strictEqual(files().length, 3, 'Cat\'s three');
   assert.ok(db.deletePlayer(db.userByUsername('Cat').id));
   assert.deepStrictEqual(files(), []);
+});
+
+test('visibility: private, friends and public decide who can watch, and what the feed shows', async () => {
+  const dan = await signUp('Dan'), eve = await signUp('Eve'), fay = await signUp('Fay');
+  await call('POST', '/api/friends/Eve', { token: dan });
+  await call('POST', '/api/friends/Dan/accept', { token: eve });
+  for (const d of [dan, eve, fay]) db.setPremium(db.userByUsername(d === dan ? 'Dan' : d === eve ? 'Eve' : 'Fay').id, true);
+  const up = async (token, visibility) => (await upload(token, WEBM(visibility), { visibility })).body.recording;
+  assert.strictEqual((await upload(dan, WEBM('x'), { visibility: 'everyone' })).status, 400);
+  const priv = await up(dan, 'private'), fr = await up(dan, 'friends'), pub = await up(dan, 'public');
+  assert.strictEqual(pub.visibility, 'public');
+  const status = async (token, id) => (await fetch(base + `/api/recordings/${id}/video`, { headers: token ? { Authorization: 'Bearer ' + token } : { 'X-Player-Id': 'guest_rec_viewer' } })).status;
+  assert.deepStrictEqual([await status(dan, priv.id), await status(dan, fr.id), await status(dan, pub.id)], [200, 200, 200], 'the owner sees all');
+  assert.deepStrictEqual([await status(eve, priv.id), await status(eve, fr.id), await status(eve, pub.id)], [404, 200, 200], 'a friend');
+  assert.deepStrictEqual([await status(fay, priv.id), await status(fay, fr.id), await status(fay, pub.id)], [404, 404, 200], 'a stranger');
+  assert.deepStrictEqual([await status(null, fr.id), await status(null, pub.id)], [404, 200], 'a guest');
+
+  const prof = await call('GET', '/api/players/Dan', { token: eve });
+  assert.deepStrictEqual(prof.body.recordings.map((r) => r.visibility).sort(), ['friends', 'public'], 'friends don\'t see private ones on the profile');
+  const own = await call('GET', '/api/players/Dan', { token: dan });
+  assert.strictEqual(own.body.recordings.length, 3);
+
+  const feed = async (token, q = '') => (await call('GET', '/api/recordings/feed' + q, { token })).body.recordings.filter((r) => r.by.username === 'Dan');
+  assert.deepStrictEqual((await feed(eve)).map((r) => r.id), [pub.id, fr.id], 'friend: public and friends, newest first');
+  assert.strictEqual((await feed(eve))[0].by.friend, true);
+  assert.deepStrictEqual((await feed(fay)).map((r) => r.id), [pub.id], 'stranger: public only');
+  assert.deepStrictEqual((await feed(null)).map((r) => r.id), [pub.id], 'guest: public only');
+  assert.deepStrictEqual(await feed(dan), [], 'your own aren\'t in your feed');
+  assert.deepStrictEqual((await feed(eve, '?before=' + pub.created)).map((r) => r.id), [fr.id], 'paging');
+
+  // changing it later
+  assert.strictEqual((await call('PUT', '/api/recordings/' + fr.id, { token: eve, body: { visibility: 'public' } })).status, 404, 'not yours');
+  assert.strictEqual((await call('PUT', '/api/recordings/' + fr.id, { token: dan, body: { visibility: 'nope' } })).status, 400);
+  assert.strictEqual((await call('PUT', '/api/recordings/' + fr.id, { token: dan, body: { visibility: 'private' } })).status, 204);
+  assert.strictEqual(await status(eve, fr.id), 404);
+});
+
+test('the page and the API allow the camera and microphone (Permissions-Policy)', async () => {
+  for (const url of ['/api/health', '/']) {
+    const h = (await fetch(base + url)).headers.get('permissions-policy');
+    assert.match(h, /camera=\(self\)/, url);
+    assert.match(h, /microphone=\(self\)/, url);
+  }
 });

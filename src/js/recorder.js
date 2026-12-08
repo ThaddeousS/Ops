@@ -17,14 +17,42 @@
 import { shared } from './state.js';
 import { GAMES } from './games/index.js';
 import { ago, gico, mk } from './feed.js';
-import { api, apiBlob, apiUpload, getAccount, storeMode } from './store.js';
+import { api, apiBlob, apiUpload, getAccount, store, storeMode } from './store.js';
 import { toast } from './home/helpers.js';
 
 const MAX = 30, W = 540, H = 960, TAIL = 200;         // seconds; output size; ms to let the last frame (the result card) reach the recording
 const CAM_SVG = '<svg viewBox="0 0 24 24"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>';
 export const recButtonHtml = `<button class="recplay" type="button">${CAM_SVG}<span>Recorded play</span></button>`;   // under Tap to play on each slide
 
-let cam = null, camVid = null, armedS = null, run = null, bubble = null, pill = null;
+let cam = null, camVid = null, armedS = null, armedVis = 'friends', run = null, bubble = null, pill = null;
+
+// who may watch a recording (besides its owner): chosen before each recorded run, and changeable on your profile
+export const VIS = [
+  { id: 'private', label: 'Only me', desc: 'Only you can watch it, on your profile.' },
+  { id: 'friends', label: 'Friends', desc: 'You and the players on your friends list.' },
+  { id: 'public', label: 'Public', desc: 'Anyone: it can show up in Watch runs for every player.' },
+];
+const visLabel = id => (VIS.find(x => x.id === id) || VIS[1]).label;
+// resolves to the chosen id, or null when cancelled
+export function pickVisibility(current, title = 'Who can watch this run?', tag = 'Last used') {
+  return new Promise(res => {
+    const d = dialog(title), list = mk('div', 'rvis');
+    const end = v => { removeEventListener('keydown', key, true); d.close(); res(v); };
+    const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(null); } };
+    VIS.forEach(o => {
+      const b = mk('button', 'rrow' + (o.id === current ? ' on' : '')); b.type = 'button';
+      const t = mk('div', 'rtext'); t.append(mk('b', null, o.label), mk('small', null, o.desc));
+      b.append(t); if (o.id === current && tag) b.appendChild(mk('span', 'rgo', tag));
+      b.addEventListener('click', () => end(o.id));
+      list.appendChild(b);
+    });
+    const btns = mk('div', 'cwbtns'), cancel = mk('button', 'cwb ghost', 'Cancel'); cancel.type = 'button';
+    cancel.addEventListener('click', () => end(null)); btns.appendChild(cancel);
+    addEventListener('keydown', key, true);
+    d.card.append(mk('h2', null, title), list, btns);
+    const first = list.querySelector('.on') || list.firstChild; first.focus();
+  });
+}
 
 // can this browser record at all (camera, recorder, canvas capture), and is there a server to keep the video?
 export const recAvailable = () => storeMode() === 'server' && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)
@@ -68,21 +96,31 @@ async function getMedia() {
   let mic = null, micErr = null, camS = null, camErr = null;
   try { mic = await one('audio', AUDIO); } catch (e) { micErr = e; console.warn('Microphone request failed:', e.name, e.message); }
   try { camS = await one('video', VIDEO); } catch (e) { camErr = e; console.warn('Camera request failed:', e.name, e.message); }
-  if (!camS) { if (mic) mic.getTracks().forEach(t => t.stop()); notice('Can\u2019t use the camera', why(camErr, 'Camera')); return null; }
+  if (!camS) { if (mic) mic.getTracks().forEach(t => t.stop()); notice('Can\u2019t use the camera', why(camErr, 'Camera'), await details(camErr, 'camera')); return null; }
   if (!mic) {                                         // camera only: say why, and let them choose
-    if (!await choose('Microphone unavailable', why(micErr, 'Microphone'), 'Record without sound', 'Cancel')) { camS.getTracks().forEach(t => t.stop()); return null; }
+    if (!await choose('Microphone unavailable', why(micErr, 'Microphone'), 'Record without sound', 'Cancel', await details(micErr, 'microphone'))) { camS.getTracks().forEach(t => t.stop()); return null; }
     return camS;
   }
   return new MediaStream([...camS.getVideoTracks(), ...mic.getAudioTracks()]);
 }
-function notice(title, text) { choose(title, text, 'OK'); }
-function choose(title, text, yes, no) {                // a small dialog; resolves true for the main button
+// the technical side of a failure, shown small under the message so a screenshot tells what blocked it: the browser's
+// error, the site's permission state, and whether the page's permission policy (Permissions-Policy header) allows it
+async function details(e, name) {
+  const bits = [e ? e.name + (e.message && e.message !== e.name ? ': ' + e.message : '') : ''];
+  try { bits.push(name + ' permission: ' + (await navigator.permissions.query({ name })).state); } catch (x) {}
+  try { const pol = document.permissionsPolicy || document.featurePolicy; if (pol && pol.allowsFeature) bits.push('page policy: ' + (pol.allowsFeature(name) ? 'allowed' : 'blocked')); } catch (x) {}
+  return bits.filter(Boolean).join(' \u00b7 ');
+}
+function notice(title, text, small) { choose(title, text, 'OK', null, small); }
+function choose(title, text, yes, no, small) {         // a small dialog; resolves true for the main button
   return new Promise(res => {
     const d = dialog(title), btns = mk('div', 'cwbtns'), y = mk('button', 'cwb main', yes); y.type = 'button';
     const end = v => { d.close(); res(v); };
     y.addEventListener('click', () => end(true)); btns.appendChild(y);
     if (no) { const n = mk('button', 'cwb', no); n.type = 'button'; n.addEventListener('click', () => end(false)); btns.appendChild(n); }
-    d.card.append(mk('h2', null, title), mk('p', null, text), btns); y.focus();
+    d.card.append(mk('h2', null, title), mk('p', null, text));
+    if (small) d.card.appendChild(mk('p', 'rdetail', small));
+    d.card.appendChild(btns); y.focus();
   });
 }
 
@@ -94,8 +132,11 @@ export async function recordedPlay(S) {
   release();
   const stream = await getMedia();
   if (!stream) return false;
+  const used = store.get('recVisibility'), vis = await pickVisibility(used || 'friends', undefined, used ? 'Last used' : '');   // asked once the camera is allowed
+  if (!vis) { stream.getTracks().forEach(t => t.stop()); return false; }
+  store.set('recVisibility', vis);
   if (shared.view !== 'feed' || shared.cur !== S || S.playing || run) { stream.getTracks().forEach(t => t.stop()); return false; }   // moved on while the browser asked
-  cam = stream; armedS = S;
+  cam = stream; armedS = S; armedVis = vis;
   camVid = document.createElement('video');
   camVid.muted = true; camVid.playsInline = true; camVid.setAttribute('playsinline', ''); camVid.srcObject = cam;
   camVid.play().catch(() => {});
@@ -122,7 +163,7 @@ export function recStart(S) {                          // a run starts
     try { mr = new MediaRecorder(out); }                    // the browser's own default format
     catch (e2) { console.warn('MediaRecorder failed:', e.name, e.message, e2.name, e2.message); toast('This browser can\u2019t record video'); release(); return; }
   }
-  const r = run = { S, mr, g, chunks: [], t0: performance.now(), phase: 'rec', end: null, label: null, secs: 0 };
+  const r = run = { S, mr, g, chunks: [], t0: performance.now(), phase: 'rec', end: null, label: null, secs: 0, visibility: armedVis };
   mr.ondataavailable = e => { if (e.data && e.data.size) r.chunks.push(e.data); };
   mr.onstop = () => stopped(r);
   draw(r);                                                     // the first frame is ready before recording begins
@@ -247,14 +288,14 @@ function review(r) {
   const type = (r.mr.mimeType || r.chunks[0] && r.chunks[0].type || 'video/webm');
   const blob = new Blob(r.chunks, { type });
   if (!blob.size) { toast('The recording came out empty \u2014 try again'); return; }
-  const url = URL.createObjectURL(blob), meta = { game: S.def.name, score: r.label || '', duration: +r.secs.toFixed(1) };
+  const url = URL.createObjectURL(blob), meta = { game: S.def.name, score: r.label || '', duration: +r.secs.toFixed(1), visibility: r.visibility };
   const d = dialog('Your recorded run');
   const done = () => { URL.revokeObjectURL(url); d.close(); };
   const v = videoEl(url);
   const btns = mk('div', 'cwbtns'), save = mk('button', 'cwb main', 'Save to profile'), toss = mk('button', 'cwb', 'Throw away');
   save.type = toss.type = 'button';
   btns.append(save, toss);
-  d.card.append(mk('h2', null, 'Your run'), mk('p', null, meta.game + (meta.score ? ' \u00b7 ' + meta.score : '') + ' \u00b7 ' + clock(meta.duration)), v, btns);
+  d.card.append(mk('h2', null, 'Your run'), mk('p', null, meta.game + (meta.score ? ' \u00b7 ' + meta.score : '') + ' \u00b7 ' + clock(meta.duration) + ' \u00b7 Visible to: ' + visLabel(meta.visibility)), v, btns);
   v.play().catch(() => {});
   toss.addEventListener('click', async () => {
     if (await confirmIn(d.card, 'Throw this recording away?', 'Throw away')) done();
@@ -288,7 +329,7 @@ async function saveFlow(card, blob, meta) {
       if (replace === null) return false;                        // went back
     }
   } catch (e) { toast(e.status ? e.message : 'Can\u2019t reach the server \u2014 try again'); return false; }
-  const qs = new URLSearchParams({ game: meta.game, score: meta.score, duration: String(meta.duration), ...(replace ? { replace } : {}) });
+  const qs = new URLSearchParams({ game: meta.game, score: meta.score, duration: String(meta.duration), visibility: meta.visibility || 'friends', ...(replace ? { replace } : {}) });
   try { await apiUpload('/recordings?' + qs, blob); toast(replace ? 'Saved \u2014 it replaced your older run' : 'Saved to your profile'); return true; }
   catch (e) {
     if (e.code === 'limit' || e.code === 'no_such_recording') return saveFlow(card, blob, meta);   // changed meanwhile (another tab): ask again
@@ -307,7 +348,7 @@ function pickReplace(card, list, limit) {
     const end = v => { box.remove(); old.forEach(c => { c.style.display = ''; }); res(v); };
     list.forEach(rec => {
       const row = mk('button', 'rrow'); row.type = 'button';
-      row.append(thumb(rec), recText(rec), mk('span', 'rgo', 'Replace'));
+      row.append(thumb(rec), recText(rec, true), mk('span', 'rgo', 'Replace'));
       row.addEventListener('click', () => end(rec.id));
       box.appendChild(row);
     });
@@ -325,9 +366,9 @@ function thumb(rec) {
   th.style.background = d ? `linear-gradient(160deg,${d.c1},${d.c2})` : 'linear-gradient(160deg,#0f3a5c,#2f8f5b)';
   return th;
 }
-function recText(rec) {
+function recText(rec, showVis) {
   const t = mk('div', 'rtext');
-  t.append(mk('b', null, rec.game), mk('small', null, [rec.score, clock(rec.duration), ago(rec.created)].filter(Boolean).join(' \u00b7 ')));
+  t.append(mk('b', null, rec.game), mk('small', null, [rec.score, clock(rec.duration), ago(rec.created), showVis ? visLabel(rec.visibility) : ''].filter(Boolean).join(' \u00b7 ')));
   return t;
 }
 export async function playRecording(rec, who) {
@@ -362,7 +403,7 @@ export function recordingsSection(p) {
     }
     recs.forEach(rec => {
       const row = mk('div', 'rrow'), open = mk('button', 'rmain'); open.type = 'button';
-      open.append(thumb(rec), recText(rec));
+      open.append(thumb(rec), recText(rec, own));
       open.addEventListener('click', () => playRecording(rec, own ? 'You' : p.username));
       row.appendChild(open);
       if (own) {
@@ -374,7 +415,15 @@ export function recordingsSection(p) {
           try { await api('DELETE', '/recordings/' + encodeURIComponent(rec.id)); load(); }
           catch (e) { del.disabled = false; toast(e.status ? e.message : 'Can\u2019t reach the server'); }
         });
-        row.appendChild(del);
+        const vis = mk('button', 'fbtn ghost', visLabel(rec.visibility)); vis.type = 'button';   // change who can watch it
+        vis.setAttribute('aria-label', 'Who can watch: ' + visLabel(rec.visibility) + '. Change');
+        vis.addEventListener('click', async () => {
+          const v = await pickVisibility(rec.visibility, 'Who can watch this run?', 'Current');
+          if (!v || v === rec.visibility) return;
+          try { await api('PUT', '/recordings/' + encodeURIComponent(rec.id), { visibility: v }); toast('Now visible to: ' + visLabel(v)); load(); }
+          catch (e) { toast(e.status ? e.message : 'Can\u2019t reach the server'); }
+        });
+        row.append(vis, del);
       }
       list.appendChild(row);
     });

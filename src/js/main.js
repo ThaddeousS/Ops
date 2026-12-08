@@ -13,6 +13,7 @@ const fromHash = () => {                                  // -> [view, argument]
   if (g) { const fp = shared.friendPub, pb = getPubs().find(x => x.id === g[1]) || (fp && fp.id === g[1] ? fp : null); if (pb) return ['platformer', pb.mode, null, pb.id]; }
   if (pr) return ['player', pr[1]];
   if (h === '#profile-edit') return ['editprofile'];
+  if (h === '#runs') return ['runs'];
   if (e) { const dr = getDrafts().find(x => x.id === e[1]); if (dr) return ['platformer', dr.mode, dr.id]; }
   if (h === '#play') return ['feed']; if (h === '#create') return ['create']; if (h === '#create-platformer') return ['direction']; if (h === '#create-puzzle') return ['puzzle']; if (h === '#create-tiles') return ['tiles']; if (h === '#create-static') return ['template', 'static']; if (h === '#create-maze') return ['template', 'maze']; if (su && MODES.includes(su[1]) && su[1] !== 'static') return ['setup', su[1]];
   if (m && MODES.includes(m[1])) return ['platformer', m[1], null, null, !!m[2], m[3] ? 'auto' : 'manual'];
