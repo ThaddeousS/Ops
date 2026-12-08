@@ -1,6 +1,7 @@
 import { shared } from './state.js';
 import { shuffle } from './util.js';
 import { GAMES } from './games/index.js';
+import { store } from './store.js';
 
 /* ------------------------------------------------------------------- feed */
 export const feed = document.getElementById('feed');
@@ -34,16 +35,6 @@ export const ago = ts => {
   return s < 60 ? 'just now' : s < 3600 ? (s / 60 | 0) + 'm ago' : s < 86400 ? (s / 3600 | 0) + 'h ago' : (s / 86400 | 0) + 'd ago';
 };
 
-const mem = {};   // in-memory copy; keeps everything working when browser storage is blocked
-export const store = {
-  get(k) {
-    if (k in mem) return mem[k];
-    let v = null;
-    try { const raw = localStorage.getItem('mgs:' + k); v = raw == null ? null : JSON.parse(raw); } catch (e) {}
-    return (mem[k] = v);
-  },
-  set(k, v) { mem[k] = v; try { localStorage.setItem('mgs:' + k, JSON.stringify(v)); } catch (e) {} }
-};
 
 export const io = new IntersectionObserver(entries => {
   entries.forEach(e => {

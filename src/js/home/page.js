@@ -1,6 +1,7 @@
 import { shared } from '../state.js';
 import { GAMES } from '../games/index.js';
-import { ago, gico, mk, store } from '../feed.js';
+import { ago, gico, mk } from '../feed.js';
+import { store } from '../store.js';
 import { FRIENDS, FRIEND_GAMES, avatar, bestOf, fmtScore, friendTile, grad, hasPlayed, home, madeTile, rankOf, runsOf, section, tile } from './helpers.js';
 import { deleteDraft, deletePub, getDrafts, getPubs } from '../storage.js';
 import { show } from '../view.js';

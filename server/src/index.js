@@ -1,0 +1,40 @@
+// Starts the Minigame Shorts server.
+// Environment variables (all optional):
+//   PORT         port to listen on (default 3000)
+//   HOST         interface (default 0.0.0.0, so phones on the same network can connect)
+//   DATA_DIR     where player files are kept (default server/data)
+//   STATIC_DIR   folder served at / (default ../dist, the built page); set to "" to serve the API only
+//   CORS_ORIGIN  allowed browser origin for the API (default *)
+const path = require('path');
+const { createDb } = require('./db');
+const { createApp } = require('./app');
+
+const PORT = Number(process.env.PORT) || 3000;
+const HOST = process.env.HOST || '0.0.0.0';
+const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(__dirname, '..', 'data'));
+const STATIC_DIR = process.env.STATIC_DIR === '' ? null : path.resolve(process.env.STATIC_DIR || path.join(__dirname, '..', '..', 'dist'));
+
+const db = createDb(DATA_DIR);
+const app = createApp({ db, staticDir: STATIC_DIR, corsOrigin: process.env.CORS_ORIGIN || '*' });
+
+// (Express 5 calls this callback with the error when listening fails.)
+const server = app.listen(PORT, HOST, (err) => {
+  if (err) return portError(err);
+  console.log(`Minigame Shorts server on http://localhost:${PORT}`);
+  console.log(`  data:   ${DATA_DIR}`);
+  if (STATIC_DIR) console.log(`  serves: ${STATIC_DIR}`);
+});
+
+// Port taken: if it is this server already running (e.g. started from another terminal or task), say so and exit cleanly.
+async function portError(err) {
+  if (err.code !== 'EADDRINUSE') throw err;
+  let ours = false;
+  try { ours = (await (await fetch(`http://localhost:${PORT}/api/health`)).json()).ok === true; } catch (e) {}
+  if (ours) { console.log(`Minigame Shorts server already running on http://localhost:${PORT}`); process.exit(0); }
+  console.error(`Port ${PORT} is used by another program. Set PORT to use a different one.`);
+  process.exit(1);
+}
+
+const stop = () => { server.close(); db.flush().finally(() => process.exit(0)); };
+process.on('SIGINT', stop);
+process.on('SIGTERM', stop);

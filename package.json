@@ -7,7 +7,12 @@
     "build": "webpack --mode production && node scripts/open-dist.js",
     "build:only": "webpack --mode production",
     "build:dev": "webpack --mode development",
-    "watch": "webpack --mode development --watch"
+    "watch": "webpack --mode development --watch",
+    "start": "webpack --mode production && npm --prefix server start",
+    "server": "npm --prefix server start",
+    "server:dev": "npm --prefix server run dev",
+    "server:test": "npm --prefix server test",
+    "postinstall": "npm --prefix server install"
   },
   "devDependencies": {
     "css-loader": "^7.1.5",

@@ -1,5 +1,6 @@
 import { shared } from '../state.js';
-import { gico, mk, store } from '../feed.js';
+import { gico, mk } from '../feed.js';
+import { store } from '../store.js';
 import { show } from '../view.js';
 
 /* ---------------------------------------------------- home / profile page */
