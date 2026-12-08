@@ -84,7 +84,6 @@ export function createScene() {
   const setScroll = (x, y) => { if (TD) { cam.scrollX = 0; cam.scrollY = 0; return; } const b = wb(), W = s.scale.width, H = s.scale.height; cam.scrollX = Phaser.Math.Clamp(x, b.x, Math.max(b.x, b.x + b.w - W)); cam.scrollY = Phaser.Math.Clamp(y, b.y, Math.max(b.y, b.y + b.h - H)); };
   s.scrollBy = (dx, dy) => setScroll(cam.scrollX + dx, cam.scrollY + dy);
   const SPD = HZ ? 175 : 110, DIRV = { right: [1, 0], left: [-1, 0], bottom: [0, 1], top: [0, -1] };
-  s.runVx = (DIRV[MODE] || [0, 0])[0] * SPD;                                                 // sideways auto levels: the character runs at exactly the scroll speed
   // ---- physics: Matter.js (via Phaser). Speeds below are in px/s and converted to Matter's px-per-step.
   const Mt = Phaser.Physics.Matter.Matter, MV = 1 / 60, DEG = Math.PI / 180;
   const CAT = { S: 1, P: 2, E: 4, G: 8, D: 16 };                                 // collision groups: static solids, player, enemies, goals, free (dynamic) solids
@@ -131,7 +130,7 @@ export function createScene() {
   };
   s.autoReset = () => {                                                          // the run starts on the start screen; sideways levels start the character on the far side
     setScroll(0, 0); s.locked = false; s.stuckT = 0; s.autoAt = null;   // autoAt: when the screen starts moving
-    if (HZ) { pReset((MODE === 'right' ? .2 : .8) * s.scale.width, s.player.y); s.player.setFlipX(MODE === 'left'); s.off = s.player.x; }
+    if (HZ) { pReset((MODE === 'right' ? .2 : .8) * s.scale.width, s.player.y); s.player.setFlipX(MODE === 'left'); s.off = s.player.x; s.vcam = 0; }   // vcam: where the screen would be if it never stopped at the level's end
   };
   s.autoStep = () => {                                                           // runs after physics each frame
     const W = s.scale.width, H = s.scale.height, b = wb(), dt = Math.min(s.game.loop.delta, 50) / 1000, v = DIRV[MODE], p = s.player;
@@ -141,9 +140,19 @@ export function createScene() {
       const sg = v[0], side = sg > 0 ? 'right' : 'left';
       const atEnd = sg > 0 ? cam.scrollX >= b.x + b.w - W - .5 : cam.scrollX <= b.x + .5;
       const blocked = s.side(sg);                                                // pushed against a wall
-      if (blocked || s.off == null) s.scrollBy(sg * SPD * dt, 0);                // the screen never waits for the character
-      else setScroll(p.x - s.off, cam.scrollY);                                  // free running: the screen moves exactly as fast as the character
-      s.off = p.x - cam.scrollX;
+      // The screen moves at a fixed speed in real time, whatever the character does. vcam keeps going past the
+      // level's end, where the real screen stops, so the character still runs on to the finish.
+      const step = sg * SPD * dt;
+      if (s.vcam == null) s.vcam = cam.scrollX;
+      s.vcam += step; setScroll(s.vcam, cam.scrollY);
+      if (s.off == null || blocked || s.time.now < s.launchUntil) s.off = p.x - s.vcam;   // a wall holds the character back (and a sideways spring throws it): it keeps the new place on screen
+      // Free running: the character keeps its place on screen, so jumping and landing only move it up and down.
+      // Its sideways speed is set for the next physics step: where the screen will be then, plus its place on screen.
+      // (A small catch-up limit smooths out the nudges collisions give it.)
+      if (s.time.now >= s.launchUntil) {
+        const want = s.vcam + step + s.off - p.x;
+        Mt.Body.setVelocity(s.pb, { x: Phaser.Math.Clamp(want, step - 6, step + 6), y: s.pb.velocity.y });
+      }
       if (sg > 0 ? p.x - 20 <= cam.scrollX : p.x + 20 >= cam.scrollX + W) { s.lose('The screen caught up with you.'); return; }
       if (atEnd && (sg > 0 ? p.x >= b.x + b.w - 21 : p.x <= b.x + 21)) { s.lose(); return; }   // ran off the last screen
       s.stuckT = atEnd && blocked ? (s.stuckT || 0) + dt : 0;

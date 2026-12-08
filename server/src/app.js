@@ -9,6 +9,7 @@ const fs = require('fs');
 const express = require('express');
 const { LISTS } = require('./db');
 const { hashPassword, verifyPassword, dummyVerify, createLimiter } = require('./auth');
+const { checkScore } = require('./scores');
 
 const PLAYER_RE = /^[A-Za-z0-9_-]{8,64}$/;
 const REC_RE = /^[A-Za-z0-9_-]{1,64}$/;
@@ -108,12 +109,18 @@ function createApp({ db, staticDir, corsOrigin = '*', bodyLimit = '2mb', authLim
   app.post('/api/scores', (req, res) => {
     const list = (req.body || {}).scores;
     if (!Array.isArray(list) || list.length > 100) return fail(res, 400, 'body must be {"scores": [{board, value, lower}]} (at most 100)');
-    const clean = [];
     for (const s of list) {
       if (!s || typeof s.board !== 'string' || !s.board || s.board.length > MAX_KEY || typeof s.value !== 'number' || !Number.isFinite(s.value)) return fail(res, 400, 'each score needs a board name and a number');
-      clean.push({ board: s.board, value: s.value, lower: !!s.lower });
     }
-    res.json({ improved: db.submitScores(req.player.id, clean) });
+    // implausible scores are left out one by one (and listed), so one bad value doesn't lose the rest
+    const clean = [], rejected = [];
+    const ownLevel = (name) => db.levelByName(req.player.id, name);
+    for (const s of list) {
+      const r = checkScore(s, ownLevel);
+      if (r.ok) clean.push(r.score); else rejected.push({ board: s.board, value: s.value, reason: r.reason });
+    }
+    if (rejected.length) console.warn(`Rejected scores from ${req.player.username || req.player.id.slice(0, 14)}:`, rejected.map((r) => `${r.board} = ${r.value} (${r.reason})`).join('; '));
+    res.json({ improved: clean.length ? db.submitScores(req.player.id, clean) : 0, rejected });
   });
   app.get('/api/leaderboard/:board', (req, res) => {
     const friendsOnly = req.query.scope === 'friends';

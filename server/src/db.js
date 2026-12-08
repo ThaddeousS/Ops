@@ -195,6 +195,14 @@ function createDb(dataDir) {
       out.empty = q.counts.get(id, id).n === 0;
       return out;
     },
+    // the player's own level with this name (published first, then drafts), for score checks
+    levelByName(id, name) {
+      for (const l of ['published', 'drafts']) {
+        const rec = q.recList.all(id, l).map((r) => parse(r.data)).find((r) => r && r.name === name);
+        if (rec) return rec;
+      }
+      return null;
+    },
     setKv(id, key, value) {
       if (value === null || value === undefined) q.kvDel.run(id, key); else q.kvSet.run(id, key, JSON.stringify(value));
     },

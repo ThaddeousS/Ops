@@ -37,7 +37,7 @@ export function updateScene() {
   }
   const left = s.cursors.left.isDown || s.keys.A.isDown || (s.steer && ptr.isDown && ptr.x + s.cameras.main.scrollX < p.x - 14);
   const right = s.cursors.right.isDown || s.keys.D.isDown || (s.steer && ptr.isDown && ptr.x + s.cameras.main.scrollX > p.x + 14);
-  if (s.auto && s.hz) { if (now > s.launchUntil) s.pvx(s.autoAt != null && now >= s.autoAt ? s.runVx : 0); }
+  if (s.auto && s.hz) { if (now > s.launchUntil && (s.autoAt == null || now < s.autoAt)) s.pvx(0); }   // sideways auto levels: autoStep moves the character with the screen
   else if (now > s.launchUntil) {                                                // a sideways spring launch isn't cancelled by steering
     const sand = s.inSand(), tgt = (left ? -s.speed : right ? s.speed : 0) * (sand ? .6 : s.inLiquid() ? s.inLiquid().spd : 1), onIce = s.surface() === 'ice';
     const vx = s.pb.velocity.x / (1 / 60);

@@ -97,7 +97,7 @@ test('leaderboards: direction, only improvements, accounts only, ranks', async (
   await sub({ token: nova }, [{ board: 'Tap Rush', value: 30, lower: false }, { board: 'Reflex', value: 250, lower: true }]);
   await sub({ token: mochi }, [{ board: 'Tap Rush', value: 41, lower: false }, { board: 'Reflex', value: 199, lower: true }]);
   await sub({ token: luna }, [{ board: 'Tap Rush', value: 30, lower: false }]);
-  await sub({ id: G(50) }, [{ board: 'Tap Rush', value: 99, lower: false }]);          // a guest: not listed
+  await sub({ id: G(50) }, [{ board: 'Tap Rush', value: 44, lower: false }]);          // a guest: not listed
   const worse = await sub({ token: mochi }, [{ board: 'Tap Rush', value: 10, lower: false }, { board: 'Reflex', value: 300, lower: true }]);
   assert.strictEqual(worse.body.improved, 0);
   // a later score can't flip the board's direction
@@ -109,11 +109,40 @@ test('leaderboards: direction, only improvements, accounts only, ranks', async (
   const rx = (await call('GET', '/api/leaderboard/Reflex', { token: nova })).body;
   assert.deepStrictEqual([rx.lower, rx.top.map((r) => r.username), rx.you], [true, ['Mochi', 'NovaFox'], { value: 250, rank: 2 }]);
   const guest = (await call('GET', '/api/leaderboard/' + encodeURIComponent('Tap Rush'), { id: G(50) })).body;
-  assert.deepStrictEqual(guest.you, { value: 99, rank: 1 });                             // where the guest would place
+  assert.deepStrictEqual(guest.you, { value: 44, rank: 1 });                             // where the guest would place
   assert.strictEqual(guest.top.length, 3);
   const empty = (await call('GET', '/api/leaderboard/Nothing', { token: nova })).body;
   assert.deepStrictEqual(empty, { board: 'Nothing', lower: null, top: [], you: null });
   assert.strictEqual((await sub({ token: nova }, [{ board: 'x', value: 'NaN' }])).status, 400);
+});
+
+test('scores: implausible values are rejected one by one', async () => {
+  const id = G(70), sub = (scores) => call('POST', '/api/scores', { id, body: { scores } });
+  const r = (await sub([
+    { board: 'Tap Rush', value: 46 },                 // more dots than the game can spawn
+    { board: 'Tap Rush', value: 12.5 },               // not a whole number
+    { board: 'Reflex', value: 60, lower: true },      // faster than human reaction
+    { board: 'Count Up', value: 1.2, lower: true },
+    { board: 'Echo', value: -1 },
+    { board: 'Stack', value: 12 },                    // fine
+    { board: 'Count Up', value: 9.876, lower: false } // fine; rounded, and the client's direction is ignored
+  ])).body;
+  assert.deepStrictEqual(r.rejected.map((x) => x.board), ['Tap Rush', 'Tap Rush', 'Reflex', 'Count Up', 'Echo']);
+  assert.strictEqual(r.improved, 2);
+  const cu = (await call('GET', '/api/leaderboard/' + encodeURIComponent('Count Up'), { id })).body;
+  assert.deepStrictEqual([cu.lower, cu.you.value], [true, 9.88]);
+
+  // a published level: time must be positive, points no more than the level can give
+  await call('PUT', '/api/published/lvl1', { id, body: { id: 'lvl1', name: 'My Level', level: [{ kind: 'collectable', pts: 250 }, { kind: 'collectable' }, { kind: 'floor' }] } });
+  const lv = (await sub([
+    { board: 'My Level', value: 0, lower: true },
+    { board: 'My Level', value: 14.2, lower: true },
+    { board: 'My Level|score', value: 1351 },         // max is 1000 + 250 + 100
+    { board: 'My Level|score', value: 1350 },
+    { board: 'Other Level|score', value: 50000 },     // not this player's level: only the general limit
+  ])).body;
+  assert.deepStrictEqual(lv.rejected.map((x) => [x.board, x.value]), [['My Level', 0], ['My Level|score', 1351]]);
+  assert.strictEqual(lv.improved, 3);
 });
 
 test('search: accounts only, partial match, relation, needs login', async () => {

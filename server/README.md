@@ -71,7 +71,7 @@ Every route except `/api/health` and `/api/auth/login` needs either `X-Player-Id
 
 | Method and path | Body | Result |
 |---|---|---|
-| `POST /api/scores` | `{scores: [{board, value, lower}]}` | `{improved}`. Keeps only better scores. The first score on a board fixes its direction (`lower: true` means lower is better) |
+| `POST /api/scores` | `{scores: [{board, value, lower}]}` | `{improved, rejected: [{board, value, reason}]}`. Keeps only better scores. Implausible scores are left out one by one (see below). Built-in games have a fixed direction; for other boards the first score fixes it (`lower: true` means lower is better) |
 | `GET /api/leaderboard/:board?limit=10&scope=friends` | | `{board, lower, top: [{rank, username, color, value, you, friend}], you: {value, rank} or null}`. Accounts only; tied scores share a rank. For a guest, `you` is where they would place. `scope=friends` (accounts only) limits it to you and your friends |
 
 **Players and friends** (accounts only, otherwise 403 with code `login_required`)
@@ -105,7 +105,7 @@ If the old JSON-file storage (`DATA_DIR/players/*.json`) exists, it's imported o
 ## Before deploying publicly
 
 - **Email:** there's no email verification and no password reset yet; both need an email-sending service.
-- **Cheating:** scores aren't checked. The game runs in the browser, so a determined player can send any score; validating runs on the server would mean replaying them there.
+- **Cheating:** scores only get plausibility checks (`src/scores.js`). Each built-in game has a range and a whole-number rule: Tap Rush at most 45, Reflex at least 100 ms, Count Up at least 2 s, Stack, Flappy Hop and Echo capped far above human play. A published level's time must be 0.1 s to 1 hour. Its points can't exceed what the level gives (1000 for finishing plus every collectable) when the player submitting owns it, and 2,001,000 otherwise. Rejected scores are logged in the server console. These checks stop impossible values, not a careful cheater: the game runs in the browser, so real validation would mean replaying runs on the server.
 - **CORS:** set `CORS_ORIGIN` to the site's real origin.
 - **HTTPS:** serve over HTTPS, or tokens and passwords cross the network in plain text.
 - **Storage:** put `DATA_DIR` on a persistent volume and back it up. Many hosts wipe local disk when they redeploy.

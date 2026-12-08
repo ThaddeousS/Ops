@@ -20,7 +20,7 @@ const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1
 
 // the built-in games' leaderboards: [board, lower is better, best possible, typical]
 const BOARDS = [
-  ['Tap Rush', false, 48, 28],
+  ['Tap Rush', false, 40, 26],   // the server accepts at most 45 (see src/scores.js)
   ['Reflex', true, 165, 240],
   ['Stack', false, 40, 18],
   ['Flappy Hop', false, 55, 15],
