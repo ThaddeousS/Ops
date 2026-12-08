@@ -15,7 +15,7 @@ export function loadPhaser() {                                   // Phaser is bu
 }
 export function stopCreate() {
   if (pgame) { pgame.destroy(true); pgame = null; }
-  createView.classList.remove('playonly', 'verifying', 'mazeview'); document.body.classList.remove('verifying'); shared.verifyDone = null;
+  createView.classList.remove('playonly', 'verifying', 'mazeview', 'fitpub'); document.body.classList.remove('verifying'); shared.verifyDone = null;
   shared.pscene = null; shared.winEl = null; shared.cobjEl = null; shared.cobjDel = null; shared.scoreEl = null; shared.cmenuEl = null; shared.csubEl = null; shared.cmatEl = null; shared.cobjProp = null; shared.cpropEl = null;
   createView.textContent = '';
 }
@@ -36,9 +36,15 @@ export function startCreate() {
     buildToolbar(hint, playHint);
     createView.classList.toggle('mazeview', mz);
     createView.classList.toggle('playonly', !!shared.curPub);                                // a published game: just play it
+    const fitPub = !mz && !!shared.curPub && shared.curPub.W > 0 && shared.curPub.H > 0;
+    createView.classList.toggle('fitpub', fitPub);
     pgame = new Phaser.Game({
       type: Phaser.AUTO, parent: createView, transparent: true,
-      scale: mz ? { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH, width: 720, height: 720 } : { mode: Phaser.Scale.RESIZE, width: '100%', height: '100%' },
+      // a maze is always 720 x 720. A published level is shown whole, scaled to fit this screen, at the size it was built (as in the feed).
+      // A draft fills the screen, so it can be edited at full size.
+      scale: mz ? { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH, width: 720, height: 720 }
+        : fitPub ? { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_HORIZONTALLY, width: shared.curPub.W, height: shared.curPub.H }   // (pinned to the bottom by CSS: .fitpub)
+        : { mode: Phaser.Scale.RESIZE, width: '100%', height: '100%' },
       physics: { default: 'matter', matter: { gravity: { y: mz ? 0 : 1.1 }, debug: false } },
       input: { touch: true },                                    // always listen for touch: Phaser otherwise decides once at start (DevTools device mode switched on later, touch laptops)
       scene: { create: createScene, update: updateScene }
