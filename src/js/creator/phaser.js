@@ -31,7 +31,7 @@ export function startCreate() {
     msg.remove();
     const touch = matchMedia('(hover:none)').matches;
     const stuck = curScroll === 'auto' && (shared.scrollMode === 'left' || shared.scrollMode === 'right');   // auto side-scrollers: the character only jumps
-    const mz = shared.scrollMode === 'maze', playHint = mz ? (touch ? 'Hold a direction to move' : 'Arrow keys or WASD to move') : stuck ? (touch ? 'Press Jump to jump' : 'Space, Up or click to jump') : touch ? 'Arrows to move \u00b7 Jump button to jump' : 'Arrow keys move \u00b7 Space, Up or click to jump';
+    const mz = shared.scrollMode === 'maze', playHint = mz ? (touch ? 'Use the d-pad to move' : 'Arrow keys or WASD to move') : stuck ? (touch ? 'Press Jump to jump' : 'Space, Up or click to jump') : touch ? 'Arrows to move \u00b7 Jump button to jump' : 'Arrow keys move \u00b7 Space, Up or click to jump';
     const hint = mk('div', 'chint', playHint); createView.appendChild(hint);
     const dm = dirOf(shared.scrollMode), chip = mk('div', 'cmode');
     chip.innerHTML = `<svg viewBox="92 62 56 56"><path d="${dm.arrow || 'M97 80V67H110M130 67H143V80M143 100V113H130M110 113H97V100'}"/></svg>`;   // static trusted markup

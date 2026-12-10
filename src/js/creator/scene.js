@@ -6,7 +6,7 @@ import { newDraftId } from '../home/page.js';
 import { createView, curBlank, curScroll } from '../view.js';
 import { BALLS, COLLECTS, ENEMY_SKINS, LIQUIDS, LQ, PV, SKINS, ballOf, collectHud, collectOf, drawEnemy } from './data.js';
 import { openObjMenu } from './toolbar.js';
-import { heroArt, heroScale, heroTextures } from './heroes.js';
+import { TD_DIRS, heroArt, heroScale, heroTd, heroTdScale, heroTextures } from './heroes.js';
 import { isMat, matImg, matKey, matScale, materialTextures } from './materials.js';
 import { addToon } from './toon.js';
 import { addTouchPad, touchScreen } from './touchpad.js';
@@ -221,17 +221,30 @@ export function createScene() {
   s.player = s.add.sprite(s.VW / 2, s.VH - 140, 'hero_stickman', 0); if (TD) s.player.setDepth(4);   // maze: the character is drawn above liquids
   const PW = TD ? 30 : 40, PH = TD ? 36 : 48;
   s.jumpH = 172; s.speed = TD ? 170 : 221;                                                  // player: jump height (px) and run speed (px/s)
+  // A maze uses the skin's top-down sheet (heroes.js): a still and a walk for each of south / east / north / west,
+  // facing the way it last moved (s.face). A platformer uses the side view, mirrored for left.
+  s.face = s.face || 'south';
+  const tdOf = () => { const id = (SKINS[s.skin] || SKINS[0]).id; return TD && heroTd(id) && s.textures.exists('herotd_' + id) ? id : null; };
+  const stillFrame = () => { const id = tdOf(); return id ? TD_DIRS.indexOf(s.face) * heroTd(id).per : 0; };
   s.setSkin = i => {                                                             // a skin from SKINS: its sheet, standing still, feet on the bottom of the body
     const k = SKINS[i] || SKINS[0], a = heroArt(k.id); s.skin = SKINS[i] ? i : 0;
+    const td = tdOf();
+    s.player.anims.stop();
+    if (td) {                                                                    // maze: the top-down figure, its middle-to-feet point on the cell's centre
+      const t = heroTd(td); s.pScale = heroTdScale(td); s.player.setFlipX(false);
+      s.player.setTexture('herotd_' + td, stillFrame()).setScale(s.pScale).setOrigin(t.ox, t.oy);
+      return;
+    }
     s.pScale = heroScale(k.id) * (TD ? .75 : 1);
-    s.player.anims.stop(); s.player.setTexture('hero_' + k.id, 0).setScale(s.pScale);
+    s.player.setTexture('hero_' + k.id, 0).setScale(s.pScale);
     s.player.setOrigin(.5, TD ? .5 : 1 - PH / 2 / (a.fh * s.pScale));
   };
   s.walkAnim = on => {                                                           // walk cycle while moving on the ground, standing frame otherwise
-    const p = s.player, key = 'walk_' + (SKINS[s.skin] || SKINS[0]).id;
+    const p = s.player, td = tdOf(), key = td ? 'walktd_' + td + '_' + s.face : 'walk_' + (SKINS[s.skin] || SKINS[0]).id, f0 = stillFrame();
     if (on) { if (!p.anims.isPlaying || p.anims.currentAnim.key !== key) p.play(key); }
-    else if (p.anims.isPlaying || p.frame.name !== 0) { p.anims.stop(); p.setFrame(0); }
+    else if (p.anims.isPlaying || p.frame.name !== f0) { p.anims.stop(); p.setFrame(f0); }
   };
+  s.setFace = d => { if (!TD || d === s.face) return; s.face = d; if (!s.player.anims.isPlaying) s.player.setFrame(stillFrame()); };   // maze: turn to face d
   s.setSkin(0);
   s.pb = Mt.Bodies.rectangle(s.player.x, s.player.y, PW, PH, { chamfer: { radius: TD ? 12 : 16 }, label: 'player', density: .004, friction: 0, frictionStatic: 0, frictionAir: 0, restitution: 0,
     collisionFilter: { category: CAT.P, mask: CAT.S | CAT.D, group: 0 } });
@@ -269,7 +282,7 @@ export function createScene() {
     const c = triOff(o, o.ang); Mt.Body.setAngle(b, o.ang * DEG); Mt.Body.setPosition(b, { x: o.x + c.x, y: o.y + c.y }); Mt.Body.setVelocity(b, { x: 0, y: 0 }); Mt.Body.setAngularVelocity(b, 0);
   };
   const resetEnemies = () => s.level.forEach(o => { resetBody(o); if (o.kind === 'enemy') { o.dir = 1; o.nextJump = null; o.turnAt = 0; o.spr.setFlipX(false); } });
-  const resetGoals = () => { if (TD) { s.sinkT = false; s.gm = null; s.tweens.killTweensOf(s.player); s.player.setScale(s.pScale).setAlpha(1).setAngle(0); } s.level.forEach(o => { if (o.got) { o.got = false; o.spr.setVisible(true); if (o.body) s.matter.world.add(o.body); } }); resetEnemies(); s.finished = false; if (shared.winEl) shared.winEl.hidden = true; };
+  const resetGoals = () => { if (TD) { s.sinkT = false; s.gm = null; s.setFace('south'); s.tweens.killTweensOf(s.player); s.player.setScale(s.pScale).setAlpha(1).setAngle(0); } s.level.forEach(o => { if (o.got) { o.got = false; o.spr.setVisible(true); if (o.body) s.matter.world.add(o.body); } }); resetEnemies(); s.finished = false; if (shared.winEl) shared.winEl.hidden = true; };
   s.sink = pool => {                                                             // maze: water swallows the character, right in the water cell it touched
     if (s.sinkT || s.finished) return;
     s.sinkT = true; s.pv(0, 0);
@@ -545,7 +558,7 @@ export function createScene() {
     const W = s.VW, H = s.VH, gnd = gh(), b = wb(), gt = gTop();
     const gx = s.scrolls && HZ ? b.x : 0, gw = s.scrolls && HZ ? b.w : W;
     s.matter.world.setBounds(b.x, b.y, b.w, b.h, 64, true, true, true, true); setScroll(cam.scrollX, cam.scrollY);
-    s.ground.setPosition(gx + gw / 2, gt + gnd / 2).setSize(gw, gnd).setVisible(!TD); s.ground.tilePositionX = gx;   // the pattern stays put as the ground grows s.groundGrass.setVisible(!TD);
+    s.ground.setPosition(gx + gw / 2, gt + gnd / 2).setSize(gw, gnd).setVisible(!TD); s.ground.tilePositionX = gx; s.groundGrass.setVisible(!TD);   // the pattern stays put as the ground grows; a maze has no ground
     if (s.groundBody) s.matter.world.remove(s.groundBody);
     if (!TD) { s.groundBody = Mt.Bodies.rectangle(gx + gw / 2, gt + gnd / 2, gw, gnd, { isStatic: true, label: 'solid', friction: .6, frictionStatic: .8 }); s.matter.world.add(s.groundBody); }
     s.groundGrass.setPosition(gx + gw / 2, gt + 6).setSize(gw, 12).updateDisplayOrigin();
@@ -838,7 +851,7 @@ export function createScene() {
       const b = wb(); prev.disabled = v <= (HZ ? b.x : b.y) + 1; next.disabled = v >= (HZ ? b.x + b.w : b.y + b.h) - size - 1;
     };
   }
-  s.padUi = !TD && touchScreen() ? addTouchPad(s) : null;                     // platformers on touch screens: d-pad and jump button
+  s.padUi = touchScreen() ? addTouchPad(s) : null;                             // touch screens: left / right + jump (platformer), four-way d-pad (maze)
   if (!s.rec) shared.pscene = s;
   s.api.setEditing(s.rec ? false : shared.editState.on); s.api.setTool(s.rec ? 'select' : shared.editState.tool); s.t0 = null;
 }

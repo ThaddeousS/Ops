@@ -1,5 +1,5 @@
 import { shared } from '../state.js';
-import { HERO_H, heroArt } from './heroes.js';
+import { HERO_H, TD_H, heroArt, heroTd } from './heroes.js';
 import { isMat, matSrc } from './materials.js';
 import { ballSrc, springSvg } from './interactables.js';
 
@@ -122,7 +122,9 @@ export function matFill(tex, sz = 10) {                                         
   const id = 'pm' + (++pmN);
   return { defs: `<defs><pattern id="${id}" patternUnits="userSpaceOnUse" width="${sz}" height="${sz}"><image href="${matSrc(tex)}" width="${sz}" height="${sz}"/></pattern></defs>`, fill: `url(#${id})` };
 }
-export function skinSvg(k, cx, cy, sc) {                                                // character skin as SVG, centred on cx,cy at the size of a 40 x 48 body times sc (feet on its bottom edge)
+export function skinSvg(k, cx, cy, sc, top) {                                           // character skin as SVG, centred on cx,cy at the size of a 40 x 48 body times sc (feet on its bottom edge)
+  const t = top && heroTd((k && k.id) || 'stickman');                                  // top: the maze (top-down) still, its cell point on cx,cy
+  if (t) { const z = TD_H * sc / t.still, w = t.fw * z, h = t.fh * z; return `<image href="${t.idle}" x="${(cx - t.ox * w).toFixed(1)}" y="${(cy - t.oy * h).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}"/>`; }
   const a = heroArt((k && k.id) || 'stickman'), z = HERO_H / 48 * 48 * sc / a.still, w = a.fw * z, h = a.fh * z;
   return `<image href="${a.idle}" x="${(cx - w / 2).toFixed(1)}" y="${(cy + 24 * sc - h).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}"/>`;
 }
@@ -142,7 +144,7 @@ export function preview(kind, o) {
   } else if (kind === 'enemy') {
     g = `<g transform="translate(22 15) scale(.62) translate(-20 -20)">${enemyArt(o.type, o.sk || enemySkin(o.type, 0))}</g>`;
   } else if (kind === 'player') {
-    g = skinSvg(o, 22, 15, .5);
+    g = mazeNow() ? skinSvg(o, 22, 19, .55, true) : skinSvg(o, 22, 15, .5);
   } else if (kind === 'spring') {                                                       // the real spring art, turned to face the way it launches
     g = `<g transform="translate(22 15) rotate(${(o.rot || 0) * 90})">${springSvg(-13, -12, 26, 24)}</g>`;
   } else if (kind === 'liquid') {

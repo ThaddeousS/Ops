@@ -15,7 +15,8 @@ export function updateScene() {
   if (s.topdown) {                                                               // maze: four directions only, one axis at a time
     if (s.sinkT) { s.pv(0, 0); return; }
     const k = s.cursors, w = s.keys;
-    let dx = (k.right.isDown || w.D.isDown ? 1 : 0) - (k.left.isDown || w.A.isDown ? 1 : 0), dy = (k.down.isDown || w.S.isDown ? 1 : 0) - (k.up.isDown || w.W.isDown ? 1 : 0);
+    const pd = s.pad || {};                                                      // the on-screen d-pad on touch screens (touchpad.js)
+    let dx = (k.right.isDown || w.D.isDown || pd.r ? 1 : 0) - (k.left.isDown || w.A.isDown || pd.l ? 1 : 0), dy = (k.down.isDown || w.S.isDown || pd.d ? 1 : 0) - (k.up.isDown || w.W.isDown || pd.u ? 1 : 0);
     if (s.steer && ptr.isDown && !dx && !dy) { const ex = ptr.x / s.K - p.x, ey = ptr.y / s.K - p.y; if (Math.hypot(ex, ey) > 14) { if (Math.abs(ex) > Math.abs(ey)) dx = Math.sign(ex); else dy = Math.sign(ey); } }
     if (!dx && !dy && s.tap && now - s.tap.t < 160) { dx = s.tap.dx; dy = s.tap.dy; } if (s.tap && (dx || dy) && now - s.tap.t >= 160) s.tap = null;
     if (dx && !s.pdx) s.axis = 'x'; if (dy && !s.pdy) s.axis = 'y'; s.pdx = dx; s.pdy = dy;
@@ -33,7 +34,7 @@ export function updateScene() {
       if ((dx || dy) && s.cellFree(cx + dx * 40, cy + dy * 40)) s.gm = { fx: cx, fy: cy, tx: cx + dx * 40, ty: cy + dy * 40, t0: now, dur: 40 / (s.speed * m) * 1000 };
     }
     s.pv(0, 0);
-    if (dx < 0) p.setFlipX(true); else if (dx > 0) p.setFlipX(false);
+    if (dx || dy) s.setFace(dx < 0 ? 'west' : dx > 0 ? 'east' : dy < 0 ? 'north' : 'south');   // face the way it is going (top-down art per direction)
     s.walkAnim(!!s.gm || !!(dx || dy));                                          // walk while stepping between cells
     return;
   }

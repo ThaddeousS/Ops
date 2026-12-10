@@ -582,4 +582,13 @@ button.runwho:hover{background:rgba(0,0,0,.6)}
 .tjump svg{width:42%;height:42%;fill:#fff}
 .tjump.on{background:rgba(255,209,61,.9);color:#1b2436;transform:scale(.95)}
 .tjump.on svg{fill:#1b2436}
+.tpad.cross{width:calc(var(--tp)*1.65);height:calc(var(--tp)*1.65);display:block;border-radius:50%;background:rgba(10,20,35,.22)}   /* maze: four-way d-pad */
+.tpad.cross .tarm{position:absolute;width:34%;height:34%}
+.tpad.cross .tarm.up{left:33%;top:0;border-radius:12px 12px 3px 3px;border-bottom:0}
+.tpad.cross .tarm.down{left:33%;bottom:0;border-radius:3px 3px 12px 12px;border-top:0}
+.tpad.cross .tarm.down svg{transform:rotate(180deg)}
+.tpad.cross .tarm.left{left:0;top:33%;border-radius:12px 3px 3px 12px;border-right:0}
+.tpad.cross .tarm.right{right:0;top:33%;border-radius:3px 12px 12px 3px;border-left:0}
+.tpad.cross .tarm svg{width:58%;height:58%}
+.tmid{position:absolute;left:33%;top:33%;width:34%;height:34%;background:rgba(20,32,52,.62)}
 .card.padplay .rail{opacity:0;pointer-events:none}   /* in the feed the d-pad sits where the like / comment buttons are: hidden during a run */

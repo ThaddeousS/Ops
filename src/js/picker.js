@@ -197,7 +197,7 @@ const mazeSvg = (uid, full) => {                                                
     <g fill="#31405f">${Array.from({ length: 64 }, (_, i) => ((i % 8) + (i >> 3)) % 2 ? '' : `<rect x="${45 + (i % 8) * 18.75}" y="${15 + (i >> 3) * 18.75}" width="18.75" height="18.75"/>`).join('')}</g>
     ${full ? w(0, 2, 13, 1) + w(3, 5, 13, 1) + w(0, 8, 13, 1) + w(3, 11, 13, 1) + w(0, 14, 13, 1) + w(6, 0, 1, 1) + w(10, 1, 1, 1) + w(8, 3, 1, 1) + w(9, 6, 1, 1) + w(7, 9, 1, 1) + w(11, 10, 1, 1) + w(4, 12, 1, 1) : ''}
     ${full ? Array.from({ length: 4 }, (_, i) => `<rect x="${180 + (i % 2) * 7.5}" y="${150 + (i >> 1) * 7.5}" width="7.5" height="7.5" fill="${(i % 2 + (i >> 1)) % 2 ? '#1b1500' : '#fff'}"/>`).join('') : ''}
-    <rect x="48" y="18" width="8" height="9" rx="2.5" fill="#ff6b6b"/></svg>`;
+    ${skinSvg(SKINS[0], 54.4, 24.4, .3, true)}</svg>`;   // the top-down character in the first cell
 };
 export function renderTemplates(mode) {
   templateMode = mode === 'maze' ? 'maze' : 'static'; const mz = templateMode === 'maze';
