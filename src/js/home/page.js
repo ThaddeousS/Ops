@@ -11,6 +11,8 @@ import { deleteDraft, deletePub, getDrafts, getPubs } from '../storage.js';
 import { show } from '../view.js';
 import { dirOf } from '../picker.js';
 import { PV, SKINS, ballArt, collectArt, enemyArt, enemySkin, skinSvg } from '../creator/data.js';
+import { springSvg } from '../creator/interactables.js';
+import { isMat, matSrc } from '../creator/materials.js';
 
 shared.curPub = null;                                                               // set while playing a published game
 shared.curDraft = { id: null };                                                     // id stays null until the first edit, so nothing empty is saved
@@ -21,8 +23,9 @@ export function draftThumb(dr, uid = '') {                                      
   let x0 = 0, y0 = 0, vw = W, vh = H;                                            // a scrolling level is drawn whole: 3 screens long
   if (sc) { if (hzm) { vw = 3 * W; if (dr.mode === 'left') x0 = -2 * W; } else { vh = 3 * H; if (dr.mode === 'top') y0 = -2 * H; } }
   const gx = sc && hzm ? x0 : 0, gw = sc && hzm ? vw : W, gy = (sc && dr.mode === 'bottom' ? vh : H) - gnd;
-  const mz = dr.mode === 'maze';
-  let g = mz ? `<rect width="${W}" height="${H}" fill="#1b2436"/><rect x="40" y="40" width="640" height="640" fill="#2a3652" stroke="#ffd23f" stroke-width="10"/>` : `<rect x="${x0}" y="${y0}" width="${vw}" height="${vh}" fill="url(#dk${uid}${dr.id})"/><rect x="${gx}" y="${gy}" width="${gw}" height="${gnd}" fill="${PV.dirt}"/><rect x="${gx}" y="${gy}" width="${gw}" height="12" fill="${PV.grass}"/>`;
+  const mz = dr.mode === 'maze', used = new Set(), pid = 'pm' + uid + dr.id;
+  const pat = t => { if (!isMat(t)) return PV[t] || PV.dirt; used.add(t); return `url(#${pid}${t})`; };   // a material's tile, repeated (unknown ones: a flat colour)
+  let g = mz ? `<rect width="${W}" height="${H}" fill="#1b2436"/><rect x="40" y="40" width="640" height="640" fill="#2a3652" stroke="#ffd23f" stroke-width="10"/>` : `<rect x="${x0}" y="${y0}" width="${vw}" height="${vh}" fill="url(#dk${uid}${dr.id})"/><rect x="${gx}" y="${gy}" width="${gw}" height="${gnd}" fill="${pat('dirt')}"/><rect x="${gx}" y="${gy}" width="${gw}" height="12" fill="${pat('grass')}"/>`;
   dr.level.forEach(o => {
     const x = o.fx * W, y = o.fy * H, w = o.w, h = o.h, an = o.ang ?? (o.rot || 0) * 90;
     if (o.kind === 'collectable') {
@@ -36,21 +39,21 @@ export function draftThumb(dr, uid = '') {                                      
     } else if (o.kind === 'enemy') {
       g += `<g transform="rotate(${an} ${x} ${y}) translate(${x - 20} ${y - 20})">${enemyArt(o.type || 'walk', enemySkin(o.type || 'walk', o.skin || 0))}</g>`;
     } else if (o.kind === 'spring') {
-      g += `<g transform="translate(${x} ${y}) rotate(${an}) translate(-22 -12)"><rect y="7" width="44" height="11" fill="#2d3748"/><rect y="18" width="44" height="6" fill="#4a5568"/><rect width="44" height="7" fill="#ff6b6b"/></g>`;
+      g += `<g transform="translate(${x} ${y}) rotate(${an})">${springSvg(-o.w / 2, -o.h / 2, o.w, o.h)}</g>`;
     } else if (o.kind === 'triangle') {
       const fl = o.flip ? -1 : 1;                                                // a flipped slope rises to the left
-      g += `<g transform="rotate(${an} ${x} ${y})"><polygon points="${x - w / 2},${y + h / 2} ${x + w / 2},${y + h / 2} ${x + fl * w / 2},${y - h / 2}" fill="${PV[o.tex] || PV.dirt}"/>`;
-      if (!o.plain) g += `<line x1="${x - fl * w / 2}" y1="${y + h / 2}" x2="${x + fl * w / 2}" y2="${y - h / 2}" stroke="${PV.grass}" stroke-width="6"/>`;
+      g += `<g transform="rotate(${an} ${x} ${y})"><polygon points="${x - w / 2},${y + h / 2} ${x + w / 2},${y + h / 2} ${x + fl * w / 2},${y - h / 2}" fill="${pat(o.tex)}"/>`;
+      if (!o.plain) g += `<line x1="${x - fl * w / 2}" y1="${y + h / 2}" x2="${x + fl * w / 2}" y2="${y - h / 2}" stroke="${pat('grass')}" stroke-width="6"/>`;
       g += '</g>';
     } else {
-      g += `<g transform="rotate(${an} ${x} ${y})"><rect x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}" fill="${PV[o.tex] || PV.dirt}"/>`;
-      if (o.kind === 'floor' && !o.plain) g += `<rect x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="6" fill="${PV.grass}"/>`;   // grass on the floor's top edge
+      g += `<g transform="rotate(${an} ${x} ${y})"><rect x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}" fill="${o.kind === 'liquid' ? PV[o.tex] || PV.water : pat(o.tex)}"/>`;
+      if (o.kind === 'floor' && !o.plain) g += `<rect x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="6" fill="${pat('grass')}"/>`;   // grass on the floor's top edge
       g += '</g>';
     }
   });
   const px = dr.player.fx * W, py = dr.player.fy * H;
   g += skinSvg((SKINS[dr.player.skin] && !SKINS[dr.player.skin].premium && SKINS[dr.player.skin]) || SKINS[0], px, py, 1);
-  return `<svg viewBox="${x0} ${y0} ${vw} ${vh}" preserveAspectRatio="xMidYMid ${sc || mz ? 'meet' : 'slice'}" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="dk${uid}${dr.id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6ec3ff"/><stop offset="1" stop-color="#e3f6ff"/></linearGradient></defs>${g}</svg>`;
+  return `<svg viewBox="${x0} ${y0} ${vw} ${vh}" preserveAspectRatio="xMidYMid ${sc || mz ? 'meet' : 'slice'}" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="dk${uid}${dr.id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6ec3ff"/><stop offset="1" stop-color="#e3f6ff"/></linearGradient>${[...used].map(t => `<pattern id="${pid}${t}" patternUnits="userSpaceOnUse" width="${mz ? 40 : 32}" height="${mz ? 40 : 32}"><image href="${matSrc(t)}" width="${mz ? 40 : 32}" height="${mz ? 40 : 32}"/></pattern>`).join('')}</defs>${g}</svg>`;
 }
 function pubTile(pb) {
   const b = mk('button', 'tile dtile'); b.type = 'button';
@@ -164,13 +167,22 @@ function guestFriendsSection() {
 
 // real friends: search, requests, friend list. onFriends(list) runs each time the list loads.
 function friendsSection(onFriends) {
-  const fs = mk('section', 'hsec');
-  fs.appendChild(mk('div', 'hrowhead')).appendChild(mk('h2', null, 'Friends'));
-  const box = mk('div', 'fsearch'), input = mk('input'), results = mk('div', 'fresults'), lists = mk('div');
+  // one row of cards that scrolls sideways (requests, friends, requests you sent); while searching it shows the results
+  const fs = mk('section', 'hsec'), head = mk('div', 'hrowhead'), arrows = mk('div', 'arrows'), row = mk('div', 'flist');
+  const box = mk('div', 'fsearch'), input = mk('input');
   input.type = 'search'; input.placeholder = 'Find players by username'; input.autocomplete = 'off'; input.maxLength = 20;
   input.setAttribute('aria-label', 'Find players by username');
-  box.append(input, results); lists.appendChild(mk('div', 'sempty', 'Loading friends\u2026'));
-  fs.append(box, lists);
+  box.appendChild(input);
+  const l = mk('button', null, '\u2039'), r = mk('button', null, '\u203a');
+  l.type = r.type = 'button'; l.setAttribute('aria-label', 'Scroll left'); r.setAttribute('aria-label', 'Scroll right');
+  l.addEventListener('click', () => row.scrollBy({ left: -row.clientWidth * .8, behavior: 'smooth' }));
+  r.addEventListener('click', () => row.scrollBy({ left: row.clientWidth * .8, behavior: 'smooth' }));
+  arrows.append(l, r);
+  head.append(mk('h2', null, 'Friends'), box, arrows);
+  fs.append(head, row);
+  let mine = [mk('div', 'sempty', 'Loading friends\u2026')], found = null;   // found: search results, or null when not searching
+  const draw = () => { row.replaceChildren(...(found || mine)); row.scrollLeft = 0; };
+  draw();
 
   const btn = (label, cls, fn, confirm) => {     // confirm: label for a second tap before acting
     const b = mk('button', 'fbtn' + (cls ? ' ' + cls : ''), label); b.type = 'button';
@@ -200,43 +212,90 @@ function friendsSection(onFriends) {
     c.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target === c) show('player', p.username); });
     return c;
   };
-  const group = (title, items) => { if (title) lists.appendChild(mk('div', 'fsub', title)); const l = mk('div', 'flist'); l.append(...items); lists.appendChild(l); };
-
   async function load() {
     let d;
-    try { d = await getFriends(); } catch (e) { lists.textContent = ''; lists.appendChild(mk('div', 'sempty', 'Couldn\u2019t load your friends right now.')); return; }
-    lists.textContent = '';
-    if (d.incoming.length) group('Friend requests', d.incoming.map(p => card(p, mk('small', null, 'Wants to be friends'),
-      btn('Accept', '', async () => { await acceptFriend(p.username); toast('You and ' + p.username + ' are now friends'); refresh(); }),
-      btn('Decline', 'ghost', async () => { await removeFriend(p.username); refresh(); }))));
-    if (d.friends.length) group(d.incoming.length ? 'Your friends' : '', d.friends.map(p => link(card(p, status(p), btn('Remove', 'ghost', async () => { await removeFriend(p.username); refresh(); }, 'Remove?')), p)));
-    else lists.appendChild(mk('div', 'sempty', 'No friends yet. Search for players above to send a request.'));
-    if (d.outgoing.length) group('Requests you sent', d.outgoing.map(p => card(p, mk('small', null, 'Waiting for an answer'),
-      btn('Cancel', 'ghost', async () => { await removeFriend(p.username); refresh(); }))));
-    onFriends(d.friends);
+    try { d = await getFriends(); } catch (e) { mine = [mk('div', 'sempty', 'Couldn\u2019t load your friends right now.')]; draw(); return; }
+    mine = [
+      ...d.incoming.map(p => card(p, mk('small', 'ask', 'Wants to be friends'),
+        btn('Accept', '', async () => { await acceptFriend(p.username); toast('You and ' + p.username + ' are now friends'); refresh(); }),
+        btn('Decline', 'ghost', async () => { await removeFriend(p.username); refresh(); }))),
+      ...d.friends.map(p => link(card(p, status(p), btn('Remove', 'ghost', async () => { await removeFriend(p.username); refresh(); }, 'Remove?')), p)),
+      ...d.outgoing.map(p => card(p, mk('small', null, 'Request sent'),
+        btn('Cancel', 'ghost', async () => { await removeFriend(p.username); refresh(); }))),
+    ];
+    if (!d.friends.length) mine.push(mk('div', 'sempty', 'No friends yet. Search for players above to send a request.'));
+    if (!found) draw();
+    onFriends(d.friends, d.incoming);
   }
 
   let timer = 0, seq = 0;
   async function search() {
     const text = input.value.trim(), my = ++seq;
-    if (text.length < 2) { results.textContent = ''; return; }
+    if (text.length < 2) { if (found) { found = null; draw(); } return; }
     let list;
-    try { list = await searchPlayers(text); } catch (e) { if (my === seq) { results.textContent = ''; results.appendChild(mk('div', 'sempty', e.status ? e.message : 'Can\u2019t reach the server')); } return; }
+    try { list = await searchPlayers(text); } catch (e) { if (my === seq) { found = [mk('div', 'sempty', e.status ? e.message : 'Can\u2019t reach the server')]; draw(); } return; }
     if (my !== seq) return;                         // a newer search is on its way
-    results.textContent = '';
-    if (!list.length) { results.appendChild(mk('div', 'sempty', 'No players found')); return; }
-    const l = mk('div', 'flist');
-    list.forEach(p => l.appendChild((p.relation === 'friends' ? c => link(c, p) : c => c)(card(p, status(p),
+    if (!list.length) { found = [mk('div', 'sempty', 'No players found')]; draw(); return; }
+    found = list.map(p => (p.relation === 'friends' ? c => link(c, p) : c => c)(card(p, status(p),
       p.relation === 'friends' ? btn('Friends', 'ghost') : p.relation === 'pending-out' ? btn('Requested', 'ghost')
       : p.relation === 'pending-in' ? btn('Accept', '', async () => { await acceptFriend(p.username); toast('You and ' + p.username + ' are now friends'); refresh(); })
-      : btn('Add friend', '', async () => { await addFriend(p.username); toast('Friend request sent to ' + p.username); refresh(); })))));
-    results.appendChild(l);
+      : btn('Add friend', '', async () => { await addFriend(p.username); toast('Friend request sent to ' + p.username); refresh(); }))));
+    draw();
   }
   const refresh = () => { load(); search(); };
   input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(search, 300); });
   input.addEventListener('keydown', e => e.stopPropagation());   // typing a space must not start a game
   load();
   return fs;
+}
+
+const homeTabs = {};                               // the tab last open in each of the home page's tabbed sections
+
+// a section under a tab: its title goes (the tab names it), its note (such as "1 of 3") and scroll arrows stay
+function bare(sec) {
+  const head = sec.querySelector('.hrowhead'), h2 = head.querySelector('h2');
+  [...h2.childNodes].forEach(n => { if (n.nodeType === 3) n.remove(); });   // h2 stays: some sections write their note into it later
+  head.classList.add('slim');
+  return sec;
+}
+
+// one section with tabs in place of several: tabs is [{id, label, el}]; key names it (its open tab is remembered),
+// label is for screen readers. Returns it with count(id, n, what) for a number on a tab.
+function tabbedSection(key, label, tabs) {
+  const sec = mk('section', 'hsec htabs tabs-' + key), bar = mk('div', 'tabbar'), panels = mk('div', 'tabpanels');
+  bar.setAttribute('role', 'tablist'); bar.setAttribute('aria-label', label);
+  const counts = {};
+  const btns = tabs.map((t, i) => {
+    const b = mk('button', 'tab'), c = mk('span', 'tcount'); b.type = 'button'; b.id = 'htab-' + t.id;
+    c.hidden = true; counts[t.id] = c;
+    b.append(mk('span', null, t.label), c);
+    b.setAttribute('role', 'tab'); b.setAttribute('aria-controls', 'hpanel-' + t.id);
+    t.el.id = 'hpanel-' + t.id; t.el.classList.add('tabpanel');
+    t.el.setAttribute('role', 'tabpanel'); t.el.setAttribute('aria-labelledby', b.id);
+    b.addEventListener('click', () => pick(t.id));
+    b.addEventListener('keydown', e => {          // arrow keys move between the tabs
+      const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+      if (!d) return;
+      e.preventDefault(); e.stopPropagation();
+      const n = (i + d + tabs.length) % tabs.length;
+      pick(tabs[n].id); btns[n].focus();
+    });
+    bar.appendChild(b); panels.appendChild(t.el);
+    return b;
+  });
+  function pick(id) {
+    if (!tabs.some(t => t.id === id)) id = tabs[0].id;
+    homeTabs[key] = id;
+    tabs.forEach((t, i) => {
+      const on = t.id === id;
+      btns[i].classList.toggle('on', on); btns[i].setAttribute('aria-selected', String(on)); btns[i].tabIndex = on ? 0 : -1;
+      t.el.hidden = !on;
+    });
+  }
+  pick(homeTabs[key]);
+  sec.append(bar, panels);
+  sec.count = (id, n, what) => { const c = counts[id]; c.textContent = n; c.hidden = !n; c.setAttribute('aria-label', n + ' ' + what); };
+  return sec;
 }
 
 export function renderHome() {
@@ -248,39 +307,60 @@ export function renderHome() {
   const prof = profileCard(played, online, acct);
   wrap.appendChild(prof);
 
+  // Your games, your recorded runs and your scores share one section with tabs
   const mine = [...getPubs().map(pb => ({ t: pb.updated, el: pubTile(pb) })), ...getDrafts().map(dr => ({ t: dr.updated, el: draftTile(dr) }))].sort((x, y) => y.t - x.t);
-  if (mine.length) wrap.appendChild(section('Your games', mine.map(m => m.el)));
-  else {
-    const ds = mk('section', 'hsec');
-    ds.appendChild(mk('div', 'hrowhead')).appendChild(mk('h2', null, 'Your games'));
-    ds.appendChild(mk('div', 'sempty', 'Nothing here yet. Hit Start creating and your levels are saved here as you build.'));
-    wrap.appendChild(ds);
+  const games = mine.length ? bare(section('Your games', mine.map(m => m.el)))
+    : mk('div', 'sempty', 'Nothing here yet. Hit Start creating and your levels are saved here as you build.');
+  const sc = mk('div');                            // redrawn once the server's ranks arrive
+  sc.appendChild(bare(scoresSection(played)));
+  const ownTabs = [{ id: 'games', label: 'Your games', el: games }];
+  if (online) {                                    // recorded runs need the server; friends see them on your profile
+    let runs;
+    if (acct) runs = bare(recordingsSection());
+    else {
+      runs = mk('div', 'sempty fprompt');
+      const b = mk('button', 'pbtn main', 'Log in or sign up'); b.type = 'button';
+      b.addEventListener('click', () => openAccount('signup'));
+      runs.append(mk('p', null, 'Log in or sign up to film your runs with Recorded play and keep them on your profile.'), b);
+    }
+    ownTabs.push({ id: 'runs', label: 'Your videos', el: runs });
   }
+  ownTabs.push({ id: 'scores', label: 'Your scores', el: sc });
+  wrap.appendChild(tabbedSection('own', 'Your games, runs and scores', ownTabs));
 
-  if (online && acct) wrap.appendChild(recordingsSection());   // your recorded runs (friends see them on your profile)
-
-  const sc = scoresSection(played);
-  wrap.appendChild(sc);
-
+  // Friends, Recently played and Games friends have played share one section with tabs
+  const recent = played.length ? bare(section('Recently played', played.slice(0, 6).map(tile)))
+    : mk('div', 'sempty', 'Nothing played yet. Hit Start playing to begin.');
   const friendGames = mk('div');                   // "Games friends have played", filled once friends load
-  if (!online) wrap.appendChild(sampleFriendsSection());
-  else if (!acct) wrap.appendChild(guestFriendsSection());
-  else wrap.appendChild(friendsSection(friends => {
-    const theirs = [];
-    friends.forEach(f => GAMES.filter(d => typeof f.scores[d.key || d.name] === 'number').slice(0, 2)
-      .forEach(d => theirs.push(friendTile(d, { n: f.username, c: f.color }, f.scores[d.key || d.name]))));
-    friendGames.textContent = '';
-    if (theirs.length) friendGames.appendChild(section('Games friends have played', theirs));
-  }));
-
-  if (played.length) wrap.appendChild(section('Recently played', played.slice(0, 6).map(tile)));
+  let friendsEl, tabs;
   if (!online) {
+    friendsEl = sampleFriendsSection();
     const theirs = [];                             // each sample friend's two best-ranked games
     FRIENDS.forEach(f => GAMES.map(d => { const i = d.board.findIndex(e => e.n === f.n); return i < 0 ? null : { d, s: d.board[i].s, i }; })
       .filter(Boolean).sort((a, b) => a.i - b.i).slice(0, 2).forEach(x => theirs.push(friendTile(x.d, f, x.s))));
-    wrap.appendChild(section('Games friends have played', theirs, 'Sample scores'));
-    wrap.appendChild(section('Games friends created', FRIEND_GAMES.map(madeTile), 'Sample games'));
-  } else wrap.appendChild(friendGames);
+    friendGames.appendChild(bare(section('Games friends have played', theirs, 'Sample scores')));
+  } else if (!acct) {
+    friendsEl = guestFriendsSection();
+    friendGames.appendChild(mk('div', 'sempty', 'Log in or sign up to see the games your friends play.'));
+  } else {
+    friendGames.appendChild(mk('div', 'sempty', 'Loading\u2026'));
+    friendsEl = friendsSection((friends, incoming) => {
+      const theirs = [];
+      friends.forEach(f => GAMES.filter(d => typeof f.scores[d.key || d.name] === 'number').slice(0, 2)
+        .forEach(d => theirs.push(friendTile(d, { n: f.username, c: f.color }, f.scores[d.key || d.name]))));
+      friendGames.textContent = '';
+      friendGames.appendChild(theirs.length ? bare(section('Games friends have played', theirs))
+        : mk('div', 'sempty', friends.length ? 'None of your friends have played yet.' : 'Add friends to see the games they play.'));
+      tabs.count('friends', incoming.length, incoming.length === 1 ? 'friend request' : 'friend requests');      // requests wait in the Friends tab: show how many
+    });
+  }
+  tabs = tabbedSection('social', 'Friends and games', [
+    { id: 'friends', label: 'Friends', el: bare(friendsEl) },
+    { id: 'recent', label: 'Recently played', el: recent },
+    { id: 'theirs', label: 'Friends played', el: friendGames },
+  ]);
+  wrap.appendChild(tabs);
+  if (!online) wrap.appendChild(section('Games friends created', FRIEND_GAMES.map(madeTile), 'Sample games'));
   home.appendChild(wrap);
 
   const bar = mk('div', 'startbar'), start = mk('button', 'startbtn', ''); start.innerHTML = gico('play') + '<span>Start playing</span>'; start.type = 'button';
@@ -300,6 +380,6 @@ export function renderHome() {
   if (online) fetchBoards(GAMES.map(d => d.key || d.name)).then(changed => {
     if (!changed || !wrap.isConnected) return;
     prof.replaceWith(profileCard(played, online, acct));
-    sc.replaceWith(scoresSection(played));
+    sc.replaceChildren(bare(scoresSection(played)));
   });
 }

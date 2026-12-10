@@ -414,7 +414,7 @@ const banned = () => recBanned || (getAccount() || {}).canRecord === false;
 // the "Recorded runs" section. own: your profile (filled from the server, with status, visibility and Delete);
 // otherwise p is a friend's profile (approved runs only, as the server sends them)
 export function recordingsSection(p) {
-  const own = !p, sec = mk('section', 'hsec'), head = mk('div', 'hrowhead'), h2 = mk('h2', null, own ? 'Your recorded runs' : p.username + '\u2019s recorded runs');
+  const own = !p, sec = mk('section', 'hsec'), head = mk('div', 'hrowhead'), h2 = mk('h2', null, own ? 'Your recorded runs' : p.username + '\u2019s recordings');
   const note = mk('div', 'rnote hide'), list = mk('div', 'slist rlist');
   head.appendChild(h2); sec.append(head, note, list);
   let poll = 0;

@@ -45,6 +45,8 @@ module.exports = (env, argv) => {
     entry: './src/js/main.js',
     output: { path: path.resolve(__dirname, 'dist'), filename: 'main.js', publicPath: '', clean: true },
     devtool: false,
+    // Phaser 4's package exports hide dist/; point straight at the prebuilt UMD bundle
+    resolve: { alias: { 'phaser-prebuilt$': path.resolve(__dirname, 'node_modules/phaser/dist/phaser.min.js') } },
     module: {
       noParse: /phaser\.min\.js$/,                                      // prebuilt UMD bundle: nothing for webpack to resolve inside it
       rules: [

@@ -107,6 +107,8 @@ button{font:inherit;color:inherit}
 .gcard.off{cursor:not-allowed;background:#161a2a}
 .gcard.off .gimg{filter:grayscale(1) brightness(.6)}
 .gcard.off .ginfo{opacity:.5}
+.gcard.keep.off .gimg{filter:brightness(.8)}
+.gcard.keep .soon{top:calc(12px*var(--pt));left:calc(12px*var(--pt));transform:none}
 .soon{position:absolute;left:50%;top:calc(50% - calc(22px*var(--pt)));transform:translate(-50%,-50%);padding:calc(7px*var(--pt)) calc(14px*var(--pt));border-radius:999px;white-space:nowrap;
   background:rgba(11,13,18,.85);border:1px solid rgba(255,255,255,.35);color:#fff;font-size:calc(12px*var(--pt));font-weight:800;letter-spacing:.8px;text-transform:uppercase}
 .cmenu{position:fixed;z-index:6;min-width:calc(158px*var(--cz));border-radius:calc(18px*var(--cz));overflow:hidden;color:#fff;transform-origin:0 0;
@@ -176,6 +178,37 @@ body.in-create .homebtn.pkback{left:calc(64px*var(--cz))}
 @media (hover:hover) and (pointer:fine){ .arrows{display:flex} }
 .arrows button{width:32px;height:32px;border-radius:50%;border:0;background:rgba(255,255,255,.1);cursor:pointer;font-size:20px;line-height:1}
 .arrows button:hover{background:rgba(255,255,255,.2)}
+.htabs{margin-top:30px}
+.htabs .tabbar{display:flex;gap:4px;position:relative;z-index:1}
+.htabs .tab{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:-1px;padding:12px 6px;border:1px solid transparent;border-bottom:0;border-radius:14px 14px 0 0;background:rgba(255,255,255,.04);color:var(--mute);font:inherit;font-size:14px;font-weight:700;line-height:1.2;text-align:center;cursor:pointer;transition:background .15s,color .15s}
+.htabs .tab:hover{color:var(--ink);background:rgba(255,255,255,.08)}
+.htabs .tab.on{background:#181b25;border-color:rgba(255,255,255,.14);color:var(--ink)}
+.htabs .tabpanels{background:#181b25;border:1px solid rgba(255,255,255,.14);border-radius:0 0 18px 18px;padding:16px 14px}
+@media (max-width:560px){ .htabs .tabpanels{padding:14px 10px} }
+.htabs .tabpanels .hrowhead.slim:has(> h2:empty:only-child){display:none}
+.htabs .tab:focus-visible{outline:2px solid rgba(255,210,63,.7);outline-offset:1px}
+.tcount{flex:none;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#ffd23f;color:#1b1500;font-size:11px;font-weight:800;line-height:18px}
+.tcount[hidden],.htabs .tabpanel[hidden]{display:none}
+/* Friends / Recently played / Friends played: every tab is one row of tile-sized cards, so the box keeps its height */
+.htabs .flist{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding-bottom:4px}
+.htabs .flist::-webkit-scrollbar{display:none}
+.htabs .flist > .sempty{flex:1}
+.htabs .fcard{flex:0 0 158px;height:var(--trow);flex-direction:column;justify-content:center;gap:8px;padding:14px 10px;text-align:center;scroll-snap-align:start}
+.htabs .fcard .fav{width:64px;height:64px;font-size:24px}
+.htabs .fname{width:100%}
+.htabs .fname b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.htabs .fname small.ask{color:#ffd23f;font-weight:700}
+.htabs .fcard .facts{margin:4px 0 0;justify-content:center}
+.htabs .fcard .fbtn{padding:0 12px}
+.htabs .hrowhead.slim{gap:10px}
+.htabs .hrowhead .fsearch{flex:1;min-width:0;margin:0}
+.tabs-social{--trow:206px}
+.tabs-social .tabpanel{min-height:calc(var(--trow) + 60px);display:flex;flex-direction:column;justify-content:center}
+.tabs-social .tabpanel .sempty{min-height:calc(var(--trow) + 60px);display:grid;place-content:center}
+.tabs-social .flist > .sempty{min-height:var(--trow)}
+.hrowhead.slim{margin:0 0 10px}
+.hrowhead.slim .arrows{margin-left:auto}
+.hrowhead.slim .hnote{margin-left:0}
 .hrow{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding-bottom:4px}
 .hrow::-webkit-scrollbar{display:none}
 .tile{flex:0 0 158px;min-width:0;scroll-snap-align:start;background:none;border:0;padding:0;text-align:left;cursor:pointer}
@@ -477,6 +510,7 @@ button.rrow:hover,.rmain:hover{background:rgba(255,255,255,.11)}
 .rvis .rrow.on{box-shadow:inset 0 0 0 2px #ffd23f}
 .rvis .rtext small{white-space:normal}
 .rlist .rrow .fbtn{margin-left:6px}
+@media (max-width:560px){ .rlist .rrow{flex-wrap:wrap;padding:0 10px 10px 0} .rlist .rrow .rmain{flex-basis:100%} .rlist .rrow .rmain + .fbtn{margin-left:auto} }
 
 /* ---- home: the third start button, Watch runs (server mode) */
 .home.sb3{padding-bottom:calc(var(--sb-room) + var(--cb-h) + var(--sb-gap))}
@@ -529,3 +563,23 @@ button.runwho:hover{background:rgba(0,0,0,.6)}
 .runflag{margin-left:auto;width:38px;height:38px;flex:none;border:0;border-radius:50%;display:grid;place-items:center;background:rgba(0,0,0,.45);cursor:pointer}
 .runflag:hover{background:rgba(0,0,0,.65)}
 .runflag svg{width:18px;height:18px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---- touch controls for platformers (creator/touchpad.js): left / right pad bottom right, jump button bottom left ---- */
+:root{--tp:92px;--tj:92px;--tm:18px}
+@media (max-height:520px){ :root{--tp:78px;--tj:78px;--tm:12px} }
+.tpad,.tjump{position:absolute;z-index:6;bottom:var(--tm);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.tpad[hidden],.tjump[hidden]{display:none}
+.tpad{right:var(--tm);height:var(--tp);width:calc(var(--tp)*1.9);display:flex;gap:6px}
+.tarm{flex:1;display:flex;align-items:center;justify-content:center;background:rgba(20,32,52,.62);border:2px solid rgba(255,255,255,.55);box-sizing:border-box}
+.tarm svg{width:46%;height:46%;fill:#fff;opacity:.92}
+.tarm.left{border-radius:calc(var(--tp)/2) 12px 12px calc(var(--tp)/2)}
+.tarm.left svg{transform:rotate(-90deg)}
+.tarm.right{border-radius:12px calc(var(--tp)/2) calc(var(--tp)/2) 12px}
+.tarm.right svg{transform:rotate(90deg)}
+.tarm.on{background:rgba(255,209,61,.9)}
+.tarm.on svg{fill:#1b2436}
+.tjump{left:var(--tm);width:var(--tj);height:var(--tj);border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:rgba(20,32,52,.62);border:2px solid rgba(255,255,255,.55);box-sizing:border-box;color:#fff;font-weight:800;font-size:13px;letter-spacing:.04em;text-transform:uppercase}
+.tjump svg{width:42%;height:42%;fill:#fff}
+.tjump.on{background:rgba(255,209,61,.9);color:#1b2436;transform:scale(.95)}
+.tjump.on svg{fill:#1b2436}
+.card.padplay .rail{opacity:0;pointer-events:none}   /* in the feed the d-pad sits where the like / comment buttons are: hidden during a run */

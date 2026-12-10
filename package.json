@@ -15,7 +15,10 @@
     "server:seed": "npm --prefix server run seed --",
     "server:samples": "node server/scripts/make-sample-runs.js",
     "server:review": "npm --prefix server run review --",
-    "postinstall": "npm --prefix server install"
+    "postinstall": "npm --prefix server install",
+    "heroes": "node scripts/make-heroes.js",
+    "materials": "node scripts/make-materials.js",
+    "interactables": "node scripts/make-interactables.js"
   },
   "devDependencies": {
     "css-loader": "^7.1.5",
@@ -27,6 +30,6 @@
     "webpack-cli": "^7.3.2"
   },
   "dependencies": {
-    "phaser": "3.55.0"
+    "phaser": "4.2.1"
   }
 }

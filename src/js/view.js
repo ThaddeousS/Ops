@@ -7,7 +7,7 @@ import { getDrafts, getPubs } from './storage.js';
 import { renderHome } from './home/page.js';
 import { renderPlayer } from './home/player.js';
 import { renderEditProfile } from './home/editprofile.js';
-import { MODES, renderDirections, renderPicker, renderPuzzles, renderSetup, renderTemplates, renderTiles } from './picker.js';
+import { MODES, renderDirections, renderPicker, renderStyles, renderPuzzles, renderSetup, renderTemplates, renderTiles } from './picker.js';
 import { startCreate, stopCreate } from './creator/phaser.js';
 import { closeRuns, openRuns, runsEl } from './runs.js';
 
@@ -32,7 +32,7 @@ export function show(v, def, silent, draftId, pubId, blank, scroll) {
   if (shared.view === 'platformer' && v !== 'platformer') stopCreate();
   if (shared.view === 'runs' && v !== 'runs') closeRuns();
   shared.view = v;
-  const f = v === 'feed', pk = v === 'create' || v === 'direction' || v === 'template' || v === 'setup' || v === 'puzzle' || v === 'tiles', pl = v === 'platformer', c = pk || pl, pr = v === 'player', ep = v === 'editprofile', h = v === 'home' || pr || ep;
+  const f = v === 'feed', pk = v === 'create' || v === 'style' || v === 'direction' || v === 'template' || v === 'setup' || v === 'puzzle' || v === 'tiles', pl = v === 'platformer', c = pk || pl, pr = v === 'player', ep = v === 'editprofile', h = v === 'home' || pr || ep;
   if (pl) {
     const fp = shared.friendPub, dr = draftId && getDrafts().find(x => x.id === draftId), pb = pubId && (getPubs().find(x => x.id === pubId) || (fp && fp.id === pubId ? fp : null));   // friendPub: a friend's level, opened from their profile
     shared.curPub = pb || null;
@@ -45,14 +45,14 @@ export function show(v, def, silent, draftId, pubId, blank, scroll) {
   document.body.classList.toggle('in-feed', f); document.body.classList.toggle('in-create', c);
   feed.classList.toggle('hidden', !f); home.classList.toggle('hidden', !h);
   createView.classList.toggle('hidden', !c); createView.classList.toggle('picker', pk);
-  if (f) buildFeed(def); else if (rv) openRuns(); else if (pl) startCreate(); else if (v === 'direction') renderDirections(); else if (v === 'puzzle') renderPuzzles(); else if (v === 'tiles') renderTiles(); else if (v === 'template') renderTemplates(def); else if (v === 'setup') renderSetup(def); else if (pk) renderPicker(); else if (pr) { renderPlayer(def); home.scrollTop = 0; } else if (ep) { renderEditProfile(); home.scrollTop = 0; } else { renderHome(); home.scrollTop = 0; }
+  if (f) buildFeed(def); else if (rv) openRuns(); else if (pl) startCreate(); else if (v === 'style') renderStyles(); else if (v === 'direction') renderDirections(); else if (v === 'puzzle') renderPuzzles(); else if (v === 'tiles') renderTiles(); else if (v === 'template') renderTemplates(def); else if (v === 'setup') renderSetup(def); else if (pk) renderPicker(); else if (pr) { renderPlayer(def); home.scrollTop = 0; } else if (ep) { renderEditProfile(); home.scrollTop = 0; } else { renderHome(); home.scrollTop = 0; }
   if (pk && v !== 'create') {                                                    // a back arrow on every picker screen, to the screen before
-    const to = v === 'template' && def !== 'maze' || v === 'setup' ? 'direction' : v === 'template' || v === 'tiles' ? 'puzzle' : 'create';
+    const to = v === 'template' && def !== 'maze' || v === 'setup' ? 'direction' : v === 'direction' ? 'style' : v === 'template' || v === 'tiles' ? 'puzzle' : 'create';
     const bb = mk('button', 'homebtn pkback'); bb.type = 'button'; bb.setAttribute('aria-label', 'Back');
     bb.innerHTML = '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>';     // static trusted markup
     bb.addEventListener('click', () => show(to)); createView.appendChild(bb);
   }
-  if (!silent) { try { const want = f ? '#play' : rv ? '#runs' : v === 'create' ? '#create' : v === 'direction' ? '#create-platformer' : v === 'puzzle' ? '#create-puzzle' : v === 'tiles' ? '#create-tiles' : v === 'template' ? (def === 'maze' ? '#create-maze' : '#create-static') : v === 'setup' ? '#setup-' + def : pr ? '#player-' + def : ep ? '#profile-edit' : pl ? (shared.curPub ? '#game-' + shared.curPub.id : shared.curDraft.id ? '#edit-' + shared.curDraft.id : '#build-' + shared.scrollMode + (curBlank ? '-blank' : '') + (curScroll === 'auto' ? '-auto' : '')) : '#home'; if (location.hash !== want) location.hash = want; } catch (e) {} }
+  if (!silent) { try { const want = f ? '#play' : rv ? '#runs' : v === 'create' ? '#create' : v === 'style' ? '#create-style' : v === 'direction' ? '#create-platformer' : v === 'puzzle' ? '#create-puzzle' : v === 'tiles' ? '#create-tiles' : v === 'template' ? (def === 'maze' ? '#create-maze' : '#create-static') : v === 'setup' ? '#setup-' + def : pr ? '#player-' + def : ep ? '#profile-edit' : pl ? (shared.curPub ? '#game-' + shared.curPub.id : shared.curDraft.id ? '#edit-' + shared.curDraft.id : '#build-' + shared.scrollMode + (curBlank ? '-blank' : '') + (curScroll === 'auto' ? '-auto' : '')) : '#home'; if (location.hash !== want) location.hash = want; } catch (e) {} }
 }
 export const createView = document.getElementById('create');
 

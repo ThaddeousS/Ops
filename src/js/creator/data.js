@@ -1,13 +1,13 @@
 import { shared } from '../state.js';
+import { HERO_H, heroArt } from './heroes.js';
+import { isMat, matSrc } from './materials.js';
+import { ballSrc, springSvg } from './interactables.js';
 
 /* ---- right-click / long-press menu: add walls, floors and springs ---- */
-export const SKINS = [                                                                  // character skins: body colour + a small extra
-  { label: 'Coral', body: '#ff6b6b', acc: '' },
-  { label: 'Ninja', body: '#4a90e2', acc: 'band' },
-  { label: 'Frog', body: '#4caf6a', acc: 'ears' },
-  { label: 'Star', body: '#9b6bd6', acc: 'star' },
-  { label: 'Robot', body: '#aab4c4', acc: 'antenna', premium: true },
-  { label: 'Royal', body: '#f5c542', acc: 'crown', premium: true }
+export const SKINS = [                                                                  // character skins (Cartoon style), PixelLab sprites in heroes.js; saved as the index
+  { label: 'Stickman', id: 'stickman' },
+  { label: 'Knight', id: 'knight' },
+  { label: 'Blob', id: 'blob' }
 ];
 export const ADDABLE = [
   ['player', 'Player', '<rect x="7" y="3" width="10" height="13" rx="4"/><path d="M9 20h6"/>'],
@@ -84,10 +84,7 @@ export const BALLS = [                                                          
   { key: 'tennis', label: 'Tennis ball', d: 18, rest: .72, dens: .0025, premium: true, layers: [{ c: [14, 14, 13], fill: '#c8e61a', stroke: '#8aa30c', sw: 1.3 }, { p: arcPts(-3, 14, 12.5, -49, 49), stroke: '#ffffff', sw: 1.9, open: true }, { p: arcPts(31, 14, 12.5, 131, 229), stroke: '#ffffff', sw: 1.9, open: true }] }
 ];
 export const ballOf = k => BALLS.find(b => b.key === k) || BALLS[0];
-export const ballArt = k => ballOf(k).layers.map(l => {
-  const f = l.fill ? `fill="${l.fill}"` : 'fill="none"', s = l.stroke ? ` stroke="${l.stroke}" stroke-width="${l.sw}" stroke-linejoin="round" stroke-linecap="round"` : '';
-  return l.c ? `<circle cx="${l.c[0]}" cy="${l.c[1]}" r="${l.c[2]}" ${f}${s}/>` : `<${l.open ? 'polyline' : 'polygon'} points="${l.p.map(q => q.join(',')).join(' ')}" ${f}${s}/>`;
-}).join('');
+export const ballArt = k => `<image href="${ballSrc(ballOf(k).key)}" width="28" height="28"/>`;   // PixelLab sprite (interactables.js) in the 28x28 box
 export const collectHud = by => by.map(c => `<span class="ci"><svg viewBox="0 0 28 28" aria-label="${collectOf(c.k).label}">${collectArt(c.k)}</svg>${c.got} / ${c.total}</span>`).join('');   // one icon + counter per collectable type in the level (static trusted markup)
 export const OBJECTIVES = [{ label: 'Collectable', kind: 'collectable' }, { label: 'Finish line', kind: 'finish' }];
 // pop-out chain: kind -> size (short/medium/tall) -> material. Springs only pick a direction.
@@ -119,17 +116,15 @@ MATS.triangle = [{ label: 'Grass', tex: 'dirt', grass: true }, { label: 'Dirt', 
 export const SPRING_DIRS = [{ label: 'Up', rot: 0 }, { label: 'Right', rot: 1 }, { label: 'Left', rot: 3 }, { label: 'Down', rot: 2 }];
 // in-game-looking previews (same colours as the textures drawn in createScene)
 export const PV = { dirt: '#8b5a2b', stone: '#7b8394', grass: '#5bbf6a', sand: '#e3c77a', ice: '#9fdcf0', wood: '#a0703a', brick: '#b5523b', gold: '#f5c542', lava: '#e0562b', marble: '#e8e8f0', neon: '#39e6c4', water: '#3fa7ff', slime: '#6fd04a', oil: '#2b2433' };
-export function skinSvg(k, cx, cy, sc) {                                                // character skin as SVG, centred on cx,cy (same art as the in-game textures)
-  const x = v => cx + (v - 20) * sc, y = v => cy + (v - 24) * sc, n = v => v * sc, ears = k.acc === 'ears', dy = ears ? -4 : 0;
-  let g = '';
-  if (ears) g += `<rect x="${x(3)}" y="${y(0)}" width="${n(10)}" height="${n(12)}" rx="${n(5)}" fill="${k.body}"/><rect x="${x(27)}" y="${y(0)}" width="${n(10)}" height="${n(12)}" rx="${n(5)}" fill="${k.body}"/>`;
-  g += `<rect x="${x(0)}" y="${y(ears ? 4 : 0)}" width="${n(40)}" height="${n(ears ? 44 : 48)}" rx="${n(12)}" fill="${k.body}"/>`;
-  g += `<circle cx="${x(13)}" cy="${y(18 + dy)}" r="${n(7)}" fill="#fff"/><circle cx="${x(29)}" cy="${y(18 + dy)}" r="${n(7)}" fill="#fff"/><circle cx="${x(15)}" cy="${y(19 + dy)}" r="${n(3.5)}" fill="#1b1500"/><circle cx="${x(31)}" cy="${y(19 + dy)}" r="${n(3.5)}" fill="#1b1500"/><rect x="${x(13)}" y="${y(33 + dy)}" width="${n(14)}" height="${n(4)}" rx="${n(2)}" fill="#1b1500"/>`;
-  if (k.acc === 'crown') g += `<polygon fill="#d43f3f" points="${[[6,6],[10,-4],[15,3],[20,-6],[25,3],[30,-4],[34,6]].map(([a, b]) => x(a).toFixed(1) + ',' + y(b).toFixed(1)).join(' ')}"/>`;
-  if (k.acc === 'antenna') g += `<rect x="${x(19)}" y="${y(-8)}" width="${n(3)}" height="${n(10)}" fill="#6b7587"/><circle cx="${x(20.5)}" cy="${y(-8)}" r="${n(4)}" fill="#e0457b"/>`;
-  if (k.acc === 'band') g += `<rect x="${x(0)}" y="${y(5)}" width="${n(40)}" height="${n(6)}" fill="#1b2a49"/>`;
-  if (k.acc === 'star') g += `<polygon fill="#ffd23f" points="${Array.from({ length: 10 }, (_, j) => { const r = j % 2 ? 4 : 9, a = -Math.PI / 2 + j * Math.PI / 5; return x(20 + r * Math.cos(a)).toFixed(1) + ',' + y(41 + r * Math.sin(a)).toFixed(1); }).join(' ')}"/>`;
-  return g;
+let pmN = 0;
+export function matFill(tex, sz = 10) {                                                 // an SVG fill with a material's tile repeated every sz units: {defs, fill}
+  if (!isMat(tex)) return { defs: '', fill: PV[tex] || PV.dirt };
+  const id = 'pm' + (++pmN);
+  return { defs: `<defs><pattern id="${id}" patternUnits="userSpaceOnUse" width="${sz}" height="${sz}"><image href="${matSrc(tex)}" width="${sz}" height="${sz}"/></pattern></defs>`, fill: `url(#${id})` };
+}
+export function skinSvg(k, cx, cy, sc) {                                                // character skin as SVG, centred on cx,cy at the size of a 40 x 48 body times sc (feet on its bottom edge)
+  const a = heroArt((k && k.id) || 'stickman'), z = HERO_H / 48 * 48 * sc / a.still, w = a.fw * z, h = a.fh * z;
+  return `<image href="${a.idle}" x="${(cx - w / 2).toFixed(1)}" y="${(cy + 24 * sc - h).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}"/>`;
 }
 export function pvIcon(kind, o) {                                                       // preview icon; premium options get a tag on it
   return o.premium ? `<span class="pvw">${preview(kind, o)}<i class="ptag" title="Premium"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2.5" fill="#f5c542"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="#f5c542" stroke-width="2.6" stroke-linecap="round"/><circle cx="12" cy="16" r="1.7" fill="#7a5a00"/></svg></i></span>` : preview(kind, o);
@@ -149,21 +144,22 @@ export function preview(kind, o) {
   } else if (kind === 'player') {
     g = skinSvg(o, 22, 15, .5);
   } else if (kind === 'spring') {                                                       // the real spring art, turned to face the way it launches
-    g = `<g transform="translate(22 15) rotate(${(o.rot || 0) * 90}) scale(.6) translate(-22 -12)">` +
-      '<rect y="7" width="44" height="11" fill="#2d3748"/><rect y="18" width="44" height="6" fill="#4a5568"/><rect width="44" height="7" fill="#ff6b6b"/>' +
-      '<path d="M6 8L38 10L6 12L38 14L6 16L22 17.5" fill="none" stroke="#ffd23f" stroke-width="2.5"/></g>';
+    g = `<g transform="translate(22 15) rotate(${(o.rot || 0) * 90})">${springSvg(-13, -12, 26, 24)}</g>`;
   } else if (kind === 'liquid') {
     g = `<rect x="9" y="8" width="26" height="15" rx="2" fill="${PV[o.tex] || PV.water}" fill-opacity=".8"/><path d="M9 11q3.2-3 6.5 0t6.5 0 6.5 0 6.5 0" fill="none" stroke="#d9f0ff" stroke-width="1.6"/>`;
   } else if (kind === 'wall') {
     const len = Math.min(28, Math.round(o.w * .11));
-    g = `<rect x="16" y="${15 - len / 2}" width="12" height="${len}" rx="1" fill="${PV[o.tex]}"/>`;
+    const m = matFill(o.tex);
+    g = `${m.defs}<rect x="16" y="${15 - len / 2}" width="12" height="${len}" rx="1" fill="${m.fill}"/>`;
   } else if (kind === 'triangle') {
     const l = Math.min(34, Math.round(o.w * .15) + 6), a = 22 - l / 2, b = 22 + l / 2, top = 22 - l * .6;
     const px = o.flip ? a : b, qx = o.flip ? b : a;                              // flipped: the tall side is on the left
-    g = `<polygon points="${a},22 ${b},22 ${px},${top}" fill="${PV[o.tex]}"/>` + (o.grass ? `<line x1="${qx}" y1="22" x2="${px}" y2="${top}" stroke="${PV.grass}" stroke-width="3"/>` : '');
+    const m = matFill(o.tex), gr = matFill('grass', 6);
+    g = `${m.defs}${o.grass ? gr.defs : ''}<polygon points="${a},22 ${b},22 ${px},${top}" fill="${m.fill}"/>` + (o.grass ? `<line x1="${qx}" y1="22" x2="${px}" y2="${top}" stroke="${gr.fill}" stroke-width="3"/>` : '');
   } else {
     const len = Math.min(42, Math.round(o.w * .15)), x = 22 - len / 2;
-    g = `<rect x="${x}" y="11" width="${len}" height="8" rx="1" fill="${PV[o.tex]}"/>` + (o.grass ? `<rect x="${x}" y="11" width="${len}" height="3" rx="1" fill="${PV.grass}"/>` : '');
+    const m = matFill(o.tex), gr = matFill('grass', 6);
+    g = `${m.defs}${o.grass ? gr.defs : ''}<rect x="${x}" y="11" width="${len}" height="8" rx="1" fill="${m.fill}"/>` + (o.grass ? `<rect x="${x}" y="11" width="${len}" height="3" rx="1" fill="${gr.fill}"/>` : '');
   }
   return `<svg class="pv" viewBox="0 0 44 30">${g}</svg>`;
 }

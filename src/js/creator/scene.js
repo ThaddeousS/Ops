@@ -6,29 +6,34 @@ import { newDraftId } from '../home/page.js';
 import { createView, curBlank, curScroll } from '../view.js';
 import { BALLS, COLLECTS, ENEMY_SKINS, LIQUIDS, LQ, PV, SKINS, ballOf, collectHud, collectOf, drawEnemy } from './data.js';
 import { openObjMenu } from './toolbar.js';
+import { heroArt, heroScale, heroTextures } from './heroes.js';
+import { isMat, matImg, matKey, matScale, materialTextures } from './materials.js';
+import { addToon } from './toon.js';
+import { addTouchPad, touchScreen } from './touchpad.js';
+import { BOUNCE_MS, bounceAt, drawSpring, interTextures, springLayout } from './interactables.js';
 
 export function createScene() {
   const s = this;
+  // full screen density: the canvas has K game pixels per CSS pixel (hidpi.js), the camera zooms by K, and the
+  // code below works in logical pixels: s.VW x s.VH is the view's size in world units, s.K the zoom
+  s.K = s.game.hiK || 1;
+  Object.defineProperty(s, 'VW', { configurable: true, get: () => s.scale.width / s.K });
+  Object.defineProperty(s, 'VH', { configurable: true, get: () => s.scale.height / s.K });
+  s.cameras.main.setOrigin(0, 0).setZoom(s.K);
   // draw the textures in code, so the page needs no image files
-  const g = s.make.graphics({ x: 0, y: 0, add: false });
-  g.fillStyle(0x8b5a2b, 1); g.fillRect(0, 0, 4, 4); g.generateTexture('dirt', 4, 4); g.clear();
-  g.fillStyle(0x7b8394, 1); g.fillRect(0, 0, 4, 4); g.generateTexture('stone', 4, 4); g.clear();
-  [['water', 0x3fa7ff], ['slime', 0x6fd04a], ['sand', 0xe3c77a], ['ice', 0x9fdcf0], ['wood', 0xa0703a], ['brick', 0xb5523b]].forEach(([k, c]) => { g.fillStyle(c, 1); g.fillRect(0, 0, 4, 4); g.generateTexture(k, 4, 4); g.clear(); });
-  SKINS.forEach((k, i) => {                                                    // one texture per free character skin
-    if (k.premium) return;
-    const col = parseInt(k.body.slice(1), 16);
-    g.fillStyle(col, 1);
-    if (k.acc === 'ears') { g.fillRoundedRect(3, 0, 10, 12, 5); g.fillRoundedRect(27, 0, 10, 12, 5); }   // ears poke above the body
-    g.fillRoundedRect(0, k.acc === 'ears' ? 4 : 0, 40, k.acc === 'ears' ? 44 : 48, 12);
-    const dy = k.acc === 'ears' ? -4 : 0;
-    g.fillStyle(0xffffff, 1); g.fillCircle(13, 18 + dy, 7); g.fillCircle(29, 18 + dy, 7);
-    g.fillStyle(0x1b1500, 1); g.fillCircle(15, 19 + dy, 3.5); g.fillCircle(31, 19 + dy, 3.5); g.fillRoundedRect(13, 33 + dy, 14, 4, 2);
-    if (k.acc === 'band') { g.fillStyle(0x1b2a49, 1); g.fillRect(0, 5, 40, 6); }
-    if (k.acc === 'star') { g.fillStyle(0xffd23f, 1); g.fillPoints(Array.from({ length: 10 }, (_, j) => { const r = j % 2 ? 4 : 9, a = -Math.PI / 2 + j * Math.PI / 5; return { x: 20 + r * Math.cos(a), y: 41 + r * Math.sin(a) }; }), true); }
-    g.generateTexture('hero' + i, 40, 48); g.clear();
-  });
+  // shapes drawn here are baked at R x their size (R follows the screen density, s.K), so they stay sharp; sprites
+  // using them set their display size (an enemy's scale is divided by R)
+  const R = Math.min(4, Math.ceil(s.K - .05)), g = s.make.graphics({ x: 0, y: 0, add: false }).setScale(R);
+  const gen = (key, w, h) => g.generateTexture(key, w * R, h * R);
+  g.fillStyle(0x8b5a2b, 1); g.fillRect(0, 0, 4, 4); gen('dirt', 4, 4); g.clear();
+  g.fillStyle(0x7b8394, 1); g.fillRect(0, 0, 4, 4); gen('stone', 4, 4); g.clear();
+  [['water', 0x3fa7ff], ['slime', 0x6fd04a], ['sand', 0xe3c77a], ['ice', 0x9fdcf0], ['wood', 0xa0703a], ['brick', 0xb5523b]].forEach(([k, c]) => { g.fillStyle(c, 1); g.fillRect(0, 0, 4, 4); gen(k, 4, 4); g.clear(); });
+  materialTextures(s);                                                         // floors, walls, slopes and the ground: repeating PixelLab tiles
+  heroTextures(s);                                                             // the character skins: sprite sheets with a walk cycle
+  interTextures(s);                                                            // ball sprites (interactables.js); springs are drawn per object by springTex
+  s.toon = addToon(s, s.cameras.main); if (s.toon) s.toon.spread *= s.K;                                         // cartoon look: flat colours and soft edges (toon.js; WebGL only)
   g.fillStyle(0xb8860b, 1); g.fillCircle(14, 14, 14); g.fillStyle(0xf5c542, 1); g.fillCircle(14, 14, 11.5);   // collectable coin
-  g.lineStyle(2.5, 0xfff3b0, 1); g.strokeCircle(14, 14, 6.5); g.generateTexture('coin', 28, 28); g.clear();
+  g.lineStyle(2.5, 0xfff3b0, 1); g.strokeCircle(14, 14, 6.5); gen('coin', 28, 28); g.clear();
   COLLECTS.forEach(ct => {                                                       // every collectable type gets its own texture
     const hx = c => parseInt(c.slice(1), 16);
     ct.layers.forEach(l => {
@@ -36,56 +41,52 @@ export function createScene() {
       if (l.fill) { g.fillStyle(hx(l.fill), 1); if (l.c) g.fillCircle(...l.c); else g.fillPoints(pts, true); }
       if (l.stroke) { g.lineStyle(l.sw, hx(l.stroke), 1); if (l.c) g.strokeCircle(...l.c); else g.strokePoints(pts, !l.open); }
     });
-    g.generateTexture('col_' + ct.key, 28, 28); g.clear();
-  });
-  BALLS.forEach(bl => {                                                          // ball textures at 2x so they stay sharp
-    const hx = c => parseInt(c.slice(1), 16);
-    bl.layers.forEach(l => {
-      const pts = l.p && l.p.map(([x, y]) => ({ x: x * 2, y: y * 2 })), c = l.c && l.c.map(v => v * 2);
-      if (l.fill) { g.fillStyle(hx(l.fill), 1); if (c) g.fillCircle(...c); else g.fillPoints(pts, true); }
-      if (l.stroke) { g.lineStyle(l.sw * 2, hx(l.stroke), 1); if (c) g.strokeCircle(...c); else g.strokePoints(pts, !l.open); }
-    });
-    g.generateTexture('ball_' + bl.key, 56, 56); g.clear();
+    gen('col_' + ct.key, 28, 28); g.clear();
   });
   g.fillStyle(0xcfd6e4, 1); g.fillRect(2, 0, 4, 72);                                                           // finish line: pole + chequered flag
   for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) { g.fillStyle((r + c) % 2 ? 0x1b1500 : 0xffffff, 1); g.fillRect(6 + c * 6, r * 6, 6, 6); }
-  g.generateTexture('flag', 32, 72); g.clear();
+  gen('flag', 32, 72); g.clear();
   for (let i = 0; i < 16; i++) { g.fillStyle((i % 4 + (i >> 2)) % 2 ? 0x1b1500 : 0xffffff, 1); g.fillRect((i % 4) * 10, (i >> 2) * 10, 10, 10); }
-  g.lineStyle(2, 0x1b1500, 1); g.strokeRect(1, 1, 38, 38); g.generateTexture('finish_tile', 40, 40); g.clear();       // maze finish: a 1 x 1 checkerboard tile
-  ['jump', 'walk', 'static'].forEach(ty => ENEMY_SKINS[ty].forEach((k, n) => { if (k.premium) return; drawEnemy(g, ty, k); g.generateTexture('enemy_' + ty + '_' + n, 40, 40); g.clear(); }));   // one texture per free enemy skin
+  g.lineStyle(2, 0x1b1500, 1); g.strokeRect(1, 1, 38, 38); gen('finish_tile', 40, 40); g.clear();       // maze finish: a 1 x 1 checkerboard tile
+  ['jump', 'walk', 'static'].forEach(ty => ENEMY_SKINS[ty].forEach((k, n) => { if (k.premium) return; drawEnemy(g, ty, k); gen('enemy_' + ty + '_' + n, 40, 40); g.clear(); }));   // one texture per free enemy skin
   g.destroy();
-  const WL = 44, HL = 24;                                                      // spring, drawn once per facing (up, right, down, left)
-  for (let r = 0; r < 4; r++) {
-    const P = (x, y) => [[x, y], [HL - y, x], [WL - x, HL - y], [y, WL - x]][r];
-    const R = (x, y, w, h) => { const [ax, ay] = P(x, y), [bx, by] = P(x + w, y + h); return [Math.min(ax, bx), Math.min(ay, by), Math.abs(bx - ax), Math.abs(by - ay)]; };
-    const sg = s.make.graphics({ x: 0, y: 0, add: false });
-    sg.fillStyle(0x2d3748, 1); sg.fillRect(...R(0, 7, WL, 11));                // dark backing behind the coil
-    sg.fillStyle(0x4a5568, 1); sg.fillRect(...R(0, 18, WL, 6));                // base
-    sg.fillStyle(0xff6b6b, 1); sg.fillRect(...R(0, 0, WL, 7));                 // pad (the side that launches)
-    sg.lineStyle(2.5, 0xffd23f, 1); sg.beginPath(); sg.moveTo(...P(6, 8));
-    [[38, 10], [6, 12], [38, 14], [6, 16], [22, 17.5]].forEach(pt => sg.lineTo(...P(...pt)));
-    sg.strokePath();
-    sg.generateTexture('spring' + r, r % 2 ? HL : WL, r % 2 ? WL : HL); sg.destroy();
-  }
+  const WL = 44, HL = 34;                                                      // default spring box (older levels keep the 44 x 24 they were saved with)
 
-  const gh = () => Math.max(64, s.scale.height * .13);                          // ground height
+  const gh = () => Math.max(64, s.VH * .13);                          // ground height
   const RECD = s.rec || shared.curPub, MODE = RECD ? RECD.mode : shared.scrollMode, SCR = RECD ? RECD.scroll : curScroll;
   const NS = 3, HZ = MODE === 'left' || MODE === 'right', cam = s.cameras.main;  // a manual-scroll level is at most 3 screens long, in the direction picked
   const TD = MODE === 'maze'; s.topdown = TD;                                    // maze: seen from above, no gravity, a square arena
   s.auto = !TD && MODE !== 'static' && SCR === 'auto';                                   // auto scroll: the screen moves on its own
   s.scrolls = !TD && MODE !== 'static' && (SCR === 'manual' || SCR === 'auto'); s.hz = HZ;
   const wb = () => {                                                             // world rectangle: the start screen is always at 0,0 and the level grows from it
-    const W = s.scale.width, H = s.scale.height;
+    const W = s.VW, H = s.VH;
     if (TD) return { x: 40, y: 40, w: 640, h: 640 };                             // the maze arena inside the fixed 720 x 720 world
     if (!s.scrolls) return { x: 0, y: 0, w: W, h: H };
     return HZ ? { x: MODE === 'left' ? -(NS - 1) * W : 0, y: 0, w: NS * W, h: H } : { x: 0, y: MODE === 'top' ? -(NS - 1) * H : 0, w: W, h: NS * H };
   };
-  const gTop = () => { const b = wb(); if (TD) return b.y + b.h; return (s.scrolls && MODE === 'bottom' ? b.y + b.h : s.scale.height) - gh(); };
-  const setScroll = (x, y) => { if (TD) { cam.scrollX = 0; cam.scrollY = 0; return; } const b = wb(), W = s.scale.width, H = s.scale.height; cam.scrollX = Phaser.Math.Clamp(x, b.x, Math.max(b.x, b.x + b.w - W)); cam.scrollY = Phaser.Math.Clamp(y, b.y, Math.max(b.y, b.y + b.h - H)); };
+  const gTop = () => { const b = wb(); if (TD) return b.y + b.h; return (s.scrolls && MODE === 'bottom' ? b.y + b.h : s.VH) - gh(); };
+  const setScroll = (x, y) => { if (TD) { cam.scrollX = 0; cam.scrollY = 0; return; } const b = wb(), W = s.VW, H = s.VH; cam.scrollX = Phaser.Math.Clamp(x, b.x, Math.max(b.x, b.x + b.w - W)); cam.scrollY = Phaser.Math.Clamp(y, b.y, Math.max(b.y, b.y + b.h - H)); };
   s.scrollBy = (dx, dy) => setScroll(cam.scrollX + dx, cam.scrollY + dy);
   const SPD = HZ ? 175 : 110, DIRV = { right: [1, 0], left: [-1, 0], bottom: [0, 1], top: [0, -1] };
   // ---- physics: Matter.js (via Phaser). Speeds below are in px/s and converted to Matter's px-per-step.
   const Mt = Phaser.Physics.Matter.Matter, MV = 1 / 60, DEG = Math.PI / 180;
+  // Physics steps once per frame for the frame's real length (split into steps of at most 1/60 s, so nothing falls
+  // through a thin floor). Phaser's own runner takes whole 1/60 s steps only, so some frames got none and the next got
+  // two: moving things stood still for a frame and then leapt, which was very visible in a jump (and worse at 120 Hz+).
+  // Step lengths now vary, so a body's raw .velocity is "distance in the last step": read speeds with vel(b), which
+  // Matter normalises to px per 1/60 s, the same unit setVelocity takes (x MV from px/s).
+  const vel = b => Mt.Body.getVelocity(b); s.vel = vel;
+  { const w = s.matter.world;                                                   // swap Phaser's scene-update listener for this one
+    s.events.off('update', w.update, w);
+    let last = 0;
+    w.update = function (time) {                                                // timed from the frame clock itself: Phaser's own delta is held
+      const raw = last ? time - last : 1000 / 60; last = time;                 // at 1/60 s while the page isn't focused and for 2 s after start
+      if (!this.enabled || !this.autoUpdate) { s.physDt = 0; return; }
+      const d = Math.min(Math.max(raw, 1), 50), n = Math.ceil(d / (1000 / 60));   // a long hitch (over 50 ms) plays a little slower instead of jumping
+      for (let i = 0; i < n; i++) Mt.Engine.update(this.engine, d / n);
+      s.physDt = d;                                                             // what this frame simulated (ms): autoStep moves the screen by the same
+    };
+    s.events.on('update', w.update, w); }
   const CAT = { S: 1, P: 2, E: 4, G: 8, D: 16 };                                 // collision groups: static solids, player, enemies, goals, free (dynamic) solids
   const under = (cx, cy, w, h, skip) => {                                        // the solid bodies a small box at this spot touches (asked of Matter itself)
     const box = Mt.Bodies.rectangle(cx, cy, w, h);
@@ -117,23 +118,23 @@ export function createScene() {
       }
       if (o.type === 'jump') {                                                   // hops on a timer
         if (o.nextJump == null) o.nextJump = now + 1200;
-        if ((grounded || sand) && now >= o.nextJump) { Mt.Body.setVelocity(b, { x: ice ? b.velocity.x : 0, y: -520 * MV * (sand ? .7 : 1) }); o.nextJump = now + 1500; }
+        if ((grounded || sand) && now >= o.nextJump) { Mt.Body.setVelocity(b, { x: ice ? vel(b).x : 0, y: -520 * MV * (sand ? .7 : 1) }); o.nextJump = now + 1500; }
       } else if (o.type === 'walk') {                                            // turns at a wall, at the edge of what it stands on, or after 160px
         let d = o.dir || 1;
         if (now > (o.turnAt || 0)) {
           if (hits(x + d * 18 * k, y, 4, 24 * k, b) || (grounded && !solidAt(x + d * 22 * k, y + 22 * k, b)) || (d > 0 ? x - o.x >= 160 : o.x - x >= 160)) { d = -d; o.turnAt = now + 300; }
         }
-        const tgt = d * 70 * MV * (sand ? .6 : 1), vx = ice ? b.velocity.x + (tgt - b.velocity.x) * .035 : tgt;   // slow to get going on ice, slower in sand
-        o.dir = d; Mt.Body.setVelocity(b, { x: vx, y: b.velocity.y }); sp.setFlipX(d < 0);
+        const tgt = d * 70 * MV * (sand ? .6 : 1), vx = ice ? vel(b).x + (tgt - vel(b).x) * .035 : tgt;   // slow to get going on ice, slower in sand
+        o.dir = d; Mt.Body.setVelocity(b, { x: vx, y: vel(b).y }); sp.setFlipX(d < 0);
       }
     });
   };
   s.autoReset = () => {                                                          // the run starts on the start screen; sideways levels start the character on the far side
     setScroll(0, 0); s.locked = false; s.stuckT = 0; s.autoAt = null;   // autoAt: when the screen starts moving
-    if (HZ) { pReset((MODE === 'right' ? .2 : .8) * s.scale.width, s.player.y); s.player.setFlipX(MODE === 'left'); s.off = s.player.x; s.vcam = 0; }   // vcam: where the screen would be if it never stopped at the level's end
+    if (HZ) { pReset((MODE === 'right' ? .2 : .8) * s.VW, s.player.y); s.player.setFlipX(MODE === 'left'); s.off = s.player.x; s.vcam = 0; }   // vcam: where the screen would be if it never stopped at the level's end
   };
   s.autoStep = () => {                                                           // runs after physics each frame
-    const W = s.scale.width, H = s.scale.height, b = wb(), dt = Math.min(s.game.loop.delta, 50) / 1000, v = DIRV[MODE], p = s.player;
+    const W = s.VW, H = s.VH, b = wb(), dt = (s.physDt || 1000 / 60) / 1000, v = DIRV[MODE], p = s.player;
     if (s.autoAt == null) s.autoAt = s.time.now + 500;                           // half a second to take in the level before it starts moving
     if (s.time.now < s.autoAt) return;
     if (HZ) {
@@ -150,8 +151,8 @@ export function createScene() {
       // Its sideways speed is set for the next physics step: where the screen will be then, plus its place on screen.
       // (A small catch-up limit smooths out the nudges collisions give it.)
       if (s.time.now >= s.launchUntil) {
-        const want = s.vcam + step + s.off - p.x;
-        Mt.Body.setVelocity(s.pb, { x: Phaser.Math.Clamp(want, step - 6, step + 6), y: s.pb.velocity.y });
+        const want = s.vcam + step + s.off - p.x;                               // px to move this frame; physics covers dt this frame, so
+        Mt.Body.setVelocity(s.pb, { x: Phaser.Math.Clamp(want, step - 6, step + 6) / (dt * 60), y: vel(s.pb).y });   // the speed per 1/60 s is that / (dt * 60)
       }
       if (sg > 0 ? p.x - 20 <= cam.scrollX : p.x + 20 >= cam.scrollX + W) { s.lose('The screen caught up with you.'); return; }
       if (atEnd && (sg > 0 ? p.x >= b.x + b.w - 21 : p.x <= b.x + 21)) { s.lose(); return; }   // ran off the last screen
@@ -164,7 +165,7 @@ export function createScene() {
     }
   };
   s.view = () => { if (s.auto) s.autoReset(); else s.follow(); };
-  s.follow = () => { if (s.scrolls) setScroll(HZ ? s.player.x - s.scale.width / 2 : cam.scrollX, HZ ? cam.scrollY : s.player.y - s.scale.height / 2); };
+  s.follow = () => { if (s.scrolls) setScroll(HZ ? s.player.x - s.VW / 2 : cam.scrollX, HZ ? cam.scrollY : s.player.y - s.VH / 2); };
   s.events.on('postupdate', () => {                                              // water ripples: a moving sine crest along each pool's top edge, in both modes
     s.level.forEach(o => {
       const g = o.wave; if (!g || !g.scene) return;
@@ -215,11 +216,23 @@ export function createScene() {
   });
   s.events.on('postupdate', () => { if (!s.editing && !s.finished) { s.syncPhys(); s.pollHits(); if (s.finished) return; if (s.auto) s.autoStep(); else s.follow(); } });   // after physics has moved the sprite, so the camera never trails it by a frame
   s.clouds = [];
-  s.ground = s.add.image(0, 0, 'dirt');                                          // picture only: the ground's body is rebuilt in layout()
-  s.groundGrass = s.add.rectangle(0, 0, 10, 12, 0x5bbf6a).setDepth(1);
-  s.player = s.add.image(s.scale.width / 2, s.scale.height - 140, 'hero0'); if (TD) s.player.setScale(.75).setDepth(4);   // maze: the character is drawn above liquids
+  s.ground = s.add.tileSprite(0, 0, 10, 10, 'mat_dirt').setTileScale(matScale());                        // picture only: the ground's body is rebuilt in layout()
+  s.groundGrass = s.add.tileSprite(0, 0, 10, 12, 'mat_grass').setTileScale(matScale()).setDepth(1);
+  s.player = s.add.sprite(s.VW / 2, s.VH - 140, 'hero_stickman', 0); if (TD) s.player.setDepth(4);   // maze: the character is drawn above liquids
   const PW = TD ? 30 : 40, PH = TD ? 36 : 48;
-  s.skin = 0; s.jumpH = 172; s.speed = TD ? 170 : 221;                                      // player: jump height (px) and run speed (px/s)
+  s.jumpH = 172; s.speed = TD ? 170 : 221;                                                  // player: jump height (px) and run speed (px/s)
+  s.setSkin = i => {                                                             // a skin from SKINS: its sheet, standing still, feet on the bottom of the body
+    const k = SKINS[i] || SKINS[0], a = heroArt(k.id); s.skin = SKINS[i] ? i : 0;
+    s.pScale = heroScale(k.id) * (TD ? .75 : 1);
+    s.player.anims.stop(); s.player.setTexture('hero_' + k.id, 0).setScale(s.pScale);
+    s.player.setOrigin(.5, TD ? .5 : 1 - PH / 2 / (a.fh * s.pScale));
+  };
+  s.walkAnim = on => {                                                           // walk cycle while moving on the ground, standing frame otherwise
+    const p = s.player, key = 'walk_' + (SKINS[s.skin] || SKINS[0]).id;
+    if (on) { if (!p.anims.isPlaying || p.anims.currentAnim.key !== key) p.play(key); }
+    else if (p.anims.isPlaying || p.frame.name !== 0) { p.anims.stop(); p.setFrame(0); }
+  };
+  s.setSkin(0);
   s.pb = Mt.Bodies.rectangle(s.player.x, s.player.y, PW, PH, { chamfer: { radius: TD ? 12 : 16 }, label: 'player', density: .004, friction: 0, frictionStatic: 0, frictionAir: 0, restitution: 0,
     collisionFilter: { category: CAT.P, mask: CAT.S | CAT.D, group: 0 } });
   Mt.Body.setInertia(s.pb, Infinity); s.matter.world.add(s.pb);                  // never tips over
@@ -228,8 +241,8 @@ export function createScene() {
   s.pv = (x, y) => Mt.Body.setVelocity(s.pb, { x: x * MV, y: y * MV });
   s.pReset = pReset; s.cellC = v => 40 + (Math.floor((v - 40) / 40) + .5) * 40;   // maze: grid movement helpers
   s.cellFree = (x, y) => x > 40 && x < 680 && y > 40 && y < 680 && !hits(x, y, 28, 28, s.pb);   // a maze cell inside the arena with nothing solid in it
-  s.pvx = x => Mt.Body.setVelocity(s.pb, { x: x * MV, y: s.pb.velocity.y });
-  s.pvy = y => Mt.Body.setVelocity(s.pb, { x: s.pb.velocity.x, y: y * MV });
+  s.pvx = x => Mt.Body.setVelocity(s.pb, { x: x * MV, y: vel(s.pb).y });
+  s.pvy = y => Mt.Body.setVelocity(s.pb, { x: vel(s.pb).x, y: y * MV });
   s.launchUntil = 0;
   const springHit = o => {                                                       // a spring launches you if you land on its pad side, in the direction it faces (any angle)
     const now = s.time.now; if (now < (s.springAt || 0)) return;
@@ -237,7 +250,7 @@ export function createScene() {
     if ((s.pb.position.x - b.position.x) * dx + (s.pb.position.y - b.position.y) * dy < o.h / 2 + 8) return;   // must be on the pad side, not beside / under it
     const S = [900, 800, 600, 800][o.rot];
     s.pv(dx * S, dy * S - (Math.abs(dx) > .5 ? 300 : 0)); if (Math.abs(dx) > .5) s.launchUntil = now + 350;
-    s.springAt = now + 200;
+    s.springAt = now + 200; bounce(o);
   };
   const calm = () => {                                                           // cancel all movement and any held input
     s.input.keyboard.resetKeys(); s.steer = false; s.jumpAt = -1e9; s.launchUntil = 0;
@@ -256,7 +269,7 @@ export function createScene() {
     const c = triOff(o, o.ang); Mt.Body.setAngle(b, o.ang * DEG); Mt.Body.setPosition(b, { x: o.x + c.x, y: o.y + c.y }); Mt.Body.setVelocity(b, { x: 0, y: 0 }); Mt.Body.setAngularVelocity(b, 0);
   };
   const resetEnemies = () => s.level.forEach(o => { resetBody(o); if (o.kind === 'enemy') { o.dir = 1; o.nextJump = null; o.turnAt = 0; o.spr.setFlipX(false); } });
-  const resetGoals = () => { if (TD) { s.sinkT = false; s.gm = null; s.tweens.killTweensOf(s.player); s.player.setScale(.75).setAlpha(1).setAngle(0); } s.level.forEach(o => { if (o.got) { o.got = false; o.spr.setVisible(true); if (o.body) s.matter.world.add(o.body); } }); resetEnemies(); s.finished = false; if (shared.winEl) shared.winEl.hidden = true; };
+  const resetGoals = () => { if (TD) { s.sinkT = false; s.gm = null; s.tweens.killTweensOf(s.player); s.player.setScale(s.pScale).setAlpha(1).setAngle(0); } s.level.forEach(o => { if (o.got) { o.got = false; o.spr.setVisible(true); if (o.body) s.matter.world.add(o.body); } }); resetEnemies(); s.finished = false; if (shared.winEl) shared.winEl.hidden = true; };
   s.sink = pool => {                                                             // maze: water swallows the character, right in the water cell it touched
     if (s.sinkT || s.finished) return;
     s.sinkT = true; s.pv(0, 0);
@@ -286,14 +299,14 @@ export function createScene() {
     } else if (o.kind === 'finish') complete();                                  // coins are optional bonus points
   };
   s.syncPhys = () => {                                                           // pictures follow their Matter bodies
-    const pb = s.pb; if (pb.velocity.y > 15) Mt.Body.setVelocity(pb, { x: pb.velocity.x, y: 15 });   // terminal speed: never faster than a thin floor is deep
+    const pb = s.pb; if (vel(pb).y > 15) Mt.Body.setVelocity(pb, { x: vel(pb).x, y: 15 });   // terminal speed: never faster than a thin floor is deep
     if (!s.sinkT) { s.player.x = pb.position.x; s.player.y = pb.position.y; }
     s.level.forEach(o => {
       const b = o.body; if (!b || o.got || b.isStatic) return;
-      if (b.velocity.y > 15) Mt.Body.setVelocity(b, { x: b.velocity.x, y: 15 });
-      if (sandAt(b)) Mt.Body.setVelocity(b, { x: o.kind === 'enemy' ? b.velocity.x : b.velocity.x * .94, y: Math.min(b.velocity.y, 27 / 60) });   // free things sink slowly through sand too
-      const lq = liquidOf(b); if (lq && o.kind === 'ball') Mt.Body.setVelocity(b, { x: b.velocity.x * lq.dmp, y: Math.max(-1.2, b.velocity.y * .9 - .45) });   // balls float and bob at the surface
-      else if (lq) Mt.Body.setVelocity(b, { x: b.velocity.x * lq.dmp, y: Math.max(-40 / 60, Math.min(b.velocity.y * lq.vd, lq.sink / 60)) });   // free things are slowed and sink gently in liquid
+      if (vel(b).y > 15) Mt.Body.setVelocity(b, { x: vel(b).x, y: 15 });
+      if (sandAt(b)) Mt.Body.setVelocity(b, { x: o.kind === 'enemy' ? vel(b).x : vel(b).x * .94, y: Math.min(vel(b).y, 27 / 60) });   // free things sink slowly through sand too
+      const lq = liquidOf(b); if (lq && o.kind === 'ball') Mt.Body.setVelocity(b, { x: vel(b).x * lq.dmp, y: Math.max(-1.2, vel(b).y * .9 - .45) });   // balls float and bob at the surface
+      else if (lq) Mt.Body.setVelocity(b, { x: vel(b).x * lq.dmp, y: Math.max(-40 / 60, Math.min(vel(b).y * lq.vd, lq.sink / 60)) });   // free things are slowed and sink gently in liquid
       const c = triOff(o, b.angle / DEG), px = b.position.x - c.x, py = b.position.y - c.y;
       o.spr.setPosition(px, py).setRotation(b.angle);
       if (o.grass) grassAt(o, px, py, b.angle / DEG);
@@ -323,8 +336,53 @@ export function createScene() {
   if (TD) DEF.finish = { w: 40, h: 40, rot: 0 };                                 // maze: one grid cell
   const isGoal = o => o.kind === 'collectable' || o.kind === 'finish';
   const rotOf = o => ((Math.round(o.ang / 90) % 4) + 4) % 4;                     // nearest 90\u00b0 step: used for spring strength and the old 90\u00b0 layouts; Matter bodies themselves rotate freely
-  const fillOf = o => Phaser.Display.Color.HexStringToColor(PV[o.tex] || PV.dirt).color;
-  const mkSpr = o => o.kind === 'triangle' ? s.add.triangle(0, 0, 0, o.h, o.w, o.h, o.flip ? 0 : o.w, 0, fillOf(o)).setStrokeStyle(2, 0x1b1500, .35) : s.add.image(0, 0, o.kind === 'spring' ? 'spring0' : o.kind === 'collectable' ? 'col_' + o.ctype : o.kind === 'ball' ? 'ball_' + o.btype : o.kind === 'finish' ? (TD ? 'finish_tile' : 'flag') : o.tex);   // the picture; place() builds the Matter body
+  const TS = TD ? 1.25 : 1;                                                      // tile scale: a maze cell is exactly one tile
+  let triN = 0;
+  const triTex = o => {                                                          // a slope's picture: the material clipped to the triangle, redrawn when its size, material or side changes
+    const w = Math.max(2, Math.round(o.w)), h = Math.max(2, Math.round(o.h)), sig = [w, h, o.tex, !!o.flip].join();
+    if (o.triSig === sig) return;
+    const old = o.triKey, key = 'tri' + (++triN), ct = s.textures.createCanvas(key, w, h), g = ct.getContext();
+    g.imageSmoothingEnabled = true;
+    g.beginPath(); g.moveTo(0, h); g.lineTo(w, h); g.lineTo(o.flip ? 0 : w, 0); g.closePath();
+    const pt = g.createPattern(matImg(o.tex), 'repeat'); pt.setTransform(new DOMMatrix().scale(matScale())); g.fillStyle = pt; g.fill();
+    g.lineWidth = 2; g.strokeStyle = 'rgba(27,21,0,.35)'; g.stroke();
+    ct.refresh(); ct.setFilter(Phaser.Textures.FilterMode.LINEAR);
+    o.spr.setTexture(key); o.triKey = key; o.triSig = sig;
+    if (old && s.textures.exists(old)) s.textures.remove(old);
+  };
+  let sprN = 0;
+  const springTex = (o, k = 1) => {                                              // a spring's picture: pad, coil and base, the coil at k times its resting height (k != 1 while bouncing)
+    const L = springLayout(o.w, o.h), sig = [L.W, L.H, L.coil.toFixed(2)].join();
+    if (o.spSig !== sig) {
+      const old = o.spKey, key = 'spr' + (++sprN), ct = s.textures.createCanvas(key, L.W, L.H);
+      ct.setFilter(Phaser.Textures.FilterMode.LINEAR); o.spr.setTexture(key); o.spKey = key; o.spSig = sig; o.spL = L;
+      if (old && s.textures.exists(old)) s.textures.remove(old);
+    }
+    const ct = s.textures.get(o.spKey); drawSpring(ct.getContext(), o.spL, k); ct.refresh();
+    o.spr.setScale(L.sc).setOrigin(.5, (L.H - L.rest / 2) / L.H);                // the resting spring fills the box; a stretched coil reaches above it
+  };
+  const bounce = o => {                                                          // squash and stretch when it launches something
+    if (o.bounceTw) o.bounceTw.stop();
+    o.bounceTw = s.tweens.addCounter({ from: 0, to: BOUNCE_MS, duration: BOUNCE_MS,
+      onUpdate: tw => { if (o.spr && o.spr.active) springTex(o, bounceAt(tw.getValue())); },
+      onComplete: () => { o.bounceTw = null; if (o.spr && o.spr.active) springTex(o, 1); } });
+  };
+  const tiled = o => (o.kind === 'floor' || o.kind === 'wall') && isMat(o.tex);
+  const mkSpr = o => {
+    if (o.kind === 'triangle') {
+      const sp = s.add.image(0, 0, '__WHITE'); o.triSig = null;
+      sp.once('destroy', () => { try { if (o.triKey && o.spr === sp && s.textures.exists(o.triKey)) s.textures.remove(o.triKey); } catch (e) {} });
+      return sp;
+    }
+    if (o.kind === 'spring') {
+      const sp = s.add.image(0, 0, '__WHITE'); o.spSig = null;
+      sp.once('destroy', () => { try { if (o.bounceTw) o.bounceTw.stop(); if (o.spKey && o.spr === sp && s.textures.exists(o.spKey)) s.textures.remove(o.spKey); } catch (e) {} });
+      return sp;
+    }
+    if (tiled(o)) return s.add.tileSprite(0, 0, o.w, o.h, matKey(o.tex)).setTileScale(TS * matScale());
+    return mkImg(o);
+  };
+  const mkImg = o => s.add.image(0, 0, o.kind === 'collectable' ? 'col_' + o.ctype : o.kind === 'ball' ? 'ball_' + o.btype : o.kind === 'finish' ? (TD ? 'finish_tile' : 'flag') : o.tex);   // the picture; place() builds the Matter body
   const makeObj = (kind, x, y, v = {}) => {
     const d = DEF[kind], ang0 = v.ang ?? (v.rot ?? d.rot) * 90, o = { kind, x, y, w: v.w || d.w, h: v.h || d.h, ang: ((ang0 % 360) + 360) % 360, rot: 0, tex: kind === 'liquid' ? (LIQUIDS.some(l => l.tex === v.tex && !l.premium) ? v.tex : 'water') : v.tex || (kind === 'wall' ? 'stone' : 'dirt'), plain: !!v.plain, solid: true, stat: kind === 'liquid' || (kind === 'ball' ? v.stat === true : v.stat !== false) };
     o.rot = rotOf(o);
@@ -338,10 +396,10 @@ export function createScene() {
     if (kind === 'triangle') o.flip = !!v.flip;                                  // a flipped slope rises to the left
     o.spr = mkSpr(o);
     if (kind === 'liquid') o.wave = s.add.graphics().setDepth(3);                // animated ripple along the surface (looks only)
-    if ((kind === 'floor' || kind === 'triangle') && !v.plain && !TD) o.grass = s.add.rectangle(0, 0, 10, 6, 0x5bbf6a).setDepth(1);
+    if ((kind === 'floor' || kind === 'triangle') && !v.plain && !TD) o.grass = s.add.tileSprite(0, 0, 10, 6, 'mat_grass').setTileScale(matScale()).setDepth(1);
     return o;
   };
-  const W0 = s.scale.width, H0 = s.scale.height, k = Math.min(1, W0 / 720);
+  const W0 = s.VW, H0 = s.VH, k = Math.min(1, W0 / 720);
   const step = Math.min(105, (H0 - gh() - 60) / 3.3), pw = Math.max(100, 190 * k);
   const mazeLevel = () => {                                                      // arena starts at 40,40 and is 640 wide = 16 x 16 cells; the character starts in the top-left cell
     s.player.setPosition(60, 60);
@@ -360,7 +418,7 @@ export function createScene() {
     const at = (fx, fy) => [fx * sW + dx, fy * sH + dy];
     s.level = saved.level.map(d => { const [x, y] = at(d.fx, d.fy); return makeObj(d.kind, x, y, d); });
     s.player.setPosition(...at(saved.player.fx, saved.player.fy));
-    s.skin = SKINS[saved.player.skin] && !SKINS[saved.player.skin].premium ? saved.player.skin : 0; s.player.setTexture('hero' + s.skin);
+    s.setSkin(SKINS[saved.player.skin] && !SKINS[saved.player.skin].premium ? saved.player.skin : 0);
     if (saved.player.jump) s.jumpH = saved.player.jump === 143 ? 172 : saved.player.jump; if (saved.player.speed) s.speed = saved.player.speed === 260 ? 221 : saved.player.speed;   // old defaults (jump 143, speed 260) map to the current ones
   } else s.level = TD ? mazeLevel() : curBlank ? [] : (s.scrolls && HZ) ? (() => {                    // side-scroller template (auto and manual): platforms to jump onto all the way along the 3 screens
     const S = Math.max(W0 * .28, pw * 1.45), cnt = Math.floor(W0 * 2.25 / S) + 1, out = [];
@@ -450,7 +508,7 @@ export function createScene() {
   };
   const place = o => {                                                           // push the model into picture + Matter body
     o.rot = rotOf(o);
-    o.spr.setPosition(o.x, o.y).setAngle(o.ang); if (o.kind === 'enemy') o.spr.setScale(o.w / 40); else if (o.kind !== 'triangle') o.spr.setDisplaySize(o.w, o.h);
+    o.spr.setPosition(o.x, o.y).setAngle(o.ang); if (o.kind === 'enemy') o.spr.setScale(o.w / 40 / R); else if (o.kind === 'triangle') triTex(o); else if (o.kind === 'spring') springTex(o); else if (o.spr.type === 'TileSprite') o.spr.setSize(o.w, o.h); else o.spr.setDisplaySize(o.w, o.h);
     if (o.body) s.matter.world.remove(o.body);
     o.body = mkBody(o); s.matter.world.add(o.body);
     if (o.kind === 'liquid') { o.spr.setAlpha(LQ[o.tex].a).setDepth(2); return; }           // see-through, drawn over the character
@@ -473,7 +531,7 @@ export function createScene() {
     });
   };
   const snap = () => {                                                           // the level as plain numbers (positions as fractions of the screen)
-    const W = s.scale.width, H = s.scale.height, at = s.editing ? s.player : (s.start || s.player);
+    const W = s.VW, H = s.VH, at = s.editing ? s.player : (s.start || s.player);
     if (!shared.curDraft.id) shared.curDraft.id = newDraftId();
     return { id: shared.curDraft.id, mode: shared.scrollMode, scroll: curScroll, W, H, updated: Date.now(), player: { fx: at.x / W, fy: at.y / H, skin: s.skin, jump: s.jumpH, speed: s.speed },
       level: s.level.map(o => ({ kind: o.kind, fx: o.x / W, fy: o.y / H, w: o.w, h: o.h, rot: o.rot, tex: o.tex, plain: o.plain, type: o.type, skin: o.skin, solid: o.solid, stat: o.stat, ang: o.ang, axis: o.axis, ctype: o.ctype, pts: o.pts, btype: o.btype, flip: o.flip })) };
@@ -484,10 +542,10 @@ export function createScene() {
     try { if (location.hash !== '#edit-' + shared.curDraft.id) history.replaceState(null, '', '#edit-' + shared.curDraft.id); } catch (e) {}
   };
   const layout = () => {
-    const W = s.scale.width, H = s.scale.height, gnd = gh(), b = wb(), gt = gTop();
+    const W = s.VW, H = s.VH, gnd = gh(), b = wb(), gt = gTop();
     const gx = s.scrolls && HZ ? b.x : 0, gw = s.scrolls && HZ ? b.w : W;
-    s.matter.world.setBounds(b.x, b.y, b.w, b.h, 64, true, true, true, true); if (!TD) cam.setBounds(b.x, b.y, b.w, b.h); setScroll(cam.scrollX, cam.scrollY);
-    s.ground.setPosition(gx + gw / 2, gt + gnd / 2).setDisplaySize(gw, gnd).setVisible(!TD); s.groundGrass.setVisible(!TD);
+    s.matter.world.setBounds(b.x, b.y, b.w, b.h, 64, true, true, true, true); setScroll(cam.scrollX, cam.scrollY);
+    s.ground.setPosition(gx + gw / 2, gt + gnd / 2).setSize(gw, gnd).setVisible(!TD); s.ground.tilePositionX = gx;   // the pattern stays put as the ground grows s.groundGrass.setVisible(!TD);
     if (s.groundBody) s.matter.world.remove(s.groundBody);
     if (!TD) { s.groundBody = Mt.Bodies.rectangle(gx + gw / 2, gt + gnd / 2, gw, gnd, { isStatic: true, label: 'solid', friction: .6, frictionStatic: .8 }); s.matter.world.add(s.groundBody); }
     s.groundGrass.setPosition(gx + gw / 2, gt + 6).setSize(gw, 12).updateDisplayOrigin();
@@ -512,7 +570,7 @@ export function createScene() {
   if (s.rec && !TD) {                                                                   // the feed canvas isn't transparent: paint the same sky the editor shows
     const sky = s.textures.createCanvas('sky', 2, 256), c = sky.getContext(), gr = c.createLinearGradient(0, 0, 0, 256);
     gr.addColorStop(0, '#6ec3ff'); gr.addColorStop(1, '#e3f6ff'); c.fillStyle = gr; c.fillRect(0, 0, 2, 256); sky.refresh();
-    s.add.image(0, 0, 'sky').setOrigin(0).setDisplaySize(s.scale.width, s.scale.height).setDepth(-5).setScrollFactor(0);
+    s.add.image(0, 0, 'sky').setOrigin(0).setDisplaySize(s.VW, s.VH).setDepth(-5).setScrollFactor(0);
   }
   layout();
   s.scale.on('resize', layout);
@@ -525,18 +583,20 @@ export function createScene() {
     for (let i = s.level.length - 1; i >= 0; i--) if (hitO(s.level[i], 8)) return s.level[i];
     return null;
   };
+  const overFixed = (px, py) => s.scrolls && Math.abs(px - s.player.x) <= PW / 2 + 4 && Math.abs(py - s.player.y) <= PH / 2 + 4;   // a scrolling level's character: menu only
   s.input.on('pointerdown', ptr => {
     if (ptr.rightButtonDown()) return;                                           // right-click is handled by the context menu
     if (!ptr.event || ptr.event.target !== s.game.canvas) return;                // a press on the toolbar / scroll buttons isn't a tap on the game
-    if (!s.editing) {
-      s.jumpAt = s.time.now; s.steer = true; return;
+    if (!s.editing) {                                                            // playing: a maze steers toward the finger; a platformer is
+      if (TD) s.steer = true; else if (!ptr.wasTouch) s.jumpAt = s.time.now;     // played with the touch controls (touchpad.js), a click jumps
+      return;
     }
     if (s.tool === 'rotate' && s.sel && s.sel !== s.player) {                    // grab a corner handle: turn the object around its centre
-      const wx = ptr.x + cam.scrollX, wy = ptr.y + cam.scrollY, so = s.sel, R = ptr.wasTouch ? 30 : 22;
+      const wx = ptr.x / s.K + cam.scrollX, wy = ptr.y / s.K + cam.scrollY, so = s.sel, R = ptr.wasTouch ? 30 : 22;
       if (s.rotH.some(c => Math.hypot(c.x - wx, c.y - wy) <= R)) { s.rotDrag = { o: so, a0: so.ang, p0: Math.atan2(wy - so.y, wx - so.x) }; return; }
     }
     if (s.tool === 'scale' && s.sel && s.sel !== s.player) {                     // grab a square handle: resize from the opposite side
-      const wx = ptr.x + cam.scrollX, wy = ptr.y + cam.scrollY, so = s.sel, R = ptr.wasTouch ? 28 : 16;
+      const wx = ptr.x / s.K + cam.scrollX, wy = ptr.y / s.K + cam.scrollY, so = s.sel, R = ptr.wasTouch ? 28 : 16;
       let bi = -1, bd = R; s.scH.forEach((c, i) => { const d = Math.hypot(c.x - wx, c.y - wy); if (d <= bd) { bd = d; bi = i; } });
       if (bi >= 0) {
         const [sx, sy] = SCALE_PTS[bi], a = so.ang * DEG, cs = Math.cos(a), sn = Math.sin(a), ax = -sx * so.w / 2, ay = -sy * so.h / 2;
@@ -544,27 +604,29 @@ export function createScene() {
         return;
       }
     }
-    const o = pick(ptr.x + cam.scrollX, ptr.y + cam.scrollY);
+    let o = pick(ptr.x / s.K + cam.scrollX, ptr.y / s.K + cam.scrollY);
+    const fixed = !o && overFixed(ptr.x / s.K + cam.scrollX, ptr.y / s.K + cam.scrollY); if (fixed) o = s.player;
     s.sel = o; updateSel();
     if (!o) { if (s.scrolls) s.pan = { sx: ptr.x, sy: ptr.y, cx: cam.scrollX, cy: cam.scrollY }; return; }   // dragging empty space scrolls a manual level
-    if (ptr.wasTouch && s.tool === 'select') { clearTimeout(s.lp); s.lpAt = { x: ptr.x, y: ptr.y }; s.lp = setTimeout(() => { s.drag = null; const cr = s.game.canvas.getBoundingClientRect(), kk = cr.width / s.scale.width; openObjMenu(cr.left + s.lpAt.x * kk, cr.top + s.lpAt.y * kk, o !== s.player, o); }, 550); }   // long-press = right-click
-    if (s.tool === 'select' || s.tool === 'scale') s.drag = { o, dx: ptr.x + cam.scrollX - (o === s.player ? s.player.x : o.x), dy: ptr.y + cam.scrollY - (o === s.player ? s.player.y : o.y) };
+    if (ptr.wasTouch && s.tool === 'select') { clearTimeout(s.lp); s.lpAt = { x: ptr.x, y: ptr.y }; s.lp = setTimeout(() => { s.drag = null; const cr = s.game.canvas.getBoundingClientRect(), kk = cr.width / s.game.canvas.width; openObjMenu(cr.left + s.lpAt.x * kk, cr.top + s.lpAt.y * kk, o !== s.player, o); }, 550); }   // long-press = right-click
+    if (fixed) return;                                                           // its start is fixed: a long-press opens the menu, nothing drags
+    if (s.tool === 'select' || s.tool === 'scale') s.drag = { o, dx: ptr.x / s.K + cam.scrollX - (o === s.player ? s.player.x : o.x), dy: ptr.y / s.K + cam.scrollY - (o === s.player ? s.player.y : o.y) };
     if (s.tool === 'rotate' && o === s.player) toast('The character can\u2019t be rotated.');
     if (s.tool === 'scale' && o === s.player) toast('The character can\u2019t be scaled.');
   });
   s.input.on('pointermove', ptr => {
     if (s.scaleDrag) { s.doScale(ptr); return; }
     if (s.rotDrag) {                                                             // dragging a corner handle
-      const d = s.rotDrag, o = d.o, wx = ptr.x + cam.scrollX, wy = ptr.y + cam.scrollY;
+      const d = s.rotDrag, o = d.o, wx = ptr.x / s.K + cam.scrollX, wy = ptr.y / s.K + cam.scrollY;
       let a = d.a0 + (Math.atan2(wy - o.y, wx - o.x) - d.p0) * 180 / Math.PI;
       const step = TD ? 45 : ptr.event && ptr.event.shiftKey ? 15 : 1; a = Math.round(a / step) * step;
       const near = Math.round(a / 45) * 45; if (Math.abs(a - near) <= 3) a = near;   // sticks to 0 / 45 / 90 ... when close
       o.ang = ((a % 360) + 360) % 360; d.moved = true; if (!TD) clampObj(o); place(o); updateSel();   // maze: turning never moves the object
       return;
     }
-    if (s.lp && s.lpAt && Math.hypot(ptr.x - s.lpAt.x, ptr.y - s.lpAt.y) > 10) { clearTimeout(s.lp); s.lp = null; }
+    if (s.lp && s.lpAt && Math.hypot(ptr.x - s.lpAt.x, ptr.y - s.lpAt.y) > 10 * s.K) { clearTimeout(s.lp); s.lp = null; }
     if (s.pan) {
-      if (HZ) setScroll(s.pan.cx - (ptr.x - s.pan.sx), cam.scrollY); else setScroll(cam.scrollX, s.pan.cy - (ptr.y - s.pan.sy));
+      if (HZ) setScroll(s.pan.cx - (ptr.x - s.pan.sx) / s.K, cam.scrollY); else setScroll(cam.scrollX, s.pan.cy - (ptr.y - s.pan.sy) / s.K);
       return;
     }
     s.dragTo(ptr);
@@ -573,7 +635,7 @@ export function createScene() {
   const UNIFORM = { ball: 1, collectable: 1, finish: 1, enemy: 1 };                         // these keep their proportions
   const scaleOf = (o, X) => { const v = X ? o.w : o.h; return TD ? Math.max(1, Math.round(v / 40)) : Math.round(v / DEF[o.kind][X ? 'w' : 'h'] * 100) / 100; };   // the numbers shown as Scale x / Scale y (in the object's own turned frame)
   s.doScale = ptr => {
-    const d = s.scaleDrag, o = d.o, wx = ptr.x + cam.scrollX, wy = ptr.y + cam.scrollY, ex = wx - d.anchor.x, ey = wy - d.anchor.y;
+    const d = s.scaleDrag, o = d.o, wx = ptr.x / s.K + cam.scrollX, wy = ptr.y / s.K + cam.scrollY, ex = wx - d.anchor.x, ey = wy - d.anchor.y;
     const lx = ex * d.cs + ey * d.sn, ly = -ex * d.sn + ey * d.cs;                 // pointer in the object's turned frame, from the fixed opposite side
     const [lo, hi] = SCALE_LIM[o.kind] || [20, 900], loH = SCALE_LIM[o.kind] ? lo : 8, sn5 = v => TD ? Math.max(40, Math.round(v / 40) * 40) : Math.round(v / 5) * 5;
     let nw = d.sx ? d.sx * lx : d.w0, nh = d.sy ? d.sy * ly : d.h0;
@@ -596,7 +658,7 @@ export function createScene() {
   s.dragTo = ptr => {
     const d = s.drag; if (!d) return;
     d.moved = true;
-    const sn = v => Math.round(v / 10) * 10, b = wb(), wx = ptr.x + cam.scrollX, wy = ptr.y + cam.scrollY;
+    const sn = v => Math.round(v / 10) * 10, b = wb(), wx = ptr.x / s.K + cam.scrollX, wy = ptr.y / s.K + cam.scrollY;
     if (d.o === s.player) {
       const nx = Phaser.Math.Clamp(wx - d.dx, b.x + 20, b.x + b.w - 20), ny = Phaser.Math.Clamp(wy - d.dy, b.y + 24, gTop() - 24);
       pReset(TD ? cellC(nx) : nx, TD ? cellC(ny) : ny);
@@ -613,7 +675,8 @@ export function createScene() {
   s.game.canvas.addEventListener('contextmenu', e => {                           // right-click: an object gets its own menu, empty space gets the add menu (+ tool)
     if (!s.editing) return;
     e.preventDefault();
-    const r = s.game.canvas.getBoundingClientRect(), kk = r.width / s.scale.width, o = pick((e.clientX - r.left) / kk + cam.scrollX, (e.clientY - r.top) / kk + cam.scrollY);
+    const r = s.game.canvas.getBoundingClientRect(), kk = r.width / s.VW, wx = (e.clientX - r.left) / kk + cam.scrollX, wy = (e.clientY - r.top) / kk + cam.scrollY;
+    const o = pick(wx, wy) || (overFixed(wx, wy) ? s.player : null);
     if (o) { s.sel = o; updateSel(); openObjMenu(e.clientX, e.clientY, o !== s.player, o); }
   });
   ['SPACE', 'UP', 'W'].forEach(key => s.input.keyboard.on('keydown-' + key, e => { if (!e.repeat && !s.editing) s.jumpAt = s.time.now; }));
@@ -628,6 +691,7 @@ export function createScene() {
     const o = s.sel; if (!s.editing || s.tool !== 'select' || !o) return;
     const n = TD ? 40 : e && e.shiftKey ? 10 : 1;                                // maze: one grid cell per key press
     const b = wb();
+    if (o === s.player && s.scrolls) return;                                     // a scrolling level's character start is fixed
     if (o === s.player) pReset(Phaser.Math.Clamp(TD ? cellC(s.player.x + dx * n) : s.player.x + dx * n, b.x + 20, b.x + b.w - 20), Phaser.Math.Clamp(TD ? cellC(s.player.y + dy * n) : s.player.y + dy * n, b.y + 24, gTop() - 24));
     else { o.x += dx * n; o.y += dy * n; gsnap(o); clampObj(o); place(o); }
     updateSel(); save();
@@ -712,20 +776,20 @@ export function createScene() {
       updateSel(); save();
     },
     screenRect(o) {                                                              // the object's box in page coordinates
-      const r = o === s.player ? rectOf(o) : { x: o.x, y: o.y, ...ext(o) }, c = s.game.canvas.getBoundingClientRect(), kk = c.width / s.scale.width, x = c.left + (r.x - cam.scrollX) * kk, y = c.top + (r.y - cam.scrollY) * kk; r.w *= kk; r.h *= kk;
+      const r = o === s.player ? rectOf(o) : { x: o.x, y: o.y, ...ext(o) }, c = s.game.canvas.getBoundingClientRect(), kk = c.width / s.VW, x = c.left + (r.x - cam.scrollX) * kk, y = c.top + (r.y - cam.scrollY) * kk; r.w *= kk; r.h *= kk;
       return { left: x - r.w / 2, right: x + r.w / 2, top: y - r.h / 2, bottom: y + r.h / 2, width: r.w };
     },
     restyle(o, v) {                                                              // switch skin / material / direction in place: position never changes
       if (!s.editing || !o) return;
-      if (o === s.player) { s.skin = v.skin; s.player.setTexture('hero' + s.skin); }
+      if (o === s.player) s.setSkin(v.skin);
       else if (o.kind === 'enemy') { o.skin = v.skin; o.spr.setTexture('enemy_' + o.type + '_' + o.skin); }
       else if (o.kind === 'ball') { o.btype = v.btype; o.spr.setTexture('ball_' + o.btype); place(o); }
       else if (o.kind === 'liquid') { o.tex = v.tex; o.spr.setTexture(v.tex); place(o); }
       else if (o.kind === 'collectable') { o.ctype = v.ctype; o.spr.setTexture('col_' + o.ctype); }
       else if (o.kind === 'spring') { o.ang = v.rot * 90; clampObj(o); place(o); }
       else if (o.kind === 'floor' || o.kind === 'wall' || o.kind === 'triangle') {
-        o.tex = v.tex; if (o.kind === 'triangle') o.spr.setFillStyle(fillOf(o)); else o.spr.setTexture(v.tex);
-        if (o.kind !== 'wall') { if (v.plain && o.grass) { o.grass.destroy(); o.grass = null; } else if (!v.plain && !o.grass && !TD) o.grass = s.add.rectangle(0, 0, 10, 6, 0x5bbf6a).setDepth(1); o.plain = !!v.plain; }
+        o.tex = v.tex; if (o.kind !== 'triangle') { if (o.spr.type === 'TileSprite' && isMat(v.tex)) o.spr.setTexture(matKey(v.tex)); else { o.spr.destroy(); o.spr = mkSpr(o); } }   // a slope is redrawn by place()
+        if (o.kind !== 'wall') { if (v.plain && o.grass) { o.grass.destroy(); o.grass = null; } else if (!v.plain && !o.grass && !TD) o.grass = s.add.tileSprite(0, 0, 10, 6, 'mat_grass').setTileScale(matScale()).setDepth(1); o.plain = !!v.plain; }
         place(o);
       }
       updateSel(); save();
@@ -744,7 +808,7 @@ export function createScene() {
     },
     addObject(kind, x, y, variant) {
       if (kind === 'player') {                                                   // there is only one character: this moves it here and changes its skin
-        s.skin = variant.skin; s.player.setTexture('hero' + s.skin);
+        s.setSkin(variant.skin);
         // changing the skin never moves the character: it stays exactly where it was
         if (!s.scrolls) { s.sel = s.player; updateSel(); }                        // (in scrolling levels the character can't be selected)
         save(); return;
@@ -755,7 +819,7 @@ export function createScene() {
     }
   };
   if (s.scrolls && !s.rec && !shared.curPub) {                                          // "screen 1 / 3" bar with buttons, shown while editing
-    const bar = mk('div', 'cscroll'), dots = mk('span', 'csdots'), lbl = mk('span'), W3 = () => (HZ ? s.scale.width : s.scale.height);
+    const bar = mk('div', 'cscroll'), dots = mk('span', 'csdots'), lbl = mk('span'), W3 = () => (HZ ? s.VW : s.VH);
     for (let i = 0; i < NS; i++) dots.appendChild(document.createElement('i'));
     const go = d => {                                                            // one screen at a time, snapping to screen edges
       const ax = HZ ? 'scrollX' : 'scrollY', size = W3(), b = wb(), lo = HZ ? b.x : b.y, hi = lo + (HZ ? b.w : b.h) - size;
@@ -774,6 +838,7 @@ export function createScene() {
       const b = wb(); prev.disabled = v <= (HZ ? b.x : b.y) + 1; next.disabled = v >= (HZ ? b.x + b.w : b.y + b.h) - size - 1;
     };
   }
+  s.padUi = !TD && touchScreen() ? addTouchPad(s) : null;                     // platformers on touch screens: d-pad and jump button
   if (!s.rec) shared.pscene = s;
   s.api.setEditing(s.rec ? false : shared.editState.on); s.api.setTool(s.rec ? 'select' : shared.editState.tool); s.t0 = null;
 }

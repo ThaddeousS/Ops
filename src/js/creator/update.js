@@ -1,12 +1,13 @@
 export function updateScene() {
   const s = this;
   if (s.scrollUi) s.scrollUi();
+  if (s.padUi) s.padUi();
   if (s.editing && s.scrolls && s.drag && s.drag.moved) {                        // dragging an object to the screen edge scrolls along
-    const pt = s.input.activePointer, E = 48, v = 12, W = s.scale.width, H = s.scale.height;
-    const d = s.hz ? (pt.x < E ? -v : pt.x > W - E ? v : 0) : (pt.y < E + 70 ? -v : pt.y > H - E ? v : 0);
+    const pt = s.input.activePointer, E = 48, v = 12, W = s.VW, H = s.VH, px = pt.x / s.K, py = pt.y / s.K;
+    const d = s.hz ? (px < E ? -v : px > W - E ? v : 0) : (py < E + 70 ? -v : py > H - E ? v : 0);
     if (d) { if (s.hz) s.scrollBy(d, 0); else s.scrollBy(0, d); s.dragTo(pt); }
   }
-  if (s.editing || s.finished) return;
+  if (s.editing || s.finished) { s.walkAnim(false); return; }
   if (s.tickEnemies) s.tickEnemies(s.time.now);
   if (s.t0 == null) s.t0 = s.time.now;                                           // the clock starts on the first frame
   if (s.onTick) { const all = s.level.filter(o => o.kind === 'collectable'); s.onTick(s.time.now - s.t0, all.filter(o => o.got).length, all.length, s.collectCounts(), all.reduce((n, x) => n + (x.got ? x.pts : 0), 0)); }
@@ -15,7 +16,7 @@ export function updateScene() {
     if (s.sinkT) { s.pv(0, 0); return; }
     const k = s.cursors, w = s.keys;
     let dx = (k.right.isDown || w.D.isDown ? 1 : 0) - (k.left.isDown || w.A.isDown ? 1 : 0), dy = (k.down.isDown || w.S.isDown ? 1 : 0) - (k.up.isDown || w.W.isDown ? 1 : 0);
-    if (s.steer && ptr.isDown && !dx && !dy) { const ex = ptr.x - p.x, ey = ptr.y - p.y; if (Math.hypot(ex, ey) > 14) { if (Math.abs(ex) > Math.abs(ey)) dx = Math.sign(ex); else dy = Math.sign(ey); } }
+    if (s.steer && ptr.isDown && !dx && !dy) { const ex = ptr.x / s.K - p.x, ey = ptr.y / s.K - p.y; if (Math.hypot(ex, ey) > 14) { if (Math.abs(ex) > Math.abs(ey)) dx = Math.sign(ex); else dy = Math.sign(ey); } }
     if (!dx && !dy && s.tap && now - s.tap.t < 160) { dx = s.tap.dx; dy = s.tap.dy; } if (s.tap && (dx || dy) && now - s.tap.t >= 160) s.tap = null;
     if (dx && !s.pdx) s.axis = 'x'; if (dy && !s.pdy) s.axis = 'y'; s.pdx = dx; s.pdy = dy;
     if (dx && dy) { if (s.axis === 'y') dx = 0; else dy = 0; }
@@ -33,20 +34,24 @@ export function updateScene() {
     }
     s.pv(0, 0);
     if (dx < 0) p.setFlipX(true); else if (dx > 0) p.setFlipX(false);
+    s.walkAnim(!!s.gm || !!(dx || dy));                                          // walk while stepping between cells
     return;
   }
-  const left = s.cursors.left.isDown || s.keys.A.isDown || (s.steer && ptr.isDown && ptr.x + s.cameras.main.scrollX < p.x - 14);
-  const right = s.cursors.right.isDown || s.keys.D.isDown || (s.steer && ptr.isDown && ptr.x + s.cameras.main.scrollX > p.x + 14);
+  const left = s.cursors.left.isDown || s.keys.A.isDown || (s.pad && s.pad.l);
+  const right = s.cursors.right.isDown || s.keys.D.isDown || (s.pad && s.pad.r);
   if (s.auto && s.hz) { if (now > s.launchUntil && (s.autoAt == null || now < s.autoAt)) s.pvx(0); }   // sideways auto levels: autoStep moves the character with the screen
   else if (now > s.launchUntil) {                                                // a sideways spring launch isn't cancelled by steering
     const sand = s.inSand(), tgt = (left ? -s.speed : right ? s.speed : 0) * (sand ? .6 : s.inLiquid() ? s.inLiquid().spd : 1), onIce = s.surface() === 'ice';
-    const vx = s.pb.velocity.x / (1 / 60);
+    const vx = s.vel(s.pb).x / (1 / 60);
     s.pvx(onIce ? vx + (tgt - vx) * (tgt ? .035 : .01) : tgt);                   // ice: slow to get going, slow to stop
   }
   if (!(s.auto && s.hz)) { if (left) p.setFlipX(true); else if (right) p.setFlipX(false); }
+  const vxNow = s.auto && s.hz ? 175 : Math.abs(s.vel(s.pb).x / (1 / 60)), grounded = s.feet();   // sideways auto levels: the screen moves at 175 px/s
+  s.walkAnim(grounded && vxNow > 30);                                            // walk cycle on the ground, standing frame in the air
+  p.anims.timeScale = Phaser.Math.Clamp(vxNow / 221, .5, 1.6);                  // legs keep pace with the speed
   const sand = s.inSand();
   const wet = s.inLiquid();
-  if (wet && s.pb.velocity.y > wet.sink / 60) s.pvy(wet.sink);                               // water: you drift down slowly, and tapping jump swims you up
-  if (sand && s.pb.velocity.y > 27 / 60) s.pvy(27);                              // sand: you sink through it slowly
+  if (wet && s.vel(s.pb).y > wet.sink / 60) s.pvy(wet.sink);                               // water: you drift down slowly, and tapping jump swims you up
+  if (sand && s.vel(s.pb).y > 27 / 60) s.pvy(27);                              // sand: you sink through it slowly
   if (now - s.jumpAt < 140 && (s.feet() || sand || wet)) { s.pvy(-Math.sqrt(2 * 1100 * s.jumpH) * (wet ? wet.jmp : sand ? .7 : 1)); s.jumpAt = -1e9; }   // (a weaker jump to climb out of sand)
 }
