@@ -1,5 +1,6 @@
 // Reviewing recorded runs that moderation held back: ones the nudity check wasn't sure about (score between
-// MOD_REVIEW and MOD_REJECT) and ones hidden after 3 reports. Also lifts a player's recording ban.
+// MOD_REVIEW and MOD_REJECT), ones where the speech check heard one bad word (fewer than MOD_LANG_REJECT), and
+// ones hidden after 3 reports. Also lifts a player's recording ban.
 //
 //   npm run server:review                          list held runs (with the video file to watch) and players with strikes
 //   npm run server:review -- --approve <id>        show it again
@@ -33,7 +34,7 @@ try {
     if (!list.length) console.log('Nothing waiting for review.');
     for (const r of list) {
       console.log(`${r.id}  ${r.username} - ${r.game} (${r.score}), ${r.visibility}, ${new Date(r.created).toLocaleString()}`);
-      console.log(`  held because: ${r.reason === 'reported' ? `${r.reports} reports (${r.report_reasons})` : `the nudity check wasn't sure (score ${r.mod_score})`}${r.reason !== 'reported' && r.reports ? `; also ${r.reports} reports (${r.report_reasons})` : ''}`);
+      console.log(`  held because: ${r.reason === 'reported' ? `${r.reports} reports (${r.report_reasons})` : r.reason === 'language' ? `the speech check heard a bad word: "${r.mod_heard}"` : `the nudity check wasn't sure (score ${r.mod_score})`}${r.reason !== 'reported' && r.reports ? `; also ${r.reports} reports (${r.report_reasons})` : ''}`);
       console.log(`  watch: ${db.videoPath(r)}`);
       console.log(`  then:  npm run server:review -- --approve ${r.id}   or   --reject ${r.id}`);
     }

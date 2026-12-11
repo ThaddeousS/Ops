@@ -15,6 +15,7 @@ const VERDICTS = {
   nude: { status: 'rejected', reason: 'nudity', score: 0.93, strike: true },
   flag: { status: 'review', reason: 'flagged', score: 0.4 },
   junk: { status: 'rejected', reason: 'unreadable', score: 0, strike: false },
+  swear: { status: 'review', reason: 'language', score: 0.01, heard: 'oh shit I fell' },
 };
 const stand = {
   async check(file) {
@@ -137,6 +138,18 @@ test('reports: friends-or-public viewers only, once each; three hide the run for
   assert.strictEqual(await video(ann, id), 200);
 });
 
+test('a run held for language keeps what was heard for the reviewer, never shown to players', async () => {
+  for (const r of (await mine(ben)).recordings) await call('DELETE', '/api/recordings/' + r.id, ben);   // free players keep 1
+  const id = (await upload(ben, 'swear')).body.recording.id;
+  await settle();
+  const own = (await mine(ben)).recordings.find((x) => x.id === id);
+  assert.deepStrictEqual([own.status, own.reason, own.mod_heard], ['review', 'language', undefined]);
+  assert.strictEqual(db.reviewList().find((x) => x.id === id).mod_heard, 'oh shit I fell');
+  assert.strictEqual(await video(ann, id), 404, 'hidden from others');
+  db.moderate(id, { status: 'approved', reason: null, score: 0 });          // a reviewer approves it: the transcript goes
+  assert.strictEqual(db.recording(id).mod_heard, null);
+});
+
 test('a stopped server picks up recordings still pending', async () => {
   for (const r of (await mine(ben)).recordings) await call('DELETE', '/api/recordings/' + r.id, ben);   // free players keep 1
   const id = (await upload(ben, 'ok', 'friends')).body.recording.id;
@@ -155,4 +168,24 @@ test('the real model: a sample clip passes, a broken file is unreadable', { time
   const junk = path.join(dataDir, 'junk.webm'); fs.writeFileSync(junk, WEBM('not really a video'));
   const bad = await m.check(junk);
   assert.deepStrictEqual([bad.status, bad.reason, bad.strike], ['rejected', 'unreadable', false]);
+});
+
+// speech clips made with Windows' text-to-speech over a sample run (test/fixtures):
+//   speech-clean  "Okay, here we go. Jump over the wall, grab the coin, and run to the finish line. Yes, I made it!"
+//   speech-curse  "Oh no, this level is shit. What the fuck, I keep falling in the water. Damn it."
+//   no-audio      a few seconds of a sample run with no sound track
+test('the real speech check: cursing is rejected with a strike, clean speech and no sound pass', { timeout: 300000 }, async () => {
+  const m = createModerator(), fx = (n) => path.join(__dirname, 'fixtures', n + '.webm');
+  const clean = await m.check(fx('speech-clean'));
+  assert.strictEqual(clean.status, 'approved', JSON.stringify(clean));
+  assert.match(clean.heard, /finish line/i);
+  const curse = await m.check(fx('speech-curse'));
+  assert.deepStrictEqual([curse.status, curse.reason, curse.strike], ['rejected', 'language', true], JSON.stringify(curse));
+  assert.ok(curse.badWords >= 2);
+  const silent = await m.check(fx('no-audio'));
+  assert.deepStrictEqual([silent.status, silent.heard], ['approved', null], JSON.stringify(silent));
+  // fewer than langRejectAt bad words: held for a person to look at, without a strike
+  const one = createModerator({ langRejectAt: 9 });
+  const held = await one.check(fx('speech-curse'));
+  assert.deepStrictEqual([held.status, held.reason, held.strike], ['review', 'language', undefined], JSON.stringify(held));
 });

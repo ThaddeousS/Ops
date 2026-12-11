@@ -30,6 +30,7 @@
     "webpack-cli": "^7.3.2"
   },
   "dependencies": {
+    "obscenity": "0.4.6",
     "phaser": "4.2.1"
   }
 }

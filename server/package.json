@@ -15,11 +15,13 @@
     "test": "node --disable-warning=ExperimentalWarning --test \"test/**/*.test.js\""
   },
   "dependencies": {
+    "@huggingface/transformers": "4.3.2",
     "@tensorflow/tfjs": "^4.22.0",
     "@tensorflow/tfjs-backend-wasm": "^4.22.0",
     "buffer": "^6.0.3",
     "express": "^5.3.0",
     "ffmpeg-static": "^5.3.0",
-    "nsfwjs": "^4.4.0"
+    "nsfwjs": "^4.4.0",
+    "obscenity": "0.4.6"
   }
 }

@@ -8,14 +8,28 @@
 //   approved  otherwise
 // A file ffmpeg can't read is rejected as "unreadable" (no strike: it's not the player's fault).
 //
-// The model loads once (about 5 s, on the first check); a 30 s video then takes about 2 s. Checks run one at a
-// time in the background (createQueue), so uploads answer at once with status "pending".
+// Then the speech: ffmpeg pulls the sound out as 16 kHz mono, Whisper (OpenAI's speech-to-text model, run locally
+// through transformers.js on ONNX Runtime; default onnx-community/whisper-base.en, 8-bit) writes down what was
+// said, and badwords.js counts cursing and slurs in it:
+//   rejected  langRejectAt (2) or more bad words: reason "language", a strike
+//   review    one bad word (Whisper can mishear game noise, so one alone isn't worth a strike)
+// Runs with no sound track, or only near silence, skip this step. The worse of the two verdicts wins.
+// The Whisper model (about 80 MB) is downloaded from Hugging Face once, into modelDir; after that it runs offline.
+//
+// The models load once (about 5 s for the image model and 3 s for Whisper, on the first check); a 30 s video then
+// takes about 2 s for the frames and 1 to 3 s for the speech. Checks run one at a time in the background
+// (createQueue), so uploads answer at once with status "pending".
 const { spawn } = require('child_process');
 const fs = require('fs');
+const path = require('path');
+const { badWordCount } = require('./badwords');
 
 const SIZE = 224;
+const RANK = { approved: 0, review: 1, rejected: 2 };
 
-function createModerator({ rejectAt = 0.6, reviewAt = 0.3, sexyAt = 0.85, fps = 1, maxFrames = 40 } = {}) {
+function createModerator({ rejectAt = 0.6, reviewAt = 0.3, sexyAt = 0.85, fps = 1, maxFrames = 40,
+  audio = true, whisperModel = 'onnx-community/whisper-base.en', modelDir = path.join(__dirname, '..', 'data', 'models'),
+  langRejectAt = 2, maxSeconds = 60, silence = 0.02 } = {}) {
   let loading = null;
   const model = () => loading || (loading = (async () => {
     const tf = require('@tensorflow/tfjs');
@@ -40,7 +54,54 @@ function createModerator({ rejectAt = 0.6, reviewAt = 0.3, sexyAt = 0.85, fps = 
     });
   });
 
+  // speech to text
+  let whisper = null;
+  const listener = () => whisper || (whisper = (async () => {
+    const t = require('@huggingface/transformers');
+    t.env.cacheDir = modelDir;
+    return t.pipeline('automatic-speech-recognition', whisperModel, { dtype: 'q8' });
+  })().catch((e) => { whisper = null; throw e; }));
+
+  // the sound as 16 kHz mono samples (at most maxSeconds); empty when the video has no sound track
+  const sound = (file) => new Promise((resolve, reject) => {
+    const ffmpeg = require('ffmpeg-static');
+    const p = spawn(ffmpeg, ['-v', 'error', '-i', file, '-vn', '-ac', '1', '-ar', '16000', '-t', String(maxSeconds), '-f', 'f32le', 'pipe:1']);
+    const out = [];
+    p.stdout.on('data', (c) => out.push(c)); p.stderr.resume();
+    p.on('error', reject);
+    p.on('close', () => {
+      const buf = Buffer.concat(out), n = Math.floor(buf.length / 4), pcm = new Float32Array(n);
+      for (let i = 0; i < n; i++) pcm[i] = buf.readFloatLE(i * 4);
+      resolve(pcm);
+    });
+  });
+
+  // what was said, and how many bad words; null when there's nothing to listen to
+  async function listen(file) {
+    const pcm = await sound(file);
+    let peak = 0; for (let i = 0; i < pcm.length; i++) { const v = Math.abs(pcm[i]); if (v > peak) peak = v; }
+    if (pcm.length < 8000 || peak < silence) return null;                   // under half a second, or silent
+    const asr = await listener();
+    const { text } = await asr(pcm, { chunk_length_s: 30, stride_length_s: 5 });
+    const said = String(text || '').trim();
+    return { text: said, bad: badWordCount(said) };
+  }
+  function byLanguage(heard) {
+    if (!heard || !heard.bad) return null;
+    if (heard.bad >= langRejectAt) return { status: 'rejected', reason: 'language', strike: true };
+    return { status: 'review', reason: 'language' };
+  }
+
   async function check(file) {
+    const v = await look(file);
+    if (!audio || v.status === 'rejected') return v;
+    const heard = await listen(file);
+    const lang = byLanguage(heard);
+    const out = { ...v, heard: heard ? heard.text : null, badWords: heard ? heard.bad : 0 };
+    return lang && RANK[lang.status] > RANK[v.status] ? { ...out, ...lang } : out;
+  }
+
+  async function look(file) {
     if (!fs.existsSync(file)) return { status: 'rejected', reason: 'unreadable', score: 0, strike: false };
     const { tf, m } = await model();
     let list;
@@ -60,7 +121,7 @@ function createModerator({ rejectAt = 0.6, reviewAt = 0.3, sexyAt = 0.85, fps = 
     if (worst >= reviewAt) return { status: 'review', reason: 'flagged', score, frames: list.length };
     return { status: 'approved', reason: null, score, frames: list.length };
   }
-  return { check, warm: () => model().then(() => true) };
+  return { check, listen, warm: () => Promise.all([model(), audio && listener()]).then(() => true) };
 }
 
 // Checks pending recordings one at a time. moderator: { check(file) } (createModerator, or a stand-in in tests).
@@ -78,7 +139,8 @@ function createQueue({ db, moderator, retryMs = 60e3, log = console }) {
       try {
         const v = await moderator.check(db.videoPath(rec));
         const after = db.moderate(id, v);
-        if (v.status !== 'approved') log.warn(`Recording ${id} by ${after.owner}: ${v.status} (${v.reason}, score ${v.score})` + (after.banned ? ' - recording is now turned off for this player' : after.strikes ? ` - strike ${after.strikes}` : ''));
+        if (v.status !== 'approved') log.warn(`Recording ${id} by ${after.owner}: ${v.status} (${v.reason}, score ${v.score})` + (after.banned ? ' - recording is now turned off for this player' : after.strikes ? ` - strike ${after.strikes}` : '')
+          + (v.reason === 'language' ? ` - heard: "${v.heard}"` : ''));
       } catch (e) {
         log.error(`Moderation of ${id} failed, will retry:`, e.message);
         clearTimeout(retryTimer); retryTimer = setTimeout(() => add(id), retryMs);

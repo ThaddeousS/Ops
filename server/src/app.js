@@ -10,6 +10,7 @@ const express = require('express');
 const { LISTS } = require('./db');
 const { hashPassword, verifyPassword, dummyVerify, createLimiter } = require('./auth');
 const { checkScore } = require('./scores');
+const { hasBadWords } = require('./badwords');
 const { createQueue } = require('./moderation');
 const { STRIKES_TO_BAN } = require('./db');
 
@@ -231,6 +232,13 @@ function createApp({ db, staticDir, corsOrigin = '*', bodyLimit = '2mb', videoLi
   });
   app.delete('/api/recordings/:id', needUser, (req, res) => res.sendStatus(db.deleteRecording(req.player.id, req.params.id) ? 204 : 404));
 
+  // is this name fine for a published level? {name} -> {ok}; false when it has cursing or slurs (badwords.js)
+  app.post('/api/check-name', (req, res) => {
+    const name = req.body && req.body.name;
+    if (typeof name !== 'string' || name.length > 100) return fail(res, 400, 'name must be a string');
+    res.json({ ok: !hasBadWords(name) });
+  });
+
   /* ---- level records: /api/drafts and /api/published */
   const listOf = (req, res) => {
     if (!LISTS.includes(req.params.list)) { fail(res, 404, 'unknown list'); return null; }
@@ -245,6 +253,7 @@ function createApp({ db, staticDir, corsOrigin = '*', bodyLimit = '2mb', videoLi
     const rec = req.body, id = req.params.id;
     if (!REC_RE.test(id)) return fail(res, 400, 'invalid id');
     if (!rec || typeof rec !== 'object' || rec.id !== id || !Array.isArray(rec.level)) return fail(res, 400, 'body must be a level record with a matching id');
+    if (list === 'published' && hasBadWords(rec.name)) return fail(res, 400, 'That name isn\u2019t allowed', { code: 'bad_name', field: 'name' });
     db.putRecord(req.player.id, list, rec);
     res.sendStatus(204);
   });
@@ -257,7 +266,7 @@ function createApp({ db, staticDir, corsOrigin = '*', bodyLimit = '2mb', videoLi
   app.post('/api/import', (req, res) => {
     const b = req.body || {};
     const data = { kv: b.kv && typeof b.kv === 'object' && !Array.isArray(b.kv) ? b.kv : {} };
-    for (const l of LISTS) data[l] = Array.isArray(b[l]) ? b[l].filter((r) => r && typeof r === 'object' && REC_RE.test(r.id || '')) : [];
+    for (const l of LISTS) data[l] = Array.isArray(b[l]) ? b[l].filter((r) => r && typeof r === 'object' && REC_RE.test(r.id || '') && !(l === 'published' && hasBadWords(r.name))) : [];
     const done = db.importAll(req.player.id, data);
     res.status(done ? 200 : 409).json({ imported: done });
   });

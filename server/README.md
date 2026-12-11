@@ -36,6 +36,9 @@ To try it on a phone on the same network, open `http://<this-PC's-IP>:3000`. It 
 | `MODERATION` | on | `off` approves recorded runs without the nudity check (see Moderation) |
 | `MOD_REJECT` | `0.6` | nudity score (0 to 1) at which a recording is rejected |
 | `MOD_REVIEW` | `0.3` | score at which it's held for a person to look at |
+| `MOD_AUDIO` | on | `off` skips the speech check (Whisper) |
+| `MOD_LANG_REJECT` | `2` | bad words heard in a run's speech at which it's rejected; fewer (but at least 1) hold it for review |
+| `WHISPER_MODEL` | `onnx-community/whisper-base.en` | Hugging Face id of the Whisper model (ONNX); e.g. `onnx-community/whisper-small.en` is more accurate but about 3 times slower |
 
 ## Players, guests and accounts
 
@@ -66,7 +69,8 @@ Every route except `/api/health` and `/api/auth/login` needs either `X-Player-Id
 | `PUT /api/kv/:key` | `{value}` | 204. Small values: a best score (key = game name or metric key), `runs:<game>`, `last:<game>`, `react:<game>`, `comments:<game>`. A `null` value deletes the key |
 | `DELETE /api/kv/:key` | | 204 |
 | `GET /api/drafts`, `GET /api/published` | | level records, newest first |
-| `PUT /api/drafts/:id`, `PUT /api/published/:id` | level record (`id` must match, and it needs a `level` array) | 204. Inserts or replaces it and moves it to the front. Each list keeps at most 30 records |
+| `PUT /api/drafts/:id`, `PUT /api/published/:id` | level record (`id` must match, and it needs a `level` array) | 204. Inserts or replaces it and moves it to the front. Each list keeps at most 30 records. A published record whose `name` has cursing or slurs gets 400 `bad_name` (`src/badwords.js`) |
+| `POST /api/check-name` | `{name}` | `{ok}`: false when the name has cursing or slurs. The creator's name dialog asks this before it enables Publish |
 | `DELETE /api/drafts/:id`, `DELETE /api/published/:id` | | 204, or 404 |
 | `POST /api/import` | `{kv, drafts, published}` | 200, or 409 if the player already has data. A one-time move of a browser's old localStorage data |
 
@@ -113,22 +117,23 @@ Every route except `/api/health` and `/api/auth/login` needs either `X-Player-Id
 | `boards` | each leaderboard and its direction |
 | `scores` | the best score per player per board |
 | `friendships` | requester, addressee, `pending` or `accepted` |
-| `recordings` | recorded runs: owner, game, score text, duration, file type and size, visibility (`private`, `friends`, `public`), moderation `status`, `reason` and `mod_score`. The videos themselves are files in `DATA_DIR/videos/<id>.webm` (or `.mp4`), not in the database; deleting a recording or a player deletes the files |
+| `recordings` | recorded runs: owner, game, score text, duration, file type and size, visibility (`private`, `friends`, `public`), moderation `status`, `reason`, `mod_score` and `mod_heard` (the speech check's transcript, only for runs it held or rejected). The videos themselves are files in `DATA_DIR/videos/<id>.webm` (or `.mp4`), not in the database; deleting a recording or a player deletes the files |
 | `reports` | one row per player per reported recording, with the reason |
 
 `players` also has `strikes` (recordings rejected by moderation) and `rec_banned` (set at 3 strikes; the account can't record any more).
 
 ## Moderation
 
-Every recorded run is checked for nudity on this server before anyone else can see it (`src/moderation.js`). Nothing is sent to an outside service.
+Every recorded run is checked for nudity and bad language on this server before anyone else can see it (`src/moderation.js`). Nothing is sent to an outside service. (The Whisper model is downloaded once from Hugging Face into `DATA_DIR/models`; no player data goes with it.)
 
 - **How:** ffmpeg (`ffmpeg-static`) takes one frame per second (at most 40), and the open-source NSFWJS model (`nsfwjs`, MobileNetV2, on TensorFlow.js with the WebAssembly backend) scores each one. The model loads once at startup, in about 5 seconds ("moderation: ready" in the console); a 30 s run takes about 2 seconds to check. Runs are checked one at a time in the order they arrive. Pending ones left by a restart are checked when the server starts again. If the check itself fails, it's retried a minute later.
 - **Outcome:** a frame's score is Porn + Hentai. Any frame at `MOD_REJECT` (0.6) or more, or 2 frames scored 0.85 or more as "Sexy", rejects the run: its video file is deleted and the owner gets a strike. A score at `MOD_REVIEW` (0.3) or more holds it as `review` (only the owner sees it). Below that it's `approved`. A file ffmpeg can't read is rejected without a strike.
+- **Speech:** if the run wasn't already rejected for nudity, ffmpeg takes its sound (16 kHz mono, at most 60 s) and Whisper (`@huggingface/transformers`, `whisper-base.en` 8-bit on ONNX Runtime, about 80 MB, loads in about 3 s) writes down what was said; `src/badwords.js` (the same check as level names) counts cursing and slurs. `MOD_LANG_REJECT` (2) or more rejects it with a strike (reason `language`); one holds it as `review`, since Whisper can mishear game noise. Runs with no sound track or near silence skip this. A 30 s run takes about 1 to 3 s. For held and rejected runs the transcript is kept in `recordings.mod_heard` (only for reviewers; never sent to players) and printed in the server log.
 - **Strikes:** 3 rejections set `players.rec_banned`. The account (`GET /api/me` gives `strikes` and `canRecord`) can't upload recordings any more (`403 recording_banned`), and the app says why when Recorded play is tapped.
 - **Reports:** players can report a run from Watch runs or from a friend's profile. 3 reports hide it for review.
 - **Review script:** `npm run server:review` lists runs held for review and players with strikes. `-- --approve <id>` publishes a held run, `-- --reject <id>` rejects it (with a strike), `-- --unban <username>` clears a player's strikes. It works while the server is running.
-- **Limits:** the model catches nudity, not violence or other harm, and it makes mistakes both ways; reports and the review script cover the rest. Tune it with `MOD_REJECT` / `MOD_REVIEW`.
-- **Size:** these packages add about 400 MB to `node_modules` (TensorFlow.js about 290 MB, ffmpeg 80 MB, the model 40 MB). With `MODERATION=off` they aren't loaded and runs are approved at once.
+- **Limits:** the models catch nudity and spoken English bad words, not violence, other languages or other harm, and it makes mistakes both ways; reports and the review script cover the rest. Tune it with `MOD_REJECT` / `MOD_REVIEW` / `MOD_LANG_REJECT`.
+- **Size:** these packages add about 700 MB to `node_modules` (TensorFlow.js about 290 MB, ONNX Runtime for Whisper about 290 MB, ffmpeg 80 MB, the NSFW model 40 MB), plus the Whisper model, about 76 MB in `DATA_DIR/models`. With `MODERATION=off` they aren't loaded and runs are approved at once; `MOD_AUDIO=off` leaves out Whisper only.
 
 If the old JSON-file storage (`DATA_DIR/players/*.json`) exists, it's imported once at startup and the folder is renamed to `players.migrated`. All database access goes through `createDb()`, so moving to Postgres later means writing another module with the same methods.
 

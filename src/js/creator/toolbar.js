@@ -2,6 +2,8 @@ import { shared } from '../state.js';
 import { GAMES } from '../games/index.js';
 import { mk } from '../feed.js';
 import { toast } from '../home/helpers.js';
+import { hasBadWords } from '../badwords.js';
+import { api, storeMode } from '../store.js';
 import { getPubs, savePub } from '../storage.js';
 import { createView, show } from '../view.js';
 import { ADDABLE, BALLS, COLLECTS, ENEMIES, ENEMY_SKINS, LIQUIDS, MATS, MAZE_ENEMIES, OBJECTIVES, SKINS, SPRING_DIRS, liquidH, mazeNow, preview, pvIcon, sizesOf, triH } from './data.js';
@@ -351,13 +353,42 @@ export function buildToolbar(hint, playHint) {
   const ninput = mk('input', 'cname'); ninput.type = 'text'; ninput.maxLength = 30; ninput.placeholder = 'e.g. Coin Canyon'; ninput.setAttribute('aria-label', 'Minigame name'); ninput.autocomplete = 'off';
   ninput.addEventListener('keydown', e => e.stopPropagation());                                // so the game and feed shortcuts never swallow typing (key-ups still reach the game)
   const nerr = mk('div', 'cerr'), nbtns = mk('div', 'cwbtns');
+  const nrow = mk('div', 'cnrow'), nstat = mk('span', 'cnstat'); nstat.setAttribute('role', 'img');   // green tick / red cross once the name is checked
+  nrow.append(ninput, nstat);
   const nok = mk('button', 'cwb main', 'Publish'), ncancel = mk('button', 'cwb', 'Don\u2019t publish'); nok.type = ncancel.type = 'button';
-  nbtns.append(nok, ncancel); ncard.append(nt, np, ninput, nerr, nbtns); nameDlg.appendChild(ncard); createView.appendChild(nameDlg);
+  nbtns.append(nok, ncancel); ncard.append(nt, np, nrow, nerr, nbtns); nameDlg.appendChild(ncard); createView.appendChild(nameDlg);
   const resume = () => { nameDlg.hidden = true; if (shared.pscene) shared.pscene.api.restart(); };
+  // The name is checked (empty, taken, bad words) whenever it changes; Publish stays off until the check passes.
+  // In server mode the server has the last word (POST /api/check-name); if it can't be reached in time the page's own check stands.
+  let checkSeq = 0, checkT = 0, okName = null;
+  const setStat = (st, msg) => {
+    nstat.className = 'cnstat' + (st ? ' ' + st : '');
+    nstat.innerHTML = st === 'ok' ? '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : st === 'bad' ? '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>' : '';   // static trusted markup
+    nstat.setAttribute('aria-label', st === 'ok' ? 'Name is OK' : st === 'bad' ? 'Name not allowed' : st === 'busy' ? 'Checking name' : '');
+    nerr.textContent = msg || '';
+  };
+  const checkName = async () => {
+    const seq = ++checkSeq, v = ninput.value.trim();
+    okName = null; nok.disabled = true; setStat('busy');
+    let msg = '';
+    if (!v) msg = 'Give your minigame a name.';
+    else if (GAMES.some(g => g.name.toLowerCase() === v.toLowerCase() && g.pubId !== (pending && pending.id))) msg = 'There\u2019s already a minigame with that name. Try another.';
+    else {
+      let ok = !hasBadWords(v);
+      if (ok && storeMode() === 'server') {
+        try { ok = await Promise.race([api('POST', '/check-name', { name: v }).then(r => !!(r && r.ok)), new Promise(r => setTimeout(() => r(ok), 4000))]); }
+        catch (e) { if (e.status === 400) ok = false; }                                   // unreachable: keep the page's own answer
+      }
+      if (!ok) msg = 'That name has words that aren\u2019t allowed. Try another.';
+    }
+    if (seq !== checkSeq) return;                                                         // the name changed while checking
+    if (msg) setStat('bad', msg);
+    else { okName = v; setStat('ok'); nok.disabled = false; }
+  };
+  ninput.addEventListener('input', () => { clearTimeout(checkT); ++checkSeq; okName = null; nok.disabled = true; setStat('busy'); checkT = setTimeout(checkName, 300); });
   const submitName = () => {
     const v = ninput.value.trim();
-    if (!v) { nerr.textContent = 'Give your minigame a name.'; return; }
-    if (GAMES.some(g => g.name.toLowerCase() === v.toLowerCase() && g.pubId !== (pending && pending.id))) { nerr.textContent = 'There\u2019s already a minigame with that name. Try another.'; return; }
+    if (nok.disabled || okName !== v) return;                                             // still checking, or the check failed
     savePub({ ...pending, name: v }); pending = null; resume();
     toast('Published as \u201c' + v + '\u201d! It\u2019s in the swipe feed and on your home screen.');
   };
@@ -370,7 +401,7 @@ export function buildToolbar(hint, playHint) {
     const old = pending && getPubs().find(x => x.id === pending.id);
     let n = getPubs().length + 1, def = old ? old.name : 'My level ' + n;
     while (!old && GAMES.some(g => g.name.toLowerCase() === def.toLowerCase())) def = 'My level ' + (++n);
-    ninput.value = def; nerr.textContent = ''; nameDlg.hidden = false; setTimeout(() => { ninput.focus(); ninput.select(); }, 50);
+    ninput.value = def; nameDlg.hidden = false; checkName(); setTimeout(() => { ninput.focus(); ninput.select(); }, 50);
   };
   pubBtn.addEventListener('click', () => {
     if (!shared.pscene) return;

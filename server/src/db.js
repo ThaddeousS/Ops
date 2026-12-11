@@ -113,6 +113,7 @@ function createDb(dataDir) {
   addColumn('recordings', 'status', "TEXT NOT NULL DEFAULT 'approved' CHECK (status IN ('pending', 'review', 'approved', 'rejected'))");
   addColumn('recordings', 'reason', 'TEXT');          // why it was rejected or held: nudity, flagged, reported, unreadable, removed
   addColumn('recordings', 'mod_score', 'REAL');       // the worst frame's score from the classifier, 0..1
+  addColumn('recordings', 'mod_heard', 'TEXT');       // what the speech check heard, kept only when it held the run for language (for reviewers)
   db.exec('CREATE INDEX IF NOT EXISTS recordings_by_time ON recordings (visibility, created)');
 
   const q = {};
@@ -152,6 +153,7 @@ function createDb(dataDir) {
   prep('recNew', 'INSERT INTO recordings (id, player_id, game, score, duration, mime, size, created, visibility) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
   prep('recVis', 'UPDATE recordings SET visibility = ? WHERE id = ? AND player_id = ?');
   prep('recMod', 'UPDATE recordings SET status = ?, reason = ?, mod_score = ? WHERE id = ?');
+  prep('recHeard', 'UPDATE recordings SET mod_heard = ? WHERE id = ?');
   prep('strike', 'UPDATE players SET strikes = strikes + 1, rec_banned = CASE WHEN strikes + 1 >= ' + STRIKES_TO_BAN + ' THEN 1 ELSE rec_banned END WHERE id = ?');
   prep('reportAdd', 'INSERT OR IGNORE INTO reports (recording_id, reporter_id, reason, created) VALUES (?, ?, ?, ?)');
   prep('reportCount', 'SELECT COUNT(*) AS n FROM reports WHERE recording_id = ?');
@@ -231,10 +233,11 @@ function createDb(dataDir) {
     ensureGuest,
     touch(id, at = Date.now()) { q.touch.run(at, id); },
     // moderation results. Rejected: the video is deleted, and the owner gets a strike unless it wasn't their fault
-    moderate(recId, { status, reason = null, score = null, strike = status === 'rejected' }) {
+    moderate(recId, { status, reason = null, score = null, strike = status === 'rejected', heard = null }) {
       const r = q.recGet.get(recId);
       if (!r) return { owner: null };
       q.recMod.run(status, reason, score, recId);
+      if (reason === 'language' || status === 'approved') q.recHeard.run(reason === 'language' ? String(heard || '').slice(0, 2000) : null, recId);
       if (status === 'rejected') { unlink(videoPath(r)); if (strike) q.strike.run(r.player_id); }
       const p = q.player.get(r.player_id) || {};
       return { owner: p.username || p.id, strikes: p.strikes || 0, banned: p.rec_banned === 1 };

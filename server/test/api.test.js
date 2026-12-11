@@ -81,6 +81,16 @@ test('players are separate; published list works', async () => {
   assert.deepStrictEqual(p.published, []);
 });
 
+test('level names with cursing or slurs are refused', async () => {
+  const check = async (name) => (await (await call('POST', '/api/check-name', { body: { name } })).json()).ok;
+  assert.deepStrictEqual([await check('Coin Canyon'), await check('sh1t run'), await check('F u c k'), await check('Damn it')], [true, false, false, false]);
+  assert.strictEqual((await call('POST', '/api/check-name', { body: {} })).status, 400);
+  const r = await call('PUT', '/api/published/b1', { body: rec('b1', { name: 'fuuuck' }) });
+  assert.strictEqual(r.status, 400);
+  assert.strictEqual((await r.json()).code, 'bad_name');
+  assert.strictEqual((await call('PUT', '/api/drafts/b1', { body: rec('b1', { name: 'fuuuck' }) })).status, 204);   // drafts stay private
+});
+
 test('import only fills an empty player', async () => {
   const R = 'player_test_0003';
   const body = { kv: { 'runs:Flap': 2 }, drafts: [rec('d1')], published: [rec('p9')] };

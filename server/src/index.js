@@ -19,13 +19,16 @@ const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(__dirname, '..',
 const STATIC_DIR = process.env.STATIC_DIR === '' ? null : path.resolve(process.env.STATIC_DIR || path.join(__dirname, '..', '..', 'dist'));
 
 const db = createDb(DATA_DIR);
-// recorded runs are checked for nudity on this server before others can see them (MODERATION=off approves them unchecked)
+// recorded runs are checked for nudity and bad language on this server before others can see them
+// (MODERATION=off approves them unchecked; MOD_AUDIO=off skips the speech check)
 const moderation = process.env.MODERATION === 'off' ? null : createModerator({
   rejectAt: Number(process.env.MOD_REJECT) || undefined, reviewAt: Number(process.env.MOD_REVIEW) || undefined,
+  audio: process.env.MOD_AUDIO !== 'off', whisperModel: process.env.WHISPER_MODEL || undefined,
+  langRejectAt: Number(process.env.MOD_LANG_REJECT) || undefined, modelDir: path.join(DATA_DIR, 'models'),
 });
 if (!moderation) console.warn('MODERATION=off: recorded runs are published without being checked.');
 const app = createApp({ db, staticDir: STATIC_DIR, corsOrigin: process.env.CORS_ORIGIN || '*', moderator: moderation });
-if (moderation) moderation.warm().then(() => console.log('  moderation: ready (self-hosted NSFW check of recorded runs)'), (e) => console.error('  moderation: the model failed to load:', e.message));
+if (moderation) moderation.warm().then(() => console.log('  moderation: ready (self-hosted nudity' + (process.env.MOD_AUDIO !== 'off' ? ' and speech' : '') + ' check of recorded runs)'), (e) => console.error('  moderation: the model failed to load:', e.message));
 
 // (Express 5 calls this callback with the error when listening fails.)
 const server = app.listen(PORT, HOST, (err) => {

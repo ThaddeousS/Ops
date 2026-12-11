@@ -405,7 +405,7 @@ const STATUS = {
   rejected: { cls: 'bad', text: 'Rejected' },
 };
 const statusText = rec => rec.status === 'review' && rec.reason === 'reported' ? 'Hidden after reports: under review'
-  : rec.status === 'rejected' ? (rec.reason === 'nudity' ? 'Rejected: nudity detected' : rec.reason === 'unreadable' ? 'Rejected: the video couldn\u2019t be read' : 'Rejected by a reviewer')
+  : rec.status === 'rejected' ? (rec.reason === 'nudity' ? 'Rejected: nudity detected' : rec.reason === 'language' ? 'Rejected: bad language' : rec.reason === 'unreadable' ? 'Rejected: the video couldn\u2019t be read' : 'Rejected by a reviewer')
   : (STATUS[rec.status] || STATUS.approved).text;
 const banText = max => 'Recording is turned off for your account: ' + max + ' of your runs were removed by moderation.';
 let recBanned = false;                                // learned from the server (the account at startup may be older)
@@ -434,9 +434,9 @@ export function recordingsSection(p) {
       return;
     }
     recs.forEach(rec => {
-      const row = mk('div', 'rrow' + (rec.status === 'rejected' ? ' gone' : '')), open = mk('button', 'rmain'); open.type = 'button';
+      const row = mk('div', 'rrow' + (own ? ' own' : '') + (rec.status === 'rejected' ? ' gone' : '')), open = mk('button', 'rmain'); open.type = 'button';
       const txt = recText(rec, own);
-      if (own) { const s = STATUS[rec.status] || STATUS.approved; txt.appendChild(mk('span', 'rstatus ' + s.cls, statusText(rec))); }
+      if (own) { const s = STATUS[rec.status] || STATUS.approved; row.appendChild(mk('span', 'rstatus ' + s.cls, statusText(rec))); }   // bottom left of the card
       open.append(thumb(rec), txt);
       if (rec.status === 'rejected') open.disabled = true;                       // its video was deleted
       else open.addEventListener('click', () => playRecording(rec, own ? 'You' : p.username, own));
