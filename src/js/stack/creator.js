@@ -1,7 +1,7 @@
 // The Stack creator (view 'stack', #build-stack / #edit-<id>; a published one, #game-<id>, just plays). The same
 // page as the Pictured and Match creators (puzzshell.js): a preview, then the speed of the sliding blocks, the
 // starting width, the block colours and how many of them the blocks rotate through, and (Premium) a picture per
-// colour (pictured/faces.js, as in Match). Test play; Publish after stacking PUB_FLOORS floors once. Saved as a draft
+// colour (pictured/faces.js, as in Match). Test play; Publish after one run, however it ends (anyRun). Saved as a draft
 // on every change.
 import { shared } from '../state.js';
 import { mk } from '../feed.js';
@@ -10,7 +10,6 @@ import { puzzleShell, stopShell, pbtn } from '../puzzshell.js';
 import { imageFaces } from '../pictured/faces.js';
 import { COUNT, PALETTES, SPEEDS, WIDTHS, blockColour, paletteOf, playStack, stackSvg, tidyStack } from './engine.js';
 
-export const PUB_FLOORS = 5;
 const floors = n => n + (n === 1 ? ' floor' : ' floors');
 export const stopStack = () => stopShell('stkview');
 
@@ -22,11 +21,10 @@ export function startStack() {
     rec, cls: 'stkview', startText: '0 floors',
     play: (stage, r, cbs) => playStack(stage, r, { keys: true, onStart: cbs.onStart, onScore: n => cbs.onScore(floors(n)), onOver: n => cbs.onWin(n) }),
     winTitle: n => floors(n) + '!', winText: n => n > 12 ? 'Skyscraper!' : 'How high can you go?',
-    verifyOk: n => n >= PUB_FLOORS, verifyMsg: n => 'Stack at least ' + PUB_FLOORS + ' floors to publish it. You made ' + floors(n) + '.',
     playMsg: () => matchMedia('(hover:none)').matches ? 'Tap to drop the block' : 'Click or press Space to drop the block',
     title: 'Make a Stack game', sub: 'Pick how fast the blocks slide, how wide the tower starts and the colours of the blocks. Players tap to drop each block on the one below; the overhang is sliced off, and a miss ends the run.',
-    askText: 'You have to play your game before it can be published. Stack at least ' + PUB_FLOORS + ' floors to publish it.',
-    notPub: 'Not published. Stack ' + PUB_FLOORS + ' floors to publish your game.', unchanged: 'Not published. Your game is unchanged.',
+    anyRun: true, askText: 'Play your game once before you publish it. There\u2019s no winning: however the run ends, you can publish it after.',
+    notPub: 'Not published. Play your game once to publish it.', unchanged: 'Not published. Your game is unchanged.',
     namePh: 'e.g. Sky Tower', defName: 'My stack'
   });
   if (!sh) return;

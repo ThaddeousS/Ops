@@ -1,7 +1,7 @@
 // The Target creator (view 'target', #build-target / #edit-<id>; a published one, #game-<id>, just plays). The same
 // page as the Stack creator (puzzshell.js): a preview, the speed and size of the targets, the target to tap (a
 // colour), how many wrong kinds there are and their colours, and (Premium) a picture per kind (pictured/faces.js:
-// slot 0 is the target to tap, 1.. the wrong ones). Test play; Publish after PUB_HITS hits in one run. Saved as a
+// slot 0 is the target to tap, 1.. the wrong ones). Test play; Publish after one run, however it ends (anyRun). Saved as a
 // draft on every change.
 import { shared } from '../state.js';
 import { mk } from '../feed.js';
@@ -10,7 +10,6 @@ import { puzzleShell, stopShell, pbtn } from '../puzzshell.js';
 import { imageFaces } from '../pictured/faces.js';
 import { COLOURS, SIZES, SPEEDS, STRIKES, WRONG, aimText, kindCol, kindImg, playTarget, targetIconSvg, targetSvg, tidyTarget } from './engine.js';
 
-export const PUB_HITS = 8;
 const hitsTxt = n => n + (n === 1 ? ' hit' : ' hits');
 export const stopTarget = () => stopShell('tgview');
 
@@ -22,11 +21,10 @@ export function startTarget() {
     rec, cls: 'tgview', startText: '0 hits',
     play: (stage, r, cbs) => playTarget(stage, r, { onStart: cbs.onStart, onScore: n => cbs.onScore(hitsTxt(n)), onStrike: n => cbs.onFail('Strike ' + n + ' of ' + STRIKES), onOver: n => cbs.onWin(n) }),
     winTitle: n => hitsTxt(n) + '!', winText: n => n >= 40 ? 'Sharpshooter!' : 'How many can you hit?',
-    verifyOk: n => n >= PUB_HITS, verifyMsg: n => 'Hit at least ' + PUB_HITS + ' targets to publish it. You made ' + hitsTxt(n) + '.',
     playMsg: () => 'Tap only ' + aimText(rec),
     title: 'Make a Target game', sub: 'Pick the target players must tap, the wrong targets that give a strike, and how fast and big they are. A right target that gets away is a strike too; ' + STRIKES + ' strikes end the run.',
-    askText: 'You have to play your game before it can be published. Hit at least ' + PUB_HITS + ' targets in one run to publish it.',
-    notPub: 'Not published. Hit ' + PUB_HITS + ' targets to publish your game.', unchanged: 'Not published. Your game is unchanged.',
+    anyRun: true, askText: 'Play your game once before you publish it. There\u2019s no winning: however the run ends, you can publish it after.',
+    notPub: 'Not published. Play your game once to publish it.', unchanged: 'Not published. Your game is unchanged.',
     namePh: 'e.g. Red Alert', defName: 'My targets'
   });
   if (!sh) return;

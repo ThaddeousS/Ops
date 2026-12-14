@@ -24,8 +24,9 @@ export function stopShell(...classes) {
 // (cbs: onStart, onTick(ms), onWin(ms), onFail(msg)), winTitle, winText(ms), playMsg (shown while playing),
 // title, sub (editor heading and intro), askText (why it must be solved first), namePh (name placeholder),
 // defName ('My puzzle'). For a scored game (Stack): startText (the bar's text at the start, instead of 0.0s), cbs.onScore(text)
-// sets the bar, winTitle may be a function of the result, and verifyOk(result) says whether a run counts for publishing
-// (if not, the dialog says verifyMsg and offers another try). Returns null for a published record (it just plays), else
+// sets the bar, winTitle may be a function of the result, and anyRun: a game that can't be beaten (Stack, Target), so
+// any finished run, won or lost, lets it be published: the end dialog gets a Publish button, and once it's been played
+// the editor's Publish goes straight to naming. Returns null for a published record (it just plays), else
 // { wrap, prev, sec(title), save(), finish() }: add the settings to wrap between the sec() headings, then call finish().
 export function puzzleShell(o) {
   const rec = o.rec, pub = shared.curPub;
@@ -38,20 +39,21 @@ export function puzzleShell(o) {
   const stage = mk('div', 'pxstage'); play.append(bar, stage);
   const winDlg = mk('div', 'cwin'); winDlg.hidden = true;
   const wcard = mk('div', 'cwcard'), wt = mk('h2'), wp = mk('p'), wb = mk('div', 'cwbtns');
-  const again = pbtn('cwb main', 'Play again'), back = pbtn('cwb', 'Back to editing');
-  wb.append(again, back); wcard.append(wt, wp, wb); winDlg.appendChild(wcard); play.appendChild(winDlg);
-  let verifying = false;
+  const again = pbtn('cwb main', 'Play again'), back = pbtn('cwb', 'Back to editing'), endPub = pbtn('cwb', 'Publish');
+  endPub.hidden = true; wb.append(again, endPub, back); wcard.append(wt, wp, wb); winDlg.appendChild(wcard); play.appendChild(winDlg);
+  let verifying = false, played = false;                                       // played: a run has finished (anyRun games)
   const t0 = o.startText || '0.0s', title = v => typeof o.winTitle === 'function' ? o.winTitle(v) : o.winTitle;
   const endRun = () => { if (run) { run.stop(); run = null; } };
   const startRun = () => {
-    endRun(); winDlg.hidden = true; time.textContent = t0; msg.textContent = verifying ? 'Solve it to publish' : '';
+    endRun(); winDlg.hidden = true; time.textContent = t0; msg.textContent = verifying ? (o.anyRun ? 'Play once to publish' : 'Solve it to publish') : '';
     run = o.play(stage, rec, {
-      onStart: () => { msg.textContent = verifying ? 'Solve it to publish' : o.playMsg(); },
+      onStart: () => { msg.textContent = verifying ? (o.anyRun ? 'Play once to publish' : 'Solve it to publish') : o.playMsg(); },
       onTick: ms => { time.textContent = (ms / 1000).toFixed(1) + 's'; },
       onScore: t => { time.textContent = t; },
       onWin: ms => {
-        if (verifying && (!o.verifyOk || o.verifyOk(ms))) { verifying = false; closePlay(); askName(); return; }
-        wt.textContent = title(ms); wp.textContent = verifying ? o.verifyMsg(ms) : o.winText(ms); winDlg.hidden = false;
+        if (o.anyRun) played = true;
+        if (verifying) { verifying = false; closePlay(); askName(); return; }
+        wt.textContent = title(ms); wp.textContent = o.winText(ms); endPub.hidden = !o.anyRun || !!pub; winDlg.hidden = false;
       },
       onFail: m => { msg.textContent = m; }
     });
@@ -59,7 +61,8 @@ export function puzzleShell(o) {
   const openPlay = () => { play.hidden = false; createView.classList.add('pxplaying'); startRun(); };
   const closePlay = () => { endRun(); play.hidden = true; winDlg.hidden = true; createView.classList.remove('pxplaying'); };
   again.addEventListener('click', startRun);
-  back.addEventListener('click', () => close.click());                          // also ends a publishing try (scored games can end without passing)
+  back.addEventListener('click', () => close.click());
+  endPub.addEventListener('click', () => { closePlay(); save(); askName(); });   // anyRun: this run counts
   close.addEventListener('click', () => { if (verifying) { verifying = false; toast(o.notPub || 'Not published. Solve your puzzle to publish it.'); } closePlay(); });
   keyFn = e => { if (e.key === 'Escape' && !play.hidden && !pub) close.click(); };
   addEventListener('keydown', keyFn);
@@ -125,7 +128,7 @@ export function puzzleShell(o) {
     const btns = mk('div', 'pxbtns'), test = pbtn('pxgo', 'Test play'), pubBtn = pbtn('pxgo main', 'Publish');
     btns.append(test, pubBtn); wrap.appendChild(btns);
     test.addEventListener('click', () => { verifying = false; openPlay(); });
-    pubBtn.addEventListener('click', () => { ask.hidden = false; });
+    pubBtn.addEventListener('click', () => { if (played) { save(); askName(); } else ask.hidden = false; });
     createView.append(wrap, play, ask, nameDlg);
   };
   return { wrap, prev, sec, save, finish };
