@@ -39,7 +39,9 @@ export function fitK(parent, W, H) {
 }
 
 // Scale config for a FIT game, and the preBoot callback that hands K (game.hiK) and a way to change it
-// (game.hiSet(k): a new canvas size, the scene sets its own zoom) to the game.
+// (game.hiSet(k): a new canvas size, the scene sets its own zoom) to the game. game.hiPadSet(px) fits it into the
+// parent minus px at the bottom (the creator's panel in Create mode: toolbar.js fitEdit); Phaser measures the parent's
+// whole box, padding included, so its getParentBounds is replaced the first time.
 export function fitScale(parent, W, H, center) {
   const K = fitK(parent, W, H);
   return {
@@ -48,12 +50,27 @@ export function fitScale(parent, W, H, center) {
       game.hiK = K;
       game.hiSet = k => { game.hiK = k; game.scale.setGameSize(Math.round(W * k), Math.round(H * k)); };
       game.hiLower = lowering(game, () => W * H);
+      game.hiPad = 0;
+      game.hiPadSet = px => {
+        const sm = game.scale; if (!sm || px === game.hiPad) return;
+        if (!sm.hiPadded) {
+          sm.hiPadded = true;
+          sm.getParentBounds = function () {
+            if (!this.parent) return false;
+            const r = this.parent.getBoundingClientRect(), w = r.width, h = Math.max(1, r.height - game.hiPad);
+            if (this.parentSize.width === w && this.parentSize.height === h) return false;
+            this.parentSize.setSize(w, h); return true;
+          };
+        }
+        game.hiPad = px; sm.getParentBounds(); sm.refresh();
+      };
     },
   };
 }
 
 // A game that fills `parent` (the level editor): NONE mode at the parent's size x K, shown at 1/K, kept in step
-// with the parent's size.
+// with the parent's size. game.hiFit(f) shows it at f of that size (the game itself keeps its size, so the level
+// doesn't move): the creator's Create mode makes room for its bottom panel this way (toolbar.js fitEdit).
 export function fillScale(parent) {
   const css = () => [Math.max(1, parent.clientWidth), Math.max(1, parent.clientHeight)];
   const size = k => css().map(v => Math.max(1, Math.round(v * k)));
@@ -61,14 +78,15 @@ export function fillScale(parent) {
   return {
     K, scale: { mode: Phaser.Scale.NONE, width: w, height: h, zoom: 1 / K },
     preBoot(game) {
-      game.hiK = K;
+      game.hiK = K; game.hiView = 1;
       let last = w + 'x' + h;
       const fit = (force) => {
         if (!game.scale || !game.isBooted) return;
         const [nw, nh] = size(game.hiK), key = nw + 'x' + nh; if (key === last && !force) return; last = key;
-        game.scale.resize(nw, nh); game.scale.setZoom(1 / game.hiK);
+        game.scale.resize(nw, nh); game.scale.setZoom(game.hiView / game.hiK);
       };
       game.hiSet = k => { game.hiK = k; fit(true); };
+      game.hiFit = f => { if (f === game.hiView) return; game.hiView = f; if (game.scale && game.isBooted) game.scale.setZoom(f / game.hiK); };
       game.hiLower = lowering(game, () => { const [cw, ch] = css(); return cw * ch; });
       const ro = new ResizeObserver(() => {
         const [cw, ch] = css(), k = kFor(cw, ch, dpr());

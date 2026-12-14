@@ -5,13 +5,10 @@ import { toast } from '../home/helpers.js';
 import { nameProblem } from '../pubname.js';
 import { getPubs, savePub } from '../storage.js';
 import { createView, show } from '../view.js';
-import { MUSIC_TRACKS } from './sfx.js';
-import { BACKDROPS, bgSrc } from './backgrounds.js';
-// a backdrop's menu thumbnail (CSS background): the picture, or a sky gradient with two clouds for Clouds
-const bgThumb = id => bgSrc(id) ? `url(${bgSrc(id)})` : 'radial-gradient(ellipse 22% 14% at 30% 38%,#fff 90%,transparent),radial-gradient(ellipse 26% 16% at 70% 26%,#fff 90%,transparent),linear-gradient(#6ec3ff,#e3f6ff)';
-import { ADDABLE, BALLS, COLLECTS, ENEMIES, ENEMY_SKINS, LIQUIDS, MATS, MAZE_ENEMIES, OBJECTIVES, SKINS, SKIN_MENU, SPRING_DIRS, liquidH, mazeNow, preview, pvIcon, sizesOf, triH } from './data.js';
+import { buildPanel } from './panel.js';
+import { BALLS, COLLECTS, ENEMY_SKINS, LIQUIDS, MATS, SKINS, SKIN_MENU, SPRING_DIRS, preview, pvIcon } from './data.js';
 
-let dlgEl = null, cobjDup = null, cobjSty = null, objStyle = null, menuAt = { x: 0, y: 0 }; shared.verifyDone = null; shared.winEl = null; shared.cobjEl = null; shared.cobjDel = null; shared.scoreEl = null; shared.cmenuEl = null; shared.csubEl = null; shared.cmatEl = null; shared.cobjProp = null; shared.cpropEl = null;
+let dlgEl = null, cobjDup = null, cobjSty = null, objStyle = null; shared.verifyDone = null; shared.winEl = null; shared.cobjEl = null; shared.cobjDel = null; shared.scoreEl = null; shared.cmenuEl = null; shared.csubEl = null; shared.cmatEl = null; shared.cobjProp = null; shared.cpropEl = null;
 function closeAddMenu() { if (shared.cobjEl) shared.cobjEl.classList.remove('open'); if (shared.cmenuEl) shared.cmenuEl.classList.remove('open'); if (shared.csubEl) shared.csubEl.classList.remove('open'); if (shared.cmatEl) shared.cmatEl.classList.remove('open'); if (shared.cpropEl) shared.cpropEl.classList.remove('open'); }
 export function openObjMenu(x, y, canDelete, o) {                                       // right-click / long-press on an object
   if (!shared.cobjEl) return;
@@ -24,22 +21,13 @@ export function openObjMenu(x, y, canDelete, o) {                               
   shared.cobjEl.style.top = Math.max(8, Math.min(y, innerHeight - 90)) + 'px';
   void shared.cobjEl.offsetWidth; shared.cobjEl.classList.add('open');
 }
-function openAddMenu(x, y, spawn) {
-  if (shared.cobjEl) shared.cobjEl.classList.remove('open');
-  if (!shared.cmenuEl) return;
-  menuAt = spawn || { x, y };                                                  // where new objects land
-  shared.cmenuEl.style.left = Math.max(8, Math.min(x, innerWidth - 168)) + 'px';
-  shared.cmenuEl.style.top = Math.max(8, Math.min(y, innerHeight - 280)) + 'px';
-  if (shared.csubEl) shared.csubEl.classList.remove('open'); if (shared.cmatEl) shared.cmatEl.classList.remove('open');
-  shared.cmenuEl.classList.remove('open'); void shared.cmenuEl.offsetWidth;                  // restart the expand animation
-  shared.cmenuEl.classList.add('open');
-}
 
-/* ---- "Create" button + toolbar (objects / move / rotate) for the platformer page ---- */
+
+/* ---- "Create" button + toolbar (select / rotate / scale) for the platformer page; adding objects, music and the
+   background live in the bottom panel (panel.js), shown in Create mode ---- */
 const TOUCH = matchMedia('(hover:none)').matches;
 const TOOLS = [
   ['select', 'Select', TOUCH ? 'Tap to select \u00b7 drag to move' : 'Click to select \u00b7 drag or use arrow keys to move', '<path d="M3 3l7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/><path d="M13 13l6 6"/>'],
-  ['objects', 'Objects', 'Pick an object from the menu', '<path d="M12 5v14M5 12h14"/>'],
   ['rotate', 'Rotate', TOUCH ? 'Tap an object, then drag a corner dot to turn it' : 'Click an object, then drag a corner dot to turn it \u00b7 Shift = 15\u00b0 steps', '<path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>'],
   ['scale', 'Scale', TOUCH ? 'Tap an object, then drag a square handle to resize it \u00b7 drag the object to move it' : 'Click an object, then drag a square handle to resize it \u00b7 Shift = keep proportions', '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>']
 ];
@@ -50,7 +38,8 @@ export function buildToolbar(hint, playHint) {
   const apply = () => {
     Object.entries(mbtn).forEach(([id, b]) => { const on = (id === 'create') === shared.editState.on; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
     bar.classList.toggle('open', shared.editState.on);                                  // tools only exist in Create mode
-    closePickers(); pickers.forEach(p => { p.btn.tabIndex = shared.editState.on ? 0 : -1; });
+    createView.classList.toggle('cedit', shared.editState.on && !shared.curPub);         // the bottom panel (panel.js), drafts only
+    panel.sync(); fitEdit();
     Object.entries(tbtn).forEach(([id, b]) => { b.classList.toggle('on', id === shared.editState.tool); b.tabIndex = shared.editState.on ? 0 : -1; });
     const t = TOOLS.find(x => x[0] === shared.editState.tool);
     hint.textContent = shared.editState.on ? t[1] + ' \u00b7 ' + t[2] : playHint;
@@ -67,69 +56,14 @@ export function buildToolbar(hint, playHint) {
   TOOLS.forEach(([id, label, , path]) => {
     const b = mk('button', 'ctool'); b.type = 'button'; b.setAttribute('aria-label', label);
     b.title = label; b.innerHTML = `<svg viewBox="0 0 24 24">${path}</svg>`;
-    b.addEventListener('click', () => {
-      shared.editState.tool = id; apply();
-      if (id === 'objects') {                                                    // + button pops the add menu out beside it
-        const r = b.getBoundingClientRect();
-        openAddMenu(r.right + 10, r.top, { x: innerWidth / 2, y: innerHeight / 2 });
-      }
-    });
+    b.addEventListener('click', () => { shared.editState.tool = id; apply(); });
     tbtn[id] = b; bar.appendChild(b);
   });
-  // Level settings pickers (platformers): Music (one of MUSIC_TRACKS or none; the pick plays while the menu is open) and
-  // Background (one of BACKDROPS). Each is a tool button under a divider that opens a small menu beside it.
-  const pickers = [];
-  const closePickers = () => pickers.forEach(p => p.close());
-  function addPicker({ label, icon, items, get, set, open: onOpen, close: onClose }) {
-    const btn = mk('button', 'ctool'); btn.type = 'button'; btn.title = label; btn.setAttribute('aria-label', label);
-    btn.innerHTML = `<svg viewBox="0 0 24 24">${icon}</svg>`;                          // static trusted markup
-    bar.appendChild(btn);
-    const el = mk('div', 'cmenu cpick'); el.appendChild(mk('div', 'cmh', label));
-    const list = mk('div', 'cmlist'), rowsP = {};
-    const mark = () => { const cur = shared.pscene ? get(shared.pscene.api) : null; Object.entries(rowsP).forEach(([id, r]) => { r.classList.toggle('cur', id === cur); r.setAttribute('aria-pressed', String(id === cur)); }); };
-    items.forEach(t => {
-      const r = mk('button', 'cmo'); r.type = 'button';
-      r.innerHTML = `${t.icon}<span>${t.label}<small>${t.desc}</small></span><i class="cmarr">\u2713</i>`;   // static trusted markup
-      r.addEventListener('click', () => { if (shared.pscene) set(shared.pscene.api, t.id); mark(); });
-      rowsP[t.id] = r; list.appendChild(r);
-    });
-    el.appendChild(list); createView.appendChild(el);
-    const P = {
-      btn,
-      close() { if (!el.classList.contains('open')) return; el.classList.remove('open'); btn.classList.remove('on'); if (onClose && shared.pscene) onClose(shared.pscene.api); }
-    };
-    btn.addEventListener('click', () => {
-      if (el.classList.contains('open')) return P.close();
-      closeAddMenu(); closePickers(); mark();
-      const r = btn.getBoundingClientRect();
-      el.style.left = (r.right + 10) + 'px'; el.style.top = Math.max(8, Math.min(r.top - 8, innerHeight - el.offsetHeight - 8, innerHeight - 300)) + 'px';
-      el.classList.add('open'); btn.classList.add('on');
-      if (onOpen && shared.pscene) onOpen(shared.pscene.api);
-    });
-    createView.addEventListener('pointerdown', e => { if (!el.contains(e.target) && !btn.contains(e.target)) P.close(); }, true);
-    addEventListener('keydown', e => { if (e.key === 'Escape') P.close(); });
-    pickers.push(P);
-  }
-  {                                                                             // Music: platformers and mazes
-    const NOTE = '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>', MUTE = '<path d="M11 5L6 9H2v6h4l5 4z"/><path d="M23 9l-6 6M17 9l6 6"/>';
-    bar.appendChild(mk('div', 'csep'));
-    addPicker({ label: 'Music', icon: NOTE,
-      items: [{ id: 'none', label: 'No music', desc: 'Silence, just the sounds' }, ...MUSIC_TRACKS].map(t => ({ ...t, icon: `<svg viewBox="0 0 24 24">${t.id === 'none' ? MUTE : NOTE}</svg>` })),
-      get: a => a.music(), set: (a, id) => { a.setMusic(id); a.previewMusic(id !== 'none'); },
-      open: a => a.previewMusic(a.music() !== 'none'), close: a => a.previewMusic(false) });
-  }
-  if (shared.scrollMode !== 'maze') {                                          // Background: platformers only (a maze has its own floor)
-    addPicker({ label: 'Background', icon: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 16l5-5 4 4 3-3 6 6"/><circle cx="15.5" cy="8.5" r="1.6"/>',
-      items: BACKDROPS.map(t => ({ ...t, icon: `<i class="cbgthumb" style="background-image:${bgThumb(t.id)}"></i>` })),
-      get: a => a.bg(), set: (a, id) => a.setBg(id) });
-  }
-  shared.cmenuEl = mk('div', 'cmenu'); const cml = mk('div', 'cmlist');
-  shared.cmenuEl.appendChild(mk('div', 'cmh', 'Add object'));
+  shared.cmenuEl = mk('div', 'cmenu');                                         // (kept empty: the add menu moved to the panel)
   shared.csubEl = mk('div', 'cmenu csub'); const csh = mk('div', 'cmh', 'Size'); shared.csubEl.appendChild(csh);
   const csl = mk('div', 'cmlist'); shared.csubEl.appendChild(csl);
   shared.cmatEl = mk('div', 'cmenu csub cmat'); const cmh2 = mk('div', 'cmh', 'Material'); shared.cmatEl.appendChild(cmh2);
   const cml2 = mk('div', 'cmlist'); shared.cmatEl.appendChild(cml2);
-  const rows = {};
   const place2 = (el, mr, anchorTop, h) => {                                     // pop out right of `mr` if it fits, else drop below it
     el.classList.remove('open'); void el.offsetWidth;
     if (mr.right + 196 <= innerWidth) { el.style.left = (mr.right + 6) + 'px'; el.style.top = Math.max(8, Math.min(anchorTop - 8, innerHeight - h)) + 'px'; }
@@ -137,185 +71,24 @@ export function buildToolbar(hint, playHint) {
     el.classList.add('open');
   };
   const lockOpt = b => { b.classList.add('locked'); b.setAttribute('aria-disabled', 'true'); b.addEventListener('click', () => toast('That one is a premium option.')); };
-  const addIt = (kind, v) => {
-    if (shared.pscene) shared.pscene.api.addObject(kind, menuAt.x, menuAt.y, v);               // the new object ends up selected...
-    shared.editState.tool = 'select'; apply();                                          // ...and the pointer tool takes over so it can be dragged right away
+  const addIt = (kind, v) => {                                                   // from the panel: the new object lands in the middle of the view...
+    const sc = shared.pscene; if (sc) sc.api.addObject(kind, sc.VW / 2, sc.VH / 2, v);   // (view px; addObject adds the camera's scroll)
+    shared.editState.tool = 'select'; apply();                                          // ...selected, and the pointer tool takes over so it can be dragged right away
   };
-  let slopeFlip = false;                                                         // which way the slope being added rises (set by the Geometry row)
-  const openGeoSizes = (kind, row) => {                                          // Geometry > Walls / Floors: pick a size here, then (same panel) a material
-    cml2.replaceChildren(); cmh2.textContent = { wall: 'Wall', floor: 'Floor', triangle: 'Slope' }[kind] + ' size';
-    Object.values(csl.children).forEach(r => r.classList.toggle('hot', r === row));
-    sizesOf(kind).forEach(sz => {
-      const vb = mk('button', 'cmo'); vb.type = 'button';
-      vb.innerHTML = `${preview(kind, { w: sz[1], tex: MATS[kind][0].tex, grass: MATS[kind][0].grass, flip: slopeFlip })}<span>${sz[0]}</span><i class="cmarr">\u203a</i>`;
-      vb.addEventListener('click', () => openMats(kind, sz, row, () => openGeoSizes(kind, row))); cml2.appendChild(vb);
-    });
-    const sr = shared.csubEl.getBoundingClientRect(), rr = row.getBoundingClientRect();
-    if (sr.right + 196 <= innerWidth) place2(shared.cmatEl, sr, rr.top, 370);
-    else { shared.cmatEl.classList.remove('open'); void shared.cmatEl.offsetWidth; shared.cmatEl.style.left = shared.csubEl.style.left; shared.cmatEl.style.top = shared.csubEl.style.top; shared.cmatEl.classList.add('open'); }
+  // the panel, and the level shown above it: in Create mode a draft's canvas keeps its size (the level is laid out in
+  // screen units, so resizing it would move things) but is shown smaller (hidpi.js game.hiFit), centred over the panel;
+  // a maze (Phaser FIT) is refitted to the space left (hidpi.js game.hiPadSet)
+  const panel = buildPanel(addIt);
+  const fitEdit = () => {
+    const sc = shared.pscene; if (!sc || !sc.game) return;
+    if (sc.game.hiFit) {
+      const on = createView.classList.contains('cedit'), ch = createView.clientHeight, ph = on ? panel.offsetHeight : 0;
+      sc.game.hiFit(on && ch > 0 ? Math.max(.25, Math.min(1, (ch - ph) / ch)) : 1);
+    } else if (sc.game.hiPadSet) sc.game.hiPadSet(createView.classList.contains('cedit') ? panel.offsetHeight : 0);   // a maze (FIT): fitted into the space above the panel
   };
-  const openMats = (kind, size, row, back) => {                                  // third menu: materials for the chosen size
-    cml2.replaceChildren(); cmh2.textContent = size[0] + ' ' + { wall: 'wall', floor: 'floor', triangle: 'slope' }[kind];
-    if (back) { const bb = mk('button', 'cmo'); bb.type = 'button'; bb.innerHTML = '<span>\u2039 Sizes</span>'; bb.addEventListener('click', back); cml2.appendChild(bb); }
-    Object.values(csl.children).forEach(r => r.classList.toggle('hot', r === row));
-    MATS[kind].forEach(m => {
-      const o = { w: size[1], tex: m.tex, grass: m.grass, premium: m.premium, flip: slopeFlip };
-      const mb = mk('button', 'cmo'); mb.type = 'button';
-      mb.innerHTML = `${pvIcon(kind, o)}<span>${m.label}</span>`;               // static trusted markup
-      if (m.premium) { lockOpt(mb); cml2.appendChild(mb); return; }
-      mb.addEventListener('click', () => addIt(kind, { w: size[1], h: mazeNow() ? size[1] : kind === 'triangle' ? triH(size[1]) : 18, rot: kind === 'wall' && !mazeNow() ? 1 : 0, tex: m.tex, plain: !m.grass, flip: kind === 'triangle' && slopeFlip }));
-      cml2.appendChild(mb);
-    });
-    const sr = shared.csubEl.getBoundingClientRect(), rr = row.getBoundingClientRect();
-    if (sr.right + 196 <= innerWidth) place2(shared.cmatEl, sr, rr.top, 370);
-    else { shared.cmatEl.classList.remove('open'); void shared.cmatEl.offsetWidth; shared.cmatEl.style.left = shared.csubEl.style.left; shared.cmatEl.style.top = shared.csubEl.style.top; shared.cmatEl.classList.add('open'); }   // narrow: replaces the size list
-  };
-  const openCollectTypes = row => {                                              // third menu: coin / star / gem / premium ones
-    cml2.replaceChildren(); cmh2.textContent = 'Collectable';
-    Object.values(csl.children).forEach(r => r.classList.toggle('hot', r === row));
-    COLLECTS.forEach(ct => {
-      const mb = mk('button', 'cmo'); mb.type = 'button';
-      mb.innerHTML = `${pvIcon('collectable', { ctype: ct.key, premium: ct.premium })}<span>${ct.label}</span>`;
-      if (ct.premium) lockOpt(mb); else mb.addEventListener('click', () => addIt('collectable', { ctype: ct.key }));
-      cml2.appendChild(mb);
-    });
-    const sr = shared.csubEl.getBoundingClientRect(), rr = row.getBoundingClientRect();
-    if (sr.right + 196 <= innerWidth) place2(shared.cmatEl, sr, rr.top, 370);
-    else { shared.cmatEl.classList.remove('open'); void shared.cmatEl.offsetWidth; shared.cmatEl.style.left = shared.csubEl.style.left; shared.cmatEl.style.top = shared.csubEl.style.top; shared.cmatEl.classList.add('open'); }
-  };
-  const openEnemySkins = (v, row) => {                                          // third menu: skins for the chosen enemy
-    cml2.replaceChildren(); cmh2.textContent = v.label + ' skin';
-    Object.values(csl.children).forEach(r => r.classList.toggle('hot', r === row));
-    ENEMY_SKINS[v.type].forEach((sk, i) => {
-      const mb = mk('button', 'cmo'); mb.type = 'button';
-      mb.innerHTML = `${pvIcon('enemy', { type: v.type, sk, premium: sk.premium })}<span>${sk.label}</span>`;
-      if (sk.premium) lockOpt(mb); else mb.addEventListener('click', () => addIt('enemy', { type: v.type, skin: i, axis: v.axis }));
-      cml2.appendChild(mb);
-    });
-    const sr = shared.csubEl.getBoundingClientRect(), rr = row.getBoundingClientRect();
-    if (sr.right + 196 <= innerWidth) place2(shared.cmatEl, sr, rr.top, 370);
-    else { shared.cmatEl.classList.remove('open'); void shared.cmatEl.offsetWidth; shared.cmatEl.style.left = shared.csubEl.style.left; shared.cmatEl.style.top = shared.csubEl.style.top; shared.cmatEl.classList.add('open'); }
-  };
-  const openLiquidSizes = (v, row) => {                                          // Liquids > Water: pick a pool size
-    cml2.replaceChildren(); cmh2.textContent = v.label + ' size';
-    sizesOf('liquid').forEach(sz => {
-      const mb = mk('button', 'cmo'); mb.type = 'button';
-      mb.innerHTML = `${preview('liquid', { tex: v.tex })}<span>${sz[0]}</span>`;
-      mb.addEventListener('click', () => addIt('liquid', { w: sz[1], h: mazeNow() ? sz[1] : liquidH(sz[1]), tex: v.tex }));
-      cml2.appendChild(mb);
-    });
-    const sr = shared.csubEl.getBoundingClientRect(), rr = row.getBoundingClientRect();
-    if (sr.right + 196 <= innerWidth) place2(shared.cmatEl, sr, rr.top, 200);
-    else { shared.cmatEl.classList.remove('open'); void shared.cmatEl.offsetWidth; shared.cmatEl.style.left = shared.csubEl.style.left; shared.cmatEl.style.top = shared.csubEl.style.top; shared.cmatEl.classList.add('open'); }
-  };
-  const openBallTypes = row => {                                                 // Interactables > Balls: soccer / basketball / baseball, premium bowling + tennis
-    cml2.replaceChildren(); cmh2.textContent = 'Ball';
-    Object.values(csl.children).forEach(r => r.classList.toggle('hot', r === row));
-    BALLS.forEach(bl => {
-      const mb = mk('button', 'cmo'); mb.type = 'button';
-      mb.innerHTML = `${pvIcon('ball', { btype: bl.key, premium: bl.premium })}<span>${bl.label}</span>`;
-      if (bl.premium) lockOpt(mb); else mb.addEventListener('click', () => addIt('ball', { btype: bl.key, w: bl.d, h: bl.d }));
-      cml2.appendChild(mb);
-    });
-    const sr = shared.csubEl.getBoundingClientRect(), rr = row.getBoundingClientRect();
-    if (sr.right + 196 <= innerWidth) place2(shared.cmatEl, sr, rr.top, 330);
-    else { shared.cmatEl.classList.remove('open'); void shared.cmatEl.offsetWidth; shared.cmatEl.style.left = shared.csubEl.style.left; shared.cmatEl.style.top = shared.csubEl.style.top; shared.cmatEl.classList.add('open'); }
-  };
-  const openSpringDirs = row => {                                                // Interactables > Springs: pick which way it launches
-    cml2.replaceChildren(); cmh2.textContent = 'Spring direction';
-    SPRING_DIRS.forEach(v => {
-      const mb = mk('button', 'cmo'); mb.type = 'button';
-      mb.innerHTML = `${preview('spring', v)}<span>${v.label}</span>`;
-      mb.addEventListener('click', () => addIt('spring', v)); cml2.appendChild(mb);
-    });
-    const sr = shared.csubEl.getBoundingClientRect(), rr = row.getBoundingClientRect();
-    if (sr.right + 196 <= innerWidth) place2(shared.cmatEl, sr, rr.top, 260);
-    else { shared.cmatEl.classList.remove('open'); void shared.cmatEl.offsetWidth; shared.cmatEl.style.left = shared.csubEl.style.left; shared.cmatEl.style.top = shared.csubEl.style.top; shared.cmatEl.classList.add('open'); }
-  };
-  const openSub = (kind, row) => {                                               // highlight a kind -> pop out its sizes
-    Object.values(rows).forEach(r => r.classList.toggle('hot', r === row));
-    csl.replaceChildren(); shared.cmatEl.classList.remove('open');
-    if (kind === 'objective') {
-      csh.textContent = 'Objective';
-      OBJECTIVES.forEach(v => {
-        const vb = mk('button', 'cmo'); vb.type = 'button';
-        vb.innerHTML = `${preview(v.kind, {})}<span>${v.label}</span>${v.kind === 'collectable' ? '<i class="cmarr">\u203a</i>' : ''}`;
-        if (v.kind === 'collectable') {                                          // collectables pop out their types
-          vb.addEventListener('mouseenter', () => { if (!TOUCH) openCollectTypes(vb); });
-          vb.addEventListener('focus', () => openCollectTypes(vb)); vb.addEventListener('click', () => openCollectTypes(vb));
-        } else vb.addEventListener('click', () => addIt(v.kind, {}));
-        csl.appendChild(vb);
-      });
-    } else if (kind === 'liquid') {
-      csh.textContent = 'Liquid'; shared.cmatEl.classList.remove('open');
-      LIQUIDS.forEach(v => {
-        const vb = mk('button', 'cmo'); vb.type = 'button';
-        vb.innerHTML = `${pvIcon('liquid', { tex: v.tex, premium: v.premium })}<span>${v.label}</span>${v.premium ? '' : '<i class="cmarr">\u203a</i>'}`;
-        if (v.premium) lockOpt(vb); else {
-          vb.addEventListener('mouseenter', () => { if (!TOUCH) openLiquidSizes(v, vb); });
-          vb.addEventListener('focus', () => openLiquidSizes(v, vb)); vb.addEventListener('click', () => openLiquidSizes(v, vb));
-        }
-        csl.appendChild(vb);
-      });
-    } else if (kind === 'geometry') {
-      csh.textContent = 'Geometry';
-      [['wall', 'Walls', '<rect x="8" y="3" width="8" height="18" rx="1"/>'], ['floor', 'Floors', '<rect x="3" y="13" width="18" height="6" rx="1"/><path d="M3 13h18"/>'], ['triangle', 'Slope \u25e2', '<path d="M4 19h16V6z"/>', false], ['triangle', 'Slope \u25e3', '<path d="M20 19H4V6z"/>', true]].filter(r => !(shared.scrollMode === 'maze' && (r[0] === 'floor' || r[0] === 'triangle'))).forEach(([k, label, path, fl]) => {
-        const vb = mk('button', 'cmo'); vb.type = 'button';
-        vb.innerHTML = `<svg viewBox="0 0 24 24">${path}</svg><span>${label}</span><i class="cmarr">\u203a</i>`;      // static trusted markup
-        const go = () => { slopeFlip = !!fl; openGeoSizes(k, vb); };
-        vb.addEventListener('mouseenter', () => { if (!TOUCH) go(); });
-        vb.addEventListener('focus', go); vb.addEventListener('click', go); csl.appendChild(vb);
-      });
-    } else if (kind === 'enemy') {
-      csh.textContent = 'Enemy';
-      (mazeNow() ? MAZE_ENEMIES : ENEMIES).forEach(v => {
-        const vb = mk('button', 'cmo'); vb.type = 'button';
-        vb.innerHTML = `${preview('enemy', { type: v.type })}<span>${v.label}</span><i class="cmarr">\u203a</i>`;
-        vb.addEventListener('mouseenter', () => { if (!TOUCH) openEnemySkins(v, vb); });
-        vb.addEventListener('focus', () => openEnemySkins(v, vb));
-        vb.addEventListener('click', () => openEnemySkins(v, vb)); csl.appendChild(vb);
-      });
-    } else if (kind === 'player') {
-      csh.textContent = 'Skin';
-      SKINS.forEach((k, i) => {
-        const vb = mk('button', 'cmo'); vb.type = 'button';
-        vb.innerHTML = `${pvIcon(kind, k)}<span>${k.label}</span>`;
-        if (k.premium) lockOpt(vb); else vb.addEventListener('click', () => addIt(kind, { skin: i }));
-        csl.appendChild(vb);
-      });
-    } else if (kind === 'interactable') {                                        // things the character can touch / use
-      csh.textContent = 'Interactable';
-      const bb = mk('button', 'cmo'); bb.type = 'button';
-      bb.innerHTML = `${preview('ball', { btype: 'soccer' })}<span>Balls</span><i class="cmarr">\u203a</i>`;
-      bb.addEventListener('mouseenter', () => { if (!TOUCH) openBallTypes(bb); });
-      bb.addEventListener('focus', () => openBallTypes(bb)); bb.addEventListener('click', () => openBallTypes(bb));
-      const vb = mk('button', 'cmo'); vb.type = 'button';
-      vb.innerHTML = `${preview('spring', { rot: 0 })}<span>Springs</span><i class="cmarr">\u203a</i>`;
-      vb.addEventListener('mouseenter', () => { if (!TOUCH) openSpringDirs(vb); });
-      vb.addEventListener('focus', () => openSpringDirs(vb)); vb.addEventListener('click', () => openSpringDirs(vb)); csl.appendChild(vb); csl.appendChild(bb);
-    } else {
-      csh.textContent = 'Size';
-      sizesOf(kind).forEach(sz => {
-        const vb = mk('button', 'cmo'); vb.type = 'button';
-        vb.innerHTML = `${preview(kind, { w: sz[1], tex: MATS[kind][0].tex, grass: MATS[kind][0].grass })}<span>${sz[0]}</span><i class="cmarr">\u203a</i>`;
-        vb.addEventListener('mouseenter', () => { if (!TOUCH) openMats(kind, sz, vb); });
-        vb.addEventListener('focus', () => openMats(kind, sz, vb));
-        vb.addEventListener('click', () => openMats(kind, sz, vb));
-        csl.appendChild(vb);
-      });
-    }
-    place2(shared.csubEl, shared.cmenuEl.getBoundingClientRect(), row.getBoundingClientRect().top, 300);
-  };
-  ADDABLE.filter(a => !(shared.scrollMode === 'maze' && a[0] === 'interactable')).forEach(([kind, label, path]) => {
-    if (kind === 'player') return;                                               // the character is changed from its right-click menu instead
-    const b = mk('button', 'cmo'); b.type = 'button'; rows[kind] = b;
-    b.innerHTML = `<svg viewBox="0 0 24 24">${path}</svg><span>${label}</span><i class="cmarr">\u203a</i>`;
-    b.addEventListener('mouseenter', () => { if (!TOUCH) openSub(kind, b); });
-    b.addEventListener('focus', () => openSub(kind, b));
-    b.addEventListener('click', () => openSub(kind, b));                         // tap/click also pops it out
-    cml.appendChild(b);
-  });
-  shared.cmenuEl.appendChild(cml); createView.append(shared.cmenuEl, shared.csubEl, shared.cmatEl);
+  shared.fitEdit = fitEdit;
+  addEventListener('resize', () => { if (shared.fitEdit === fitEdit) requestAnimationFrame(fitEdit); });
+  createView.append(shared.cmenuEl, shared.csubEl, shared.cmatEl, panel);
   createView.addEventListener('pointerdown', e => { if (shared.cmenuEl && !shared.cmenuEl.contains(e.target) && !shared.csubEl.contains(e.target) && !shared.cmatEl.contains(e.target) && !shared.cobjEl.contains(e.target) && !shared.cpropEl.contains(e.target)) closeAddMenu(); }, true);
   shared.cobjEl = mk('div', 'cmenu cobj'); const col = mk('div', 'cmlist');
   shared.cobjDel = mk('button', 'cmo'); shared.cobjDel.type = 'button';

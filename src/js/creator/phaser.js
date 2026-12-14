@@ -30,7 +30,7 @@ export function loadPhaser(onPart) {
 }
 export function stopCreate() {
   if (pgame) { pgame.destroy(true); pgame = null; }
-  createView.classList.remove('playonly', 'verifying', 'mazeview', 'fitpub'); document.body.classList.remove('verifying'); shared.verifyDone = null;
+  createView.classList.remove('playonly', 'verifying', 'mazeview', 'fitpub', 'cedit'); shared.fitEdit = null; document.body.classList.remove('verifying'); shared.verifyDone = null;
   shared.pscene = null; shared.winEl = null; shared.cobjEl = null; shared.cobjDel = null; shared.scoreEl = null; shared.cmenuEl = null; shared.csubEl = null; shared.cmatEl = null; shared.cobjProp = null; shared.cpropEl = null;
   createView.textContent = '';
 }
@@ -71,7 +71,7 @@ export function startCreate() {
         create() {
           createScene.call(this);
           // (Phaser marks the scene running after create, so it's paused for the warm-up once that's done)
-          this.events.once('create', () => { load.set(.7, 'Getting ready\u2026'); warmUp(this, part => load.set(.7 + part * .3)).then(() => load.done()); });
+          this.events.once('create', () => { if (shared.fitEdit) shared.fitEdit(); load.set(.7, 'Getting ready\u2026'); warmUp(this, part => load.set(.7 + part * .3)).then(() => load.done()); });
         },
         update: updateScene
       }
