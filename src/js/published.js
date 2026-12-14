@@ -7,9 +7,11 @@ import { collectHud } from './creator/data.js';
 import { createScene } from './creator/scene.js';
 import { updateScene } from './creator/update.js';
 import { picturedDef } from './pictured/game.js';
+import { matchDef } from './match/game.js';
 
 function pubDef(rec) {                                                           // a published level as a feed minigame
-  if (rec.mode === 'pictured') return picturedDef(rec);                          // a Pictured puzzle (pictured/game.js)
+  if (rec.mode === 'pictured') return picturedDef(rec);
+  if (rec.mode === 'match') return matchDef(rec);                                // a Match puzzle (match/game.js)                          // a Pictured puzzle (pictured/game.js)
   const scrolling = (rec.scroll === 'manual' || rec.scroll === 'auto') && rec.mode !== 'static', auto = scrolling && rec.scroll === 'auto';
   const base = 6 + 2.2 * rec.level.length + (scrolling ? 9 : 0);                 // a 3-screen level takes longer to cross
   const coins = rec.level.filter(o => o.kind === 'collectable').length, hasFin = rec.level.some(o => o.kind === 'finish'), maxPts = 1000 + rec.level.reduce((n, o) => n + (o.kind === 'collectable' ? (o.pts ?? 100) : 0), 0);

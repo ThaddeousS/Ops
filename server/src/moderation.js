@@ -40,10 +40,10 @@ function createModerator({ rejectAt = 0.6, reviewAt = 0.3, sexyAt = 0.85, fps = 
     try { return { tf, m: await nsfw.load('MobileNetV2Mid', { size: SIZE }) }; } finally { console.info = info; }
   })().catch((e) => { loading = null; throw e; }));
 
-  // raw RGB frames, one per second (at most maxFrames)
-  const frames = (file) => new Promise((resolve, reject) => {
+  // raw RGB frames, one per second (at most maxFrames); still: a single picture (the fps filter would drop it)
+  const frames = (file, still = false) => new Promise((resolve, reject) => {
     const ffmpeg = require('ffmpeg-static');
-    const p = spawn(ffmpeg, ['-v', 'error', '-i', file, '-frames:v', String(maxFrames), '-vf', `fps=${fps},scale=${SIZE}:${SIZE}`, '-f', 'rawvideo', '-pix_fmt', 'rgb24', 'pipe:1']);
+    const p = spawn(ffmpeg, ['-v', 'error', '-i', file, '-frames:v', String(maxFrames), '-vf', still ? `scale=${SIZE}:${SIZE}` : `fps=${fps},scale=${SIZE}:${SIZE}`, '-f', 'rawvideo', '-pix_fmt', 'rgb24', 'pipe:1']);
     const out = []; let err = '';
     p.stdout.on('data', (c) => out.push(c)); p.stderr.on('data', (c) => { err += c; });
     p.on('error', reject);
@@ -121,7 +121,22 @@ function createModerator({ rejectAt = 0.6, reviewAt = 0.3, sexyAt = 0.85, fps = 
     if (worst >= reviewAt) return { status: 'review', reason: 'flagged', score, frames: list.length };
     return { status: 'approved', reason: null, score, frames: list.length };
   }
-  return { check, listen, warm: () => Promise.all([model(), audio && listener()]).then(() => true) };
+  // One still picture (pictures.js: a web image a player wants to put in a Pictured puzzle), with the same model.
+  // Stricter than a video, where the worst of many frames decides: anything a video would hold for review
+  // (Porn + Hentai >= reviewAt) or a Sexy score of imageSexyAt or more is refused.
+  async function image(file, { imageSexyAt = 0.4 } = {}) {
+    const { tf, m } = await model();
+    let list;
+    try { list = await frames(file, true); } catch (e) { if (e.unreadable) return { ok: false, reason: 'unreadable' }; throw e; }
+    if (list.length !== 1) return { ok: false, reason: 'unreadable' };
+    const img = tf.tensor3d(new Uint8Array(list[0]), [SIZE, SIZE, 3], 'int32');
+    let preds;
+    try { preds = await m.classify(img); } finally { img.dispose(); }
+    const p = Object.fromEntries(preds.map((x) => [x.className, x.probability]));
+    const nsfw = (p.Porn || 0) + (p.Hentai || 0), sexy = p.Sexy || 0;
+    return { ok: nsfw < reviewAt && sexy < imageSexyAt, reason: nsfw >= reviewAt ? 'nudity' : sexy >= imageSexyAt ? 'suggestive' : null, score: +nsfw.toFixed(3), sexy: +sexy.toFixed(3) };
+  }
+  return { check, listen, image, warm: () => Promise.all([model(), audio && listener()]).then(() => true) };
 }
 
 // Checks pending recordings one at a time. moderator: { check(file) } (createModerator, or a stand-in in tests).

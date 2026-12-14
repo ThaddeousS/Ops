@@ -22,11 +22,13 @@ const MAX_KEY = 200;
 const MAX_REC_SECONDS = 30;
 
 // moderator: { check(videoFile) } from moderation.js (or a stand-in in tests). Without one, recordings are approved at once.
-function createApp({ db, staticDir, corsOrigin = '*', bodyLimit = '2mb', videoLimit = '20mb', authLimit = { max: 20, windowMs: 15 * 60e3 }, moderator = null }) {
+// pictures: pictures.js createPictures() for the Premium picture search; without one the search answers 503.
+function createApp({ db, staticDir, corsOrigin = '*', bodyLimit = '2mb', videoLimit = '20mb', authLimit = { max: 20, windowMs: 15 * 60e3 }, moderator = null,
+  pictures = null, searchLimit = { max: 20, windowMs: 10 * 60e3 } }) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 'loopback');
-  const limited = createLimiter(authLimit);
+  const limited = createLimiter(authLimit), searchLimited = createLimiter(searchLimit);
 
   // the page records runs with the camera and microphone (src/js/recorder.js): say so explicitly, so no proxy or
   // host default can switch either off. "self" = this site, including the page served from here.
@@ -52,6 +54,15 @@ function createApp({ db, staticDir, corsOrigin = '*', bodyLimit = '2mb', videoLi
   const rateLimit = (req, res) => { if (limited(req.ip)) return true; fail(res, 429, 'Too many attempts. Try again in a few minutes.'); return false; };
 
   app.get('/api/health', (req, res) => res.json({ ok: true }));
+
+  // a searched picture (pictures.js), for anyone: Pictured puzzles that use one are played by other players, and an
+  // <img> can't send who's asking. Only pictures that passed the safety check are kept; ids are random.
+  app.get('/api/pictures/:id', (req, res) => {
+    const f = pictures && pictures.file(req.params.id);
+    if (!f || !fs.existsSync(f)) return fail(res, 404, 'No such picture');
+    res.set('Cache-Control', 'public, max-age=604800, immutable');
+    res.type('image/jpeg').sendFile(f);
+  });
 
   // log in from any device (no guest id needed)
   app.post('/api/auth/login', async (req, res) => {
@@ -231,6 +242,21 @@ function createApp({ db, staticDir, corsOrigin = '*', bodyLimit = '2mb', videoLi
     res.sendStatus(db.setRecordingVisibility(req.player.id, req.params.id, v) ? 204 : 404);
   });
   app.delete('/api/recordings/:id', needUser, (req, res) => res.sendStatus(db.deleteRecording(req.player.id, req.params.id) ? 204 : 404));
+
+  // Premium: search the web for pictures for a Pictured puzzle. {q} -> {pictures: [{id, title, credit, license, source}]},
+  // at most 3, each safe-searched and passed by the nudity check (pictures.js). The picture itself: GET /api/pictures/:id
+  app.post('/api/pictures/search', needUser, async (req, res) => {
+    if (req.player.premium !== 1) return fail(res, 403, 'Picture search is a Premium feature', { code: 'premium_required' });
+    if (!pictures) return fail(res, 503, 'Picture search isn\u2019t available on this server', { code: 'no_search' });
+    const q = (req.body || {}).q;
+    if (typeof q !== 'string' || !q.trim() || q.length > 80) return fail(res, 400, 'q must be 1 to 80 characters');
+    if (!searchLimited(req.player.id)) return fail(res, 429, 'That\u2019s a lot of searches. Try again in a few minutes.');
+    try { res.json({ pictures: await pictures.find(q, req.player.id) }); }
+    catch (e) {
+      if (e.status && e.status < 500) return fail(res, e.status, e.message, e.code ? { code: e.code } : {});
+      console.error('Picture search failed:', e.message); fail(res, 502, 'Picture search failed. Try again in a minute.');
+    }
+  });
 
   // is this name fine for a published level? {name} -> {ok}; false when it has cursing or slurs (badwords.js)
   app.post('/api/check-name', (req, res) => {

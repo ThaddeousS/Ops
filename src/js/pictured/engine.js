@@ -3,16 +3,21 @@
 // (pic), how many pieces (pieces, PIECES.min..max) and how big it is drawn (size: an id from PIC_SIZES).
 // The cracks are new on every play (fracture() with a random seed); thumbnails use a fixed seed so they don't change.
 import { PICTURES } from './pictures-data.js';
+import { apiUrl } from '../store.js';
 
 export const PW = 960, PH = 720;                                                 // picture space (the art is 960 x 720)
 export const PIECES = { min: 4, max: 30, def: 8 };
-export const PEEK_MS = 5000;                                                     // each peek adds this to the time
+export const PEEK_SHOW_MS = 3000, PEEK_COOL_MS = 5000;                            // a peek shows the picture this long, then the button rests this long
 export const PIC_SIZES = [
   { id: 'small', name: 'Small', f: .55 },
   { id: 'medium', name: 'Medium', f: .72 },
   { id: 'large', name: 'Large', f: .9 }
 ];
-export const picOf = id => PICTURES.find(p => p.id === id) || PICTURES[0];
+// A picture found with the Premium picture search (server/src/pictures.js) is 'w' + 16 hex digits, kept on the server
+// and served to anyone at /api/pictures/<id> (with CORS, so the game canvas stays readable for recorded runs).
+export const isWebPic = id => typeof id === 'string' && /^w[0-9a-f]{16}$/.test(id);
+export const webPicSrc = id => apiUrl('/pictures/' + id);
+export const picOf = id => isWebPic(id) ? { id, name: 'Web picture', src: webPicSrc(id), web: true } : PICTURES.find(p => p.id === id) || PICTURES[0];
 export const sizeOf = id => PIC_SIZES.find(s => s.id === id) || PIC_SIZES[1];
 export const piecesOf = n => Math.max(PIECES.min, Math.min(PIECES.max, Math.round(+n) || PIECES.def));
 export { PICTURES };
@@ -21,8 +26,10 @@ const imgs = {};
 export function picImg(id) {                                                     // the picture, decoded (cached)
   const p = picOf(id);
   if (!imgs[p.id]) imgs[p.id] = new Promise((res, rej) => {
-    const im = new Image(); im.onload = () => (im.decode ? im.decode().catch(() => {}) : Promise.resolve()).then(() => res(im)); im.onerror = rej; im.src = p.src;
+    const im = new Image(); if (p.web) im.crossOrigin = 'anonymous';             // (the creator's cards ask the same way, so the cached copy fits)
+    im.onload = () => (im.decode ? im.decode().catch(() => {}) : Promise.resolve()).then(() => res(im)); im.onerror = rej; im.src = p.src;
   });
+  imgs[p.id].catch(() => { delete imgs[p.id]; });                                   // a failed load is tried again next time
   return imgs[p.id];
 }
 
@@ -109,30 +116,33 @@ export function picturedSvg(rec, uid = '', crackless = false) {
 const SHOW_MS = 1500, CRACK_MS = 900, SHAKE_MS = 220, FLY_MS = 850;              // the picture, the cracks spreading, a shake, the pieces flying off
 const easeOut = t => 1 - Math.pow(1 - t, 3);
 // Plays rec in parent (which it fills). opts: onStart() when the pieces can be moved, onTick(ms) while solving,
-// onWin(ms, peeks) once every piece is in place (a Peek button, bottom right, shows the picture while held and
-// adds PEEK_MS to the time for each press; the times passed to onTick and onWin include it), onFail(msg) if the picture can't be loaded; top: px at the top that
+// onWin(ms) once every piece is in place (a Peek button, bottom right: a tap shows the picture faintly in the frame for
+// PEEK_SHOW_MS, then it cools down for PEEK_COOL_MS), onFail(msg) if the picture can't be loaded; top: px at the top that
 // scattered pieces stay out of (the feed's score bar). Returns { stop }.
 export function playPictured(parent, rec, opts = {}) {
   const cv = document.createElement('canvas'), g = cv.getContext('2d');
   cv.className = 'pxcv'; cv.style.cssText = 'display:block;width:100%;height:100%;touch-action:none;cursor:grab';
   parent.appendChild(cv);
   // Peek: while held (finger, mouse, or Space / Enter on the button), the whole picture shows in the frame again
-  const peekBtn = document.createElement('button'); peekBtn.type = 'button'; peekBtn.className = 'pxpeek'; peekBtn.setAttribute('aria-label', 'Hold to peek at the picture (adds 5 seconds)');
-  peekBtn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>Peek</span><b>+5s</b>';   // static trusted markup
+  const peekBtn = document.createElement('button'); peekBtn.type = 'button'; peekBtn.className = 'pxpeek'; peekBtn.setAttribute('aria-label', 'Peek at the picture for 3 seconds');
+  peekBtn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>Peek</span>';   // static trusted markup
   parent.appendChild(peekBtn);
-  let peek = false, peekA = 0, lastNow = 0;
-  let peeks = 0, peekPop = 0;                                                      // how many times, and when the last +5s popped up
-  const peekOn = v => {
-    if (v && (!playAt || wonAt)) return;
-    if (v && !peek) { peeks++; peekPop = performance.now(); dirty = true; if (opts.onTick) opts.onTick(elapsed(peekPop)); }
-    peek = v; peekBtn.classList.toggle('held', v);
+  let peekAt = 0, peekA = 0, lastNow = 0, coolShown = -1;                         // when the last peek started; how visible the picture is
+  const label = peekBtn.querySelector('span');
+  peekBtn.addEventListener('click', () => {
+    const now = performance.now();
+    if (!playAt || wonAt || (peekAt && now - peekAt < PEEK_SHOW_MS + PEEK_COOL_MS)) return;   // only while solving, and not while showing or cooling down
+    peekAt = now; dirty = true;
+  });
+  // the button: showing (a bar running out), cooling down (disabled, seconds left), or ready
+  const peekUi = now => {
+    const t = peekAt ? now - peekAt : Infinity, showing = t < PEEK_SHOW_MS, cool = !showing && t < PEEK_SHOW_MS + PEEK_COOL_MS;
+    const left = cool ? Math.ceil((PEEK_SHOW_MS + PEEK_COOL_MS - t) / 1000) : showing ? -2 : 0;
+    peekBtn.classList.toggle('showing', showing); peekBtn.classList.toggle('cool', cool); peekBtn.disabled = showing || cool;
+    peekBtn.style.setProperty('--pk', showing ? String(1 - t / PEEK_SHOW_MS) : cool ? String((t - PEEK_SHOW_MS) / PEEK_COOL_MS) : '1');
+    if (left !== coolShown) { coolShown = left; label.textContent = cool ? left + 's' : showing ? 'Peeking' : 'Peek'; peekBtn.setAttribute('aria-label', cool ? 'Peek again in ' + left + ' seconds' : showing ? 'Peeking' : 'Peek at the picture for 3 seconds'); }
+    return showing || cool;
   };
-  const elapsed = now => now - playAt + peeks * PEEK_MS;                          // the time so far, with the penalties
-  peekBtn.addEventListener('pointerdown', e => { e.preventDefault(); try { peekBtn.setPointerCapture(e.pointerId); } catch (er) {} peekOn(true); });
-  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(k => peekBtn.addEventListener(k, () => peekOn(false)));
-  peekBtn.addEventListener('contextmenu', e => e.preventDefault());                 // a long press on a phone peeks, it doesn't open a menu
-  peekBtn.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); e.stopPropagation(); peekOn(true); } });
-  peekBtn.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') peekOn(false); });
   const hit = document.createElement('canvas').getContext('2d');                 // for point-in-piece tests
   let stopped = false, raf = 0, img = null, W = 0, H = 0, dpr = 1, L = null, t0 = 0, playAt = 0, wonAt = 0, dirty = true;
   const n = piecesOf(rec.pieces), seed = (Math.random() * 2 ** 31) | 0, fr = fracture(n, seed), R = rng(seed ^ 0x5bd1e995);
@@ -221,7 +231,7 @@ export function playPictured(parent, rec, opts = {}) {
     const p = drag.p, [hx, hy] = home(p); drag = null; cv.style.cursor = 'grab'; dirty = true;
     if (Math.hypot(p.x - hx, p.y - hy) < Math.max(16, L.pw * .055)) {             // close enough: it clicks into place
       p.locked = true; p.x = hx; p.y = hy; p.flash = performance.now(); toBoard(p);
-      if (pieces.every(q => q.locked)) { wonAt = performance.now(); peekOn(false); peekBtn.classList.remove('on'); const ms = elapsed(wonAt); if (opts.onTick) opts.onTick(ms); setTimeout(() => { if (!stopped && opts.onWin) opts.onWin(ms, peeks); }, 900); }
+      if (pieces.every(q => q.locked)) { wonAt = performance.now(); peekAt = 0; peekBtn.classList.remove('on'); const ms = wonAt - playAt; if (opts.onTick) opts.onTick(ms); setTimeout(() => { if (!stopped && opts.onWin) opts.onWin(ms); }, 900); }
     }
   };
   cv.addEventListener('pointerup', drop); cv.addEventListener('pointercancel', drop);
@@ -233,9 +243,10 @@ export function playPictured(parent, rec, opts = {}) {
     if (layout()) dirty = true;
     if (!L || !img) return;
     const t = now - t0, dt = Math.min(100, now - (lastNow || now)); lastNow = now;
-    const pa = Math.max(0, Math.min(1, peekA + (peek ? 1 : -1) * dt / 140)), peeking = pa !== peekA; peekA = pa;   // fades in and out
-    const intro = !playAt, flashing = pieces.some(p => p.flash && now - p.flash < 450), winning = wonAt && now - wonAt < 900, popping = peekPop && now - peekPop < 1000;
-    if (!intro && !dirty && !flashing && !winning && !peeking && !popping) { if (playAt && !wonAt && opts.onTick && now - lastTick > 100) { lastTick = now; opts.onTick(elapsed(now)); } return; }
+    const peek = !!peekAt && now - peekAt < PEEK_SHOW_MS, pa = Math.max(0, Math.min(1, peekA + (peek ? 1 : -1) * dt / 200)), peeking = pa !== peekA; peekA = pa;   // fades in and out
+    const peekBusy = playAt && !wonAt ? peekUi(now) : false;
+    const intro = !playAt, flashing = pieces.some(p => p.flash && now - p.flash < 450), winning = wonAt && now - wonAt < 900;
+    if (!intro && !dirty && !flashing && !winning && !peeking && !(peekBusy && peekA)) { if (playAt && !wonAt && opts.onTick && now - lastTick > 100) { lastTick = now; opts.onTick(now - playAt); } return; }
     dirty = false;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     const bg = g.createLinearGradient(0, 0, W * .4, H); bg.addColorStop(0, '#1d1640'); bg.addColorStop(1, '#3b1f5e'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
@@ -269,7 +280,7 @@ export function playPictured(parent, rec, opts = {}) {
       const fk = Math.min(1, (t - brk) / FLY_MS), e = easeOut(fk);
       g.fillStyle = 'rgba(255,255,255,.06)'; g.fillRect(x0, y0, pw, ph);           // the empty frame
       g.drawImage(board, x0, y0, pw, ph);
-      if (peekA) { g.globalAlpha = peekA; g.drawImage(img, x0, y0, pw, ph); g.globalAlpha = 1; }   // Peek: the whole picture, under the loose pieces
+      if (peekA) { g.globalAlpha = peekA * .55; g.drawImage(img, x0, y0, pw, ph); g.globalAlpha = 1; }   // Peek: a ghost of the whole picture, under the loose pieces
       g.setLineDash([8, 6]); g.strokeStyle = 'rgba(255,255,255,.4)'; g.lineWidth = 2; g.strokeRect(x0 - 1, y0 - 1, pw + 2, ph + 2); g.setLineDash([]);
       if (fk < 1) {
         if (fk < .25) { g.fillStyle = `rgba(255,255,255,${.5 * (1 - fk / .25)})`; g.fillRect(0, 0, W, H); }   // the flash as it breaks
@@ -282,19 +293,13 @@ export function playPictured(parent, rec, opts = {}) {
           g.save(); g.translate(x0, y0); g.scale(s, s); g.shadowColor = '#ffd23f'; g.shadowBlur = 18 * k; g.strokeStyle = `rgba(255,226,120,${k})`; g.lineWidth = 4 / s; g.stroke(p.path); g.restore();
         });
         pieces.filter(p => !p.locked).sort((a, b) => a.z - b.z).forEach(p => drawPiece(p, p.x, p.y, 0, drag && drag.p === p));
-        if (peekPop && now - peekPop < 1000) {                                    // +5s floats up from the Peek button
-          const k = (now - peekPop) / 1000, cb = cv.getBoundingClientRect(), pb = peekBtn.getBoundingClientRect(), sc = W / (cb.width || W);
-          const x = ((pb.left + pb.right) / 2 - cb.left) * sc, y = (pb.top - cb.top) * sc - 10 - 46 * easeOut(k);
-          g.save(); g.globalAlpha = Math.min(1, (1 - k) * 2.5); g.font = `900 ${Math.max(20, Math.min(28, W / 16))}px system-ui,sans-serif`; g.textAlign = 'center';
-          g.lineWidth = 5; g.strokeStyle = 'rgba(40,0,10,.7)'; g.strokeText('+5s', x, y); g.fillStyle = '#ff5d73'; g.fillText('+5s', x, y); g.restore();
-        }
         if (wonAt) {                                                              // solved: a shine across the finished picture
           const k = Math.min(1, (now - wonAt) / 700), sx = x0 - pw * .4 + pw * 1.8 * k;
           g.save(); g.beginPath(); g.rect(x0, y0, pw, ph); g.clip();
           const sh = g.createLinearGradient(sx - 60, 0, sx + 60, 0); sh.addColorStop(0, 'rgba(255,255,255,0)'); sh.addColorStop(.5, 'rgba(255,255,255,.55)'); sh.addColorStop(1, 'rgba(255,255,255,0)');
           g.fillStyle = sh; g.fillRect(x0, y0, pw, ph); g.restore();
           g.lineWidth = 4; g.strokeStyle = '#ffd23f'; g.strokeRect(x0 - 2, y0 - 2, pw + 4, ph + 4);
-        } else if (opts.onTick && now - lastTick > 100) { lastTick = now; opts.onTick(elapsed(now)); }
+        } else if (opts.onTick && now - lastTick > 100) { lastTick = now; opts.onTick(now - playAt); }
       }
     }
   };

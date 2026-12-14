@@ -4,6 +4,7 @@ import { createView, show } from './view.js';
 import { SKINS, skinSvg } from './creator/data.js';
 import { matSrc } from './creator/materials.js';
 import { picturedSvg } from './pictured/engine.js';
+import { matchSvg } from './match/engine.js';
 
 /* -------------------------------------- create page: pick a game type */
 const puzzleSvg = () => {
@@ -44,8 +45,8 @@ const pzSvg = (a, b, inner) => `<svg viewBox="0 0 240 180" preserveAspectRatio="
 const PUZZLES = [
   { id: 'pictured', name: 'Pictured', desc: 'Break a picture apart and put it back together.',
     svg: () => picturedSvg({ pic: 'farm', pieces: 7 }) },
-  { id: 'match3', name: 'Match', desc: 'Swap and line up three or more.',
-    svg: () => pzSvg('#3a0ca3', '#f72585', Array.from({ length: 16 }, (_, i) => { const c = ['#ffd23f', '#4cc9f0', '#80ed99', '#ff6b6b'][(i * 5 + (i / 4 | 0)) % 4], x = 69 + (i % 4) * 28, y = 34 + (i / 4 | 0) * 28; return `<circle cx="${x}" cy="${y}" r="11" fill="${c}"/>`; }).join('')) },
+  { id: 'match', name: 'Match', desc: 'Tap the squares until every one shows the same colour.',
+    svg: () => matchSvg({ cols: 4, rows: 4, faces: 3 }, 'pk') },
   { id: 'maze', name: 'Maze', desc: 'Find the way out.',
     svg: () => mazeSvg('pzM', true) }
 ];
@@ -54,10 +55,10 @@ export function renderPuzzles() {
   const wrap = mk('div', 'pk'), grid = mk('div', 'pkgrid');
   wrap.append(mk('h1', null, 'What kind of puzzle?'), mk('p', null, 'Pick a type of puzzle to build.'));
   PUZZLES.slice().sort((a, b) => (b.id === 'maze') - (a.id === 'maze')).forEach(pz => {   // Maze first
-    const on = pz.id === 'maze' || pz.id === 'pictured', b = mk('button', 'gcard' + (on ? '' : ' off')); b.type = 'button'; if (!on) { b.disabled = true; b.setAttribute('aria-label', pz.name + ' (coming soon)'); }   // builders aren't made yet
+    const on = true, b = mk('button', 'gcard' + (on ? '' : ' off')); b.type = 'button'; if (!on) { b.disabled = true; b.setAttribute('aria-label', pz.name + ' (coming soon)'); }   // builders aren't made yet
     const img = mk('div', 'gimg'); img.innerHTML = pz.svg();                       // static, trusted markup
     const info = mk('div', 'ginfo'); info.append(mk('b', null, pz.name), mk('small', null, pz.desc));
-    b.append(img, info); if (on) b.addEventListener('click', () => pz.id === 'maze' ? show('template', 'maze') : show('pictured', 'pictured')); else b.appendChild(mk('span', 'soon', 'Coming soon')); grid.appendChild(b);
+    b.append(img, info); if (on) b.addEventListener('click', () => pz.id === 'maze' ? show('template', 'maze') : show(pz.id, pz.id)); else b.appendChild(mk('span', 'soon', 'Coming soon')); grid.appendChild(b);
   });
   wrap.appendChild(grid); createView.appendChild(wrap);
 }

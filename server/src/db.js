@@ -302,6 +302,11 @@ function createDb(dataDir) {
       }
       return null;
     },
+    // does any saved draft or published record use this searched picture (pictures.js)? Ids are "w" + 16 hex digits
+    pictureUsed(picId) {
+      if (!/^w[0-9a-f]{16}$/.test(picId)) return false;
+      return !!db.prepare('SELECT 1 FROM records WHERE data LIKE ? LIMIT 1').get('%"' + picId + '"%');
+    },
     setKv(id, key, value) {
       if (value === null || value === undefined) q.kvDel.run(id, key); else q.kvSet.run(id, key, JSON.stringify(value));
     },

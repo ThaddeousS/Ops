@@ -38,6 +38,7 @@ To try it on a phone on the same network, open `http://<this-PC's-IP>:3000`. It 
 | `MOD_REVIEW` | `0.3` | score at which it's held for a person to look at |
 | `MOD_AUDIO` | on | `off` skips the speech check (Whisper) |
 | `MOD_LANG_REJECT` | `2` | bad words heard in a run's speech at which it's rejected; fewer (but at least 1) hold it for review |
+| `PICTURE_SEARCH` | on | `off` turns off the Premium picture search (see Picture search). It's also off when `MODERATION=off`, because every picture it finds must pass the nudity check |
 | `WHISPER_MODEL` | `onnx-community/whisper-base.en` | Hugging Face id of the Whisper model (ONNX); e.g. `onnx-community/whisper-small.en` is more accurate but about 3 times slower |
 
 ## Players, guests and accounts
@@ -71,6 +72,8 @@ Every route except `/api/health` and `/api/auth/login` needs either `X-Player-Id
 | `GET /api/drafts`, `GET /api/published` | | level records, newest first |
 | `PUT /api/drafts/:id`, `PUT /api/published/:id` | level record (`id` must match, and it needs a `level` array) | 204. Inserts or replaces it and moves it to the front. Each list keeps at most 30 records. A published record whose `name` has cursing or slurs gets 400 `bad_name` (`src/badwords.js`) |
 | `POST /api/check-name` | `{name}` | `{ok}`: false when the name has cursing or slurs. The creator's name dialog asks this before it enables Publish |
+| `POST /api/pictures/search` | `{q}` (1 to 80 characters) | Premium accounts only (403 `premium_required`). `{pictures: [{id, title, credit, license, source}]}`: at most 3 web pictures, safe-searched and passed by the nudity check (see Picture search). 400 `bad_words` for a search with cursing or slurs, 429 after 20 searches in 10 minutes, 503 `no_search` when it's turned off. Takes a few seconds (about 10 s for the first one after a start, while the model loads) |
+| `GET /api/pictures/:id` | | the picture, a 960 x 720 JPEG. Needs no player id (an `<img>` can't send one; puzzles that use it are played by others); ids are random. 404 for unknown ids |
 | `DELETE /api/drafts/:id`, `DELETE /api/published/:id` | | 204, or 404 |
 | `POST /api/import` | `{kv, drafts, published}` | 200, or 409 if the player already has data. A one-time move of a browser's old localStorage data |
 
@@ -135,9 +138,18 @@ Every recorded run is checked for nudity and bad language on this server before 
 - **Limits:** the models catch nudity and spoken English bad words, not violence, other languages or other harm, and it makes mistakes both ways; reports and the review script cover the rest. Tune it with `MOD_REJECT` / `MOD_REVIEW` / `MOD_LANG_REJECT`.
 - **Size:** these packages add about 700 MB to `node_modules` (TensorFlow.js about 290 MB, ONNX Runtime for Whisper about 290 MB, ffmpeg 80 MB, the NSFW model 40 MB), plus the Whisper model, about 76 MB in `DATA_DIR/models`. With `MODERATION=off` they aren't loaded and runs are approved at once; `MOD_AUDIO=off` leaves out Whisper only.
 
+## Picture search
+
+Premium players can search the web for a picture to break apart in a Pictured puzzle (`src/pictures.js`, `POST /api/pictures/search`).
+
+- **Search:** [Openverse](https://openverse.org) (`api.openverse.org`, no API key), an index of openly licensed pictures from Flickr, Wikimedia Commons and others. It's asked for public domain pictures only (`license=cc0,pdm`: CC0 and the Public Domain Mark), and any other license in its answer is dropped, so puzzles never use a copyrighted picture (Creative Commons licenses like CC BY keep the copyright; NC and ND ones also forbid commercial use or changes, and a puzzle changes the picture). The licenses are as Openverse's sources report them, so a mislabelled picture can't be ruled out completely; players can report a run, and a picture can be deleted from `DATA_DIR/pictures`. It's also asked with `mature=false`, its safe search, and results its sources mark as sensitive or that are under 400 x 300 px are skipped. The search words are checked for cursing and slurs first (`src/badwords.js`). A search Openverse hasn't seen lately can take it about 9 s (20 s limit). Openverse limits anonymous use (a few hundred searches a day); for more, register an Openverse API client and add its token to the request in `openverse()`.
+- **Checking:** up to 12 results are downloaded, 4 at a time (http and https only, public addresses only, so a result can't point the server at itself or the local network; at most 12 MB and 10 s each, 3 redirects). ffmpeg makes each a 960 x 720 JPEG (scaled to cover, centre cropped), and the same NSFWJS model as recorded runs scores it, more strictly than a video: Porn + Hentai at `MOD_REVIEW` (0.3) or more, or Sexy at 0.4 or more, and it's not used. The first 3 that pass (in Openverse's order) are kept in `DATA_DIR/pictures/<id>.jpg` with `<id>.json` (who searched, the words, title, author, license, source page) and returned. The model errs on the cautious side: some ordinary photos (animals with skin-coloured fur, for example) are refused.
+- **Credit:** the app shows each picture's author and license, and a puzzle saves them (`picBy`) for its feed card.
+- **Cleanup:** once an hour, kept pictures more than a day old that no saved draft or published record uses are deleted.
+
 If the old JSON-file storage (`DATA_DIR/players/*.json`) exists, it's imported once at startup and the folder is renamed to `players.migrated`. All database access goes through `createDb()`, so moving to Postgres later means writing another module with the same methods.
 
-**Backups:** copy `mgs.db` while the server is stopped, or use SQLite's `.backup` command while it runs. Copy the `videos` folder with it.
+**Backups:** copy `mgs.db` while the server is stopped, or use SQLite's `.backup` command while it runs. Copy the `videos` and `pictures` folders with it.
 
 ## Before deploying publicly
 

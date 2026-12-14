@@ -662,16 +662,57 @@ button.runwho:hover{background:rgba(0,0,0,.6)}
 .pxclose[hidden]{display:none}
 .pxstage{position:relative;flex:1;min-height:0}
 .pxview>.cwin,.pxplay{position:fixed}   /* the page scrolls: dialogs and the play layer stay over the screen */
-/* Pictured's Peek button (pictured/engine.js): over the game's bottom right corner, shown once the pieces can be moved; hold to see the picture */
+/* Pictured's Peek button (pictured/engine.js): over the game's bottom right corner, shown once the pieces can be moved; a tap shows the picture faintly for 3 s, then it cools down for 5 s */
 .pxpeek{position:absolute;right:calc(14px*var(--cz));bottom:calc(14px*var(--cz));z-index:2;display:flex;align-items:center;gap:calc(7px*var(--cz));height:calc(46px*var(--cz));padding:0 calc(18px*var(--cz)) 0 calc(14px*var(--cz));
   border:1.5px solid rgba(255,255,255,.4);border-radius:999px;background:rgba(20,16,44,.78);color:#fff;font:inherit;font-weight:800;font-size:calc(15px*var(--cz));cursor:pointer;
   visibility:hidden;opacity:0;transition:opacity .2s,transform .1s,background .1s;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .pxpeek.on{visibility:visible;opacity:1}
-.pxpeek.held{background:#ffd23f;border-color:#ffd23f;color:#1b1500;transform:scale(.96)}
+.pxpeek{overflow:hidden;min-width:calc(112px*var(--cz));justify-content:center}
+.pxpeek::after{content:"";position:absolute;left:0;bottom:0;height:3px;width:calc(var(--pk,1)*100%);background:#ffd23f;opacity:0}   /* the time left showing, or the cool-down filling back up */
+.pxpeek.showing{background:#ffd23f;border-color:#ffd23f;color:#1b1500}
+.pxpeek.showing::after{opacity:1;background:#1b1500}
+.pxpeek.cool{color:rgba(255,255,255,.5);border-color:rgba(255,255,255,.2);cursor:default}
+.pxpeek.cool::after{opacity:1}
 .pxpeek svg{width:calc(20px*var(--cz));height:calc(20px*var(--cz));fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .pxprem{position:absolute;top:6px;right:6px;display:flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;background:#ffd23f;color:#1b1500;font-style:normal;font-weight:900;font-size:calc(11px*var(--pt));letter-spacing:.3px}
 .pxprem svg{width:11px;height:11px;fill:currentColor}
 .pxpbtn.lock img{filter:saturate(.35) brightness(.6)}
 .pxpbtn.lock{color:var(--mute)}
-.pxpeek b{margin-left:2px;padding:1px 6px;border-radius:999px;background:rgba(255,93,115,.9);color:#fff;font-size:calc(12px*var(--cz))}
-.pxpeek.held b{background:#c2183a}
+/* Pictured creator: the Premium picture search over the gallery, its loading indicator and messages */
+.pxsearch{position:relative;display:flex;gap:calc(8px*var(--pt));margin:0 0 calc(12px*var(--pt))}
+.pxq{flex:1;min-width:0;height:calc(46px*var(--pt));padding:0 calc(14px*var(--pt));padding-right:calc(96px*var(--pt));border-radius:calc(14px*var(--pt));border:1.5px solid rgba(255,255,255,.25);background:rgba(255,255,255,.07);color:#fff;font:inherit;font-size:16px;outline:none}
+.pxq:focus{border-color:#ffd23f}
+.pxsgo{height:calc(46px*var(--pt));padding:0 calc(20px*var(--pt));border:0;border-radius:999px;background:#ffd23f;color:#1b1500;font:inherit;font-weight:800;font-size:calc(15px*var(--pt));cursor:pointer}
+.pxsearch .pxprem{top:50%;right:calc(calc(100px*var(--pt)) + 8px);transform:translateY(-50%);pointer-events:none}
+.pxsearch.lock .pxq{cursor:pointer;opacity:.6}
+.pxsearch.lock .pxsgo{background:rgba(255,255,255,.15);color:var(--mute)}
+.pxpics.pxloading,.pxpics.pxmsgs,.mtmgrid.pxloading,.mtmgrid.pxmsgs{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:calc(220px*var(--pt));border-radius:calc(14px*var(--pt));background:rgba(255,255,255,.04);color:var(--mute);text-align:center;padding:16px}
+.pxpics.pxmsgs.err,.mtmgrid.pxmsgs.err{color:#ff8a9a}
+.pxpics p,.mtmgrid p{margin:0;font-size:calc(14px*var(--pt))}
+.pxspin{width:38px;height:38px;border-radius:50%;border:4px solid rgba(255,255,255,.15);border-top-color:#ffd23f;animation:pxspin .8s linear infinite}
+@keyframes pxspin{to{transform:rotate(360deg)}}
+.pxby{display:block;margin-top:-4px;padding:0 6px;color:var(--mute);font-size:calc(11px*var(--pt));font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pxpbtn span{padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* ---- Match creator (match/creator.js; the rest is the Pictured creator's page) */
+.mtview .pxprev{background:#14183a}
+.mtprevsvg,.mtprevsvg svg{display:block;width:100%;height:100%}
+.mtgoals{display:grid;grid-template-columns:repeat(5,1fr);gap:calc(10px*var(--pt))}
+.mtgoal{align-items:center}
+.mtgic{display:block;width:calc(40px*var(--pt));height:calc(40px*var(--pt))}
+.mtgic svg{display:block;width:100%;height:100%}
+.mtuse{display:flex;align-items:center;gap:calc(10px*var(--pt));margin:calc(22px*var(--pt)) 0 0;padding:calc(12px*var(--pt)) calc(14px*var(--pt));border-radius:calc(14px*var(--pt));background:var(--card,#171b26);font-weight:800;font-size:calc(16px*var(--pt));cursor:pointer}
+.mtuse input{width:22px;height:22px;margin:0;accent-color:#ffd23f;cursor:pointer}
+.mtuse .pxprem{position:static;margin-left:auto}
+.mtuse.lock{opacity:.75}
+.mtuse.lock input{cursor:not-allowed}
+.mtimgs[hidden]{display:none}
+.mtslots{display:grid;grid-template-columns:repeat(5,1fr);gap:calc(10px*var(--pt))}
+.mtslot{display:flex;flex-direction:column;align-items:center;gap:6px;padding:calc(10px*var(--pt)) 0;border:0;border-radius:calc(14px*var(--pt));background:var(--card,#171b26);color:var(--ink);font:inherit;font-weight:700;font-size:calc(13px*var(--pt));cursor:pointer}
+.mtsic{display:block;width:calc(48px*var(--pt));height:calc(48px*var(--pt));border:3px dashed;border-radius:calc(10px*var(--pt));overflow:hidden;background:rgba(255,255,255,.05)}
+.mtslot.set .mtsic{border-style:solid}
+.mtsic img{display:block;width:100%;height:100%;object-fit:cover}
+.mtmenu .cwcard{width:min(560px,94vw);max-width:none;max-height:88dvh;display:flex;flex-direction:column}
+.mtmgrid{display:grid;grid-auto-rows:max-content;flex:1 1 auto;min-height:0;grid-template-columns:repeat(auto-fill,minmax(calc(120px*var(--pt)),1fr));gap:calc(10px*var(--pt));overflow-y:auto;margin:calc(12px*var(--pt)) 0;padding:3px}
+.mtmgrid .pxpbtn img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}
+.mtmgrid.pxloading,.mtmgrid.pxmsgs{flex:0 0 auto;text-align:center;padding:0 12px}
+.mtmenu .pxsearch{margin:calc(12px*var(--pt)) 0 0}

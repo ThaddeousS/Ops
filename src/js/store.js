@@ -181,6 +181,8 @@ export async function logOut() {
 
 /* ---- for the social features (leaderboards, players, friends): returns the parsed reply, throws on errors */
 export const api = (method, path, body) => req(method, path, body);
+export const apiSlow = (method, path, body, timeout) => req(method, path, body, timeout);   // for slow calls (the picture search)
+export const apiUrl = path => API + path;                                       // for <img> sources (public routes)
 // a better score for a leaderboard; queued like other writes (one pending update per board)
 export function submitScore(board, value, lower) {
   if (online) send('POST', '/scores', { scores: [{ board, value, lower: !!lower }] }, 'score:' + board);

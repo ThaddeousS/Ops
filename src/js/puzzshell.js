@@ -1,0 +1,128 @@
+// The shared shell of the puzzle creators (Pictured, Match): a full-screen play layer with a timer, a win dialog,
+// the editor page (title, preview, settings sections, Test play / Publish), saving the draft, and publishing
+// (solve it once, then name it, with the level creator's name checks from pubname.js).
+// A published record (shared.curPub) only plays.
+import { shared } from './state.js';
+import { mk } from './feed.js';
+import { toast } from './home/helpers.js';
+import { newDraftId } from './home/page.js';
+import { getPubs, saveDraft, savePub } from './storage.js';
+import { createView } from './view.js';
+import { nameProblem } from './pubname.js';
+
+let run = null, keyFn = null;
+export const pbtn = (cls, text) => { const b = mk('button', cls, text); b.type = 'button'; return b; };
+
+export function stopShell(...classes) {
+  if (run) { run.stop(); run = null; }
+  if (keyFn) { removeEventListener('keydown', keyFn); keyFn = null; }
+  createView.classList.remove('pxview', 'playonly', 'pxplaying', ...classes);
+  createView.textContent = '';
+}
+
+// o: rec (the record being made or played), cls (an extra class on the view), play(stage, rec, cbs) -> { stop }
+// (cbs: onStart, onTick(ms), onWin(ms), onFail(msg)), winTitle, winText(ms), playMsg (shown while playing),
+// title, sub (editor heading and intro), askText (why it must be solved first), namePh (name placeholder),
+// defName ('My puzzle'). Returns null for a published record (it just plays), else
+// { wrap, prev, sec(title), save(), finish() }: add the settings to wrap between the sec() headings, then call finish().
+export function puzzleShell(o) {
+  const rec = o.rec, pub = shared.curPub;
+  createView.classList.add('pxview'); if (o.cls) createView.classList.add(o.cls);
+
+  /* ---- the play layer: full screen over the editor */
+  const play = mk('div', 'pxplay'); play.hidden = true;
+  const bar = mk('div', 'pxbar'), time = mk('span', 'pxtime', '0.0s'), msg = mk('span', 'pxmsg'), close = pbtn('pxclose', 'Stop');
+  bar.append(time, msg, close);
+  const stage = mk('div', 'pxstage'); play.append(bar, stage);
+  const winDlg = mk('div', 'cwin'); winDlg.hidden = true;
+  const wcard = mk('div', 'cwcard'), wt = mk('h2', null, o.winTitle), wp = mk('p'), wb = mk('div', 'cwbtns');
+  const again = pbtn('cwb main', 'Play again'), back = pbtn('cwb', 'Back to editing');
+  wb.append(again, back); wcard.append(wt, wp, wb); winDlg.appendChild(wcard); play.appendChild(winDlg);
+  let verifying = false;
+  const endRun = () => { if (run) { run.stop(); run = null; } };
+  const startRun = () => {
+    endRun(); winDlg.hidden = true; time.textContent = '0.0s'; msg.textContent = verifying ? 'Solve it to publish' : '';
+    run = o.play(stage, rec, {
+      onStart: () => { msg.textContent = verifying ? 'Solve it to publish' : o.playMsg(); },
+      onTick: ms => { time.textContent = (ms / 1000).toFixed(1) + 's'; },
+      onWin: ms => {
+        if (verifying) { verifying = false; closePlay(); askName(); return; }
+        wp.textContent = o.winText(ms); winDlg.hidden = false;
+      },
+      onFail: m => { msg.textContent = m; }
+    });
+  };
+  const openPlay = () => { play.hidden = false; createView.classList.add('pxplaying'); startRun(); };
+  const closePlay = () => { endRun(); play.hidden = true; winDlg.hidden = true; createView.classList.remove('pxplaying'); };
+  again.addEventListener('click', startRun);
+  back.addEventListener('click', closePlay);
+  close.addEventListener('click', () => { if (verifying) { verifying = false; toast('Not published. Solve your puzzle to publish it.'); } closePlay(); });
+  keyFn = e => { if (e.key === 'Escape' && !play.hidden && !pub) close.click(); };
+  addEventListener('keydown', keyFn);
+
+  if (pub) {                                                                     // a published puzzle: just play it
+    createView.classList.add('playonly'); close.hidden = true; back.hidden = true;
+    createView.appendChild(play); openPlay(); return null;
+  }
+
+  /* ---- the editor */
+  const wrap = mk('div', 'pxwrap');
+  wrap.append(mk('h1', null, o.title), mk('p', 'pxsub', o.sub));
+  const prev = mk('div', 'pxprev');
+  const save = () => {
+    if (!shared.curDraft.id) { shared.curDraft.id = newDraftId(); try { history.replaceState(null, '', '#edit-' + shared.curDraft.id); } catch (e) {} }
+    rec.id = shared.curDraft.id; rec.updated = Date.now();
+    const { name, ...draft } = rec; saveDraft(draft);                               // the name belongs to the published copy
+  };
+  const sec = title => { const h = mk('h2', 'pxh', title); wrap.appendChild(h); return h; };
+
+  /* ---- publishing: solve it once, then name it (same checks as the level creator: pubname.js) */
+  const ask = mk('div', 'cwin cdlg'); ask.hidden = true;
+  const acard = mk('div', 'cwcard'), ab = mk('div', 'cwbtns'), aPlay = pbtn('cwb main', 'Play'), aCancel = pbtn('cwb', 'Cancel');
+  ab.append(aPlay, aCancel); acard.append(mk('h2', null, 'One more step'), mk('p', null, o.askText), ab); ask.appendChild(acard);
+  aCancel.addEventListener('click', () => { ask.hidden = true; });
+  aPlay.addEventListener('click', () => { ask.hidden = true; save(); verifying = true; openPlay(); });
+  const nameDlg = mk('div', 'cwin cdlg'); nameDlg.hidden = true;
+  const ncard = mk('div', 'cwcard'), ninput = mk('input', 'cname'), nrow = mk('div', 'cnrow'), nstat = mk('span', 'cnstat'), nerr = mk('div', 'cerr'), nb = mk('div', 'cwbtns');
+  ninput.type = 'text'; ninput.maxLength = 30; ninput.placeholder = o.namePh; ninput.setAttribute('aria-label', 'Minigame name'); ninput.autocomplete = 'off';
+  nstat.setAttribute('role', 'img'); nrow.append(ninput, nstat);
+  const nok = pbtn('cwb main', 'Publish'), ncancel = pbtn('cwb', 'Don\u2019t publish'); nb.append(nok, ncancel);
+  ncard.append(mk('h2', null, 'Name your minigame'), mk('p', null, 'This is the name players will see when it comes up in the swipe feed.'), nrow, nerr, nb); nameDlg.appendChild(ncard);
+  let seq = 0, timer = 0, okName = null;
+  const setStat = (st, m) => {
+    nstat.className = 'cnstat' + (st ? ' ' + st : '');
+    nstat.innerHTML = st === 'ok' ? '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : st === 'bad' ? '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>' : '';   // static trusted markup
+    nstat.setAttribute('aria-label', st === 'ok' ? 'Name is OK' : st === 'bad' ? 'Name not allowed' : st === 'busy' ? 'Checking name' : '');
+    nerr.textContent = m || '';
+  };
+  const check = async () => {
+    const my = ++seq, v = ninput.value.trim(); okName = null; nok.disabled = true; setStat('busy');
+    const m = await nameProblem(v, rec.id);
+    if (my !== seq) return;
+    if (m) setStat('bad', m); else { okName = v; setStat('ok'); nok.disabled = false; }
+  };
+  ninput.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') submit(); });
+  ninput.addEventListener('input', () => { clearTimeout(timer); ++seq; okName = null; nok.disabled = true; setStat('busy'); timer = setTimeout(check, 300); });
+  const submit = () => {
+    const v = ninput.value.trim(); if (nok.disabled || okName !== v) return;
+    save(); const { name, ...draft } = rec; savePub({ ...draft, name: v }); nameDlg.hidden = true;
+    toast('Published as \u201c' + v + '\u201d! It\u2019s in the swipe feed and on your home screen.');
+  };
+  nok.addEventListener('click', submit);
+  ncancel.addEventListener('click', () => { nameDlg.hidden = true; toast('Not published. Your puzzle is unchanged.'); });
+  const askName = () => {
+    const old = getPubs().find(x => x.id === rec.id), base = o.defName || 'My puzzle';
+    let n = getPubs().length + 1, def = old ? old.name : base + ' ' + n;
+    while (!old && getPubs().some(x => x.name.toLowerCase() === def.toLowerCase())) def = base + ' ' + (++n);
+    ninput.value = def; nameDlg.hidden = false; check(); setTimeout(() => { ninput.focus(); ninput.select(); }, 50);
+  };
+
+  const finish = () => {
+    const btns = mk('div', 'pxbtns'), test = pbtn('pxgo', 'Test play'), pubBtn = pbtn('pxgo main', 'Publish');
+    btns.append(test, pubBtn); wrap.appendChild(btns);
+    test.addEventListener('click', () => { verifying = false; openPlay(); });
+    pubBtn.addEventListener('click', () => { ask.hidden = false; });
+    createView.append(wrap, play, ask, nameDlg);
+  };
+  return { wrap, prev, sec, save, finish };
+}
