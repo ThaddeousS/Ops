@@ -716,3 +716,11 @@ button.runwho:hover{background:rgba(0,0,0,.6)}
 .mtmgrid .pxpbtn img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}
 .mtmgrid.pxloading,.mtmgrid.pxmsgs{flex:0 0 auto;text-align:center;padding:0 12px}
 .mtmenu .pxsearch{margin:calc(12px*var(--pt)) 0 0}
+/* a searched picture's delete button (pictured/search.js): x, then "Delete?" */
+.pxwc{position:relative;display:flex}
+.pxwc>.pxpbtn{flex:1;min-width:0}
+.pxdel{position:absolute;top:6px;right:6px;display:flex;align-items:center;justify-content:center;min-width:30px;height:30px;padding:0;border:0;border-radius:999px;background:rgba(10,12,20,.72);color:#fff;font:inherit;font-weight:800;font-size:13px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+.pxdel svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round}
+.pxdel.armed{padding:0 12px;background:#e0455b}
+.pxdel:disabled{opacity:.6;cursor:default}
+.pxdel:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}

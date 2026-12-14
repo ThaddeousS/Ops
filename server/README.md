@@ -74,6 +74,7 @@ Every route except `/api/health` and `/api/auth/login` needs either `X-Player-Id
 | `POST /api/check-name` | `{name}` | `{ok}`: false when the name has cursing or slurs. The creator's name dialog asks this before it enables Publish |
 | `POST /api/pictures/search` | `{q}` (1 to 80 characters) | Premium accounts only (403 `premium_required`). `{pictures: [{id, title, credit, license, source}]}`: at most 3 web pictures, safe-searched and passed by the nudity check (see Picture search). 400 `bad_words` for a search with cursing or slurs, 429 after 20 searches in 10 minutes, 503 `no_search` when it's turned off. Takes a few seconds (about 10 s for the first one after a start, while the model loads) |
 | `GET /api/pictures/:id` | | the picture, a 960 x 720 JPEG. Needs no player id (an `<img>` can't send one; puzzles that use it are played by others); ids are random. 404 for unknown ids |
+| `DELETE /api/pictures/:id` | `?draft=<id>` (optional) | accounts only. Deletes a searched picture now: only the player who searched it (403 `not_owner`), and only while no saved record uses it apart from the named draft of the caller's (409 `in_use`, the message says whether a published game or another puzzle has it). `{ok: true}`; 404 `not_found` when it's already gone. Premium isn't needed |
 | `DELETE /api/drafts/:id`, `DELETE /api/published/:id` | | 204, or 404 |
 | `POST /api/import` | `{kv, drafts, published}` | 200, or 409 if the player already has data. A one-time move of a browser's old localStorage data |
 

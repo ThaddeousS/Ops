@@ -85,18 +85,24 @@ export function startMatch() {
   const mcard = mk('div', 'cwcard'), mh = mk('h2'), mgrid = mk('div', 'mtmgrid'), mb = mk('div', 'cwbtns'), mnone = pbtn('cwb', 'No picture'), mclose = pbtn('cwb', 'Cancel');
   let menuFace = 0;
   const setImg = (id, by) => { if (id) rec['img' + menuFace] = id; else delete rec['img' + menuFace]; if (by) rec['imgBy' + menuFace] = by; else delete rec['imgBy' + menuFace]; tidyMatch(rec); menu.hidden = true; goals(); slots(); drawPrev(); save(); };
+  // a searched picture deleted (search.js): off every face that had it
+  const del = { draft: () => rec.id, done: id => {
+    let hit = false;
+    FACES.forEach((f, k) => { if (rec['img' + k] === id) { delete rec['img' + k]; delete rec['imgBy' + k]; hit = true; } });
+    if (hit) { mnone.hidden = !rec['img' + menuFace]; goals(); slots(); drawPrev(); save(); }
+  } };
   const markSel = () => mgrid.querySelectorAll('.pxpbtn').forEach(b => { const on = b.dataset.id === rec['img' + menuFace]; b.classList.toggle('sel', on); b.setAttribute('aria-pressed', String(on)); });
   const showGallery = () => {
     const k = menuFace, cur = rec['img' + k];
     mgrid.className = 'mtmgrid'; mgrid.textContent = '';
-    if (isWebPic(cur)) mgrid.appendChild(webCard(cur, 'Your web picture', rec['imgBy' + k] || '', setImg));   // the one picked from a search, kept first
+    if (isWebPic(cur)) mgrid.appendChild(webCard(cur, 'Your web picture', rec['imgBy' + k] || '', setImg, del));   // the one picked from a search, kept first
     PICTURES.forEach(p => {
       const b = pbtn('pxpbtn'), im = mk('img'); im.src = p.src; im.alt = ''; b.dataset.id = p.id; b.append(im, mk('span', null, p.name));
       b.addEventListener('click', () => setImg(p.id)); mgrid.appendChild(b);
     });
     markSel();
   };
-  const srow = searchRow({ pics: mgrid, base: 'mtmgrid', showGallery, pick: setImg, after: markSel });
+  const srow = searchRow({ pics: mgrid, base: 'mtmgrid', showGallery, pick: setImg, after: markSel, del });
   mb.append(mnone, mclose); mcard.append(mh); if (srow) mcard.append(srow); mcard.append(mgrid, mb); menu.appendChild(mcard);
   const openMenu = k => {
     menuFace = k; mh.textContent = 'Picture for the ' + FACES[k].name.toLowerCase() + ' face';

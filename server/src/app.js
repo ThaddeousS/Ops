@@ -243,6 +243,25 @@ function createApp({ db, staticDir, corsOrigin = '*', bodyLimit = '2mb', videoLi
   });
   app.delete('/api/recordings/:id', needUser, (req, res) => res.sendStatus(db.deleteRecording(req.player.id, req.params.id) ? 204 : 404));
 
+  // Delete a searched picture: only the player who searched it, and only while no saved record uses it, except the
+  // draft named in ?draft= (the creator takes the picture out of it after this answers). Premium isn't needed: a
+  // player who no longer has it can still clean up. 404 if it's already gone (the hourly sweep, an earlier delete).
+  app.delete('/api/pictures/:id', needUser, (req, res) => {
+    if (!pictures) return fail(res, 503, 'Picture search isn\u2019t available on this server', { code: 'no_search' });
+    const id = req.params.id, owner = pictures.owner(id);
+    if (!owner) return fail(res, 404, 'That picture is already gone', { code: 'not_found' });
+    if (owner !== req.player.id) return fail(res, 403, 'You can only delete pictures you searched for', { code: 'not_owner' });
+    const draft = typeof req.query.draft === 'string' ? req.query.draft : '';
+    const uses = db.pictureUses(id).filter(u => !(u.player_id === req.player.id && u.list === 'drafts' && u.id === draft));
+    if (uses.length) {
+      const pub = uses.some(u => u.list === 'published');
+      return fail(res, 409, pub ? 'This picture is in a published game. Change the picture there and publish again, or delete that game, first.'
+        : 'This picture is used in another of your puzzles. Change it there first.', { code: 'in_use' });
+    }
+    pictures.remove(id);
+    res.json({ ok: true });
+  });
+
   // Premium: search the web for pictures for a Pictured puzzle. {q} -> {pictures: [{id, title, credit, license, source}]},
   // at most 3, each safe-searched and passed by the nudity check (pictures.js). The picture itself: GET /api/pictures/:id
   app.post('/api/pictures/search', needUser, async (req, res) => {

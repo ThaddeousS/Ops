@@ -139,6 +139,31 @@ test('unused pictures are cleaned up after a day; ones a saved record uses stay'
   assert.deepStrictEqual(kept(), [ids[0] + '.jpg', ids[0] + '.json']);
 });
 
+test('the player who searched a picture can delete it, unless another saved record uses it', async () => {
+  const tok = await signUp('Deleter'), other = await signUp('Other'), me = db.userByEmail('deleter@example.com').id;
+  results = [cand('blue.png'), cand('green.png'), cand('yellow.png')];
+  const [a, b, c] = (await pictures.find('things', me)).map(p => p.id);       // straight to find(): no search rate limit
+  const del = (id, token, draft) => call('DELETE', '/api/pictures/' + id + (draft ? '?draft=' + draft : ''), { token });
+  assert.strictEqual((await call('DELETE', '/api/pictures/' + a)).status, 403, 'guest');
+  assert.deepStrictEqual([(await del(a, other)).status, (await del(a, other)).body.code], [403, 'not_owner']);
+  // a: in the draft being edited (named in ?draft=) only: deleted
+  assert.strictEqual((await call('PUT', '/api/drafts/d1', { token: tok, body: { id: 'd1', mode: 'pictured', pic: a, level: [], player: {} } })).status < 300, true);
+  assert.deepStrictEqual([(await del(a, tok, 'd1')).status, fs.existsSync(pictures.file(a))], [200, false]);
+  assert.deepStrictEqual([(await del(a, tok, 'd1')).status, (await del(a, tok, 'd1')).body.code], [404, 'not_found']);
+  // b: also in another draft: refused, kept
+  await call('PUT', '/api/drafts/d2', { token: tok, body: { id: 'd2', mode: 'match', img0: b, useImgs: true, level: [], player: {} } });
+  await call('PUT', '/api/drafts/d3', { token: tok, body: { id: 'd3', mode: 'match', img1: b, useImgs: true, level: [], player: {} } });
+  let r = await del(b, tok, 'd2');
+  assert.deepStrictEqual([r.status, r.body.code, /another of your puzzles/.test(r.body.error)], [409, 'in_use', true]);
+  assert.ok(fs.existsSync(pictures.file(b)), 'kept'); assert.ok(fs.existsSync(pictures.file(c)), 'kept');
+  // c: in a published game: refused, even from that game's own draft
+  await call('PUT', '/api/published/d4', { token: tok, body: { id: 'd4', mode: 'pictured', name: 'Pub Pic', pic: c, level: [], player: {} } });
+  r = await del(c, tok, 'd4');
+  assert.deepStrictEqual([r.status, r.body.code, /published game/.test(r.body.error)], [409, 'in_use', true]);
+  // not a picture id at all
+  assert.strictEqual((await del('../mgs', tok)).status, 404);
+});
+
 test('without a picture search the route says so', async () => {
   const d2 = fs.mkdtempSync(path.join(os.tmpdir(), 'mgs-pic2-')), db2 = createDb(d2);
   const app = createApp({ db: db2 }), s = await new Promise((r) => { const x = app.listen(0, '127.0.0.1', () => r(x)); });

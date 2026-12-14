@@ -303,6 +303,11 @@ function createDb(dataDir) {
       return null;
     },
     // does any saved draft or published record use this searched picture (pictures.js)? Ids are "w" + 16 hex digits
+    // the saved records that mention a searched picture: [{player_id, list, id}]
+    pictureUses(picId) {
+      if (!/^w[0-9a-f]{16}$/.test(picId)) return [];
+      return db.prepare('SELECT player_id, list, id FROM records WHERE data LIKE ?').all('%"' + picId + '"%');
+    },
     pictureUsed(picId) {
       if (!/^w[0-9a-f]{16}$/.test(picId)) return false;
       return !!db.prepare('SELECT 1 FROM records WHERE data LIKE ? LIMIT 1').get('%"' + picId + '"%');

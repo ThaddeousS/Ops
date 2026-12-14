@@ -38,9 +38,11 @@ export function startPictured() {
   // runs the gallery's spot shows a loading indicator; a blank search box shows the gallery again.
   const pics = mk('div', 'pxpics');
   const pickWeb = (id, by) => { rec.pic = id; rec.picBy = by; mark(); drawPrev(); save(); };
+  // a searched picture deleted (search.js): if it was this puzzle's, back to the first gallery picture
+  const del = { draft: () => rec.id, done: id => { if (rec.pic === id) { rec.pic = PICTURES[0].id; delete rec.picBy; mark(); drawPrev(); save(); } } };
   const showGallery = () => {
     pics.className = 'pxpics'; pics.textContent = '';
-    if (isWebPic(rec.pic)) pics.appendChild(webCard(rec.pic, 'Your web picture', rec.picBy || '', pickWeb));   // the one picked from a search, kept first
+    if (isWebPic(rec.pic)) pics.appendChild(webCard(rec.pic, 'Your web picture', rec.picBy || '', pickWeb, del));   // the one picked from a search, kept first
     PICTURES.forEach(p => {
       const locked = p.premium && !hasPremium() && rec.pic !== p.id;               // premium pictures: Premium players only (a draft that already has one keeps it)
       const b = btn('pxpbtn' + (p.premium ? ' prem' : '') + (locked ? ' lock' : '')), im = mk('img'); im.src = p.src; im.alt = ''; b.dataset.id = p.id; b.append(im, mk('span', null, p.name));
@@ -54,7 +56,7 @@ export function startPictured() {
     });
     mark();
   };
-  const row = searchRow({ pics, base: 'pxpics', showGallery, pick: pickWeb, after: () => mark() });
+  const row = searchRow({ pics, base: 'pxpics', showGallery, pick: pickWeb, after: () => mark(), del });
   if (row) wrap.appendChild(row);
   wrap.appendChild(pics);
   const ph = sec('Pieces '), pv = mk('b', null, String(rec.pieces)); ph.appendChild(pv);

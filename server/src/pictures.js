@@ -138,7 +138,18 @@ function createPictures({ dataDir, moderator, fetchImpl = fetch, search = openve
     }
     return n;
   }
-  return { find, file, cleanup };
+  // who searched a kept picture (its .json), or null if it isn't kept
+  function owner(id) {
+    if (!ID_RE.test(id)) return null;
+    try { return JSON.parse(fs.readFileSync(path.join(dir, id + '.json'), 'utf8')).owner || null; } catch (e) { return null; }
+  }
+  // delete a kept picture now (the player who searched it asked). -> false if it wasn't there
+  function remove(id) {
+    if (!ID_RE.test(id) || !fs.existsSync(path.join(dir, id + '.jpg'))) return false;
+    fs.rmSync(path.join(dir, id + '.jpg'), { force: true }); fs.rmSync(path.join(dir, id + '.json'), { force: true });
+    return true;
+  }
+  return { find, file, cleanup, owner, remove };
 }
 
 module.exports = { createPictures, openverse, publicIp, PICTURE_ID_RE: ID_RE };
