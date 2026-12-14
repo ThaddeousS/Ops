@@ -5,6 +5,8 @@ import { SKINS, skinSvg } from './creator/data.js';
 import { matSrc } from './creator/materials.js';
 import { picturedSvg } from './pictured/engine.js';
 import { matchSvg } from './match/engine.js';
+import { stackSvg as stackThumb } from './stack/engine.js';
+import { targetSvg as targetThumb } from './target/engine.js';
 
 /* -------------------------------------- create page: pick a game type */
 const puzzleSvg = () => {
@@ -32,7 +34,7 @@ const platformerSvg = (uid, overlay = '') => `<svg viewBox="0 0 240 180" preserv
 const KINDS = [
   { id: 'platformer', name: 'Platformer', desc: 'Run, jump and climb across platforms.', on: true, next: 'direction', get svg() { return platformerSvg('K'); } },
   { id: 'puzzle', name: 'Puzzle', desc: 'Mazes, pictures and more.', on: true, next: 'puzzle', svg: puzzleSvg() },
-  { id: 'reflex', name: 'Reflex', desc: 'Tap fast, react faster.',
+  { id: 'reflex', name: 'Reflex', desc: 'Tap fast, react faster.', on: true, next: 'reflex',
     svg: `<svg viewBox="0 0 240 180" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
       <rect width="240" height="180" fill="#2ecc71"/>
       <circle cx="120" cy="90" r="58" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="5"/>
@@ -50,6 +52,23 @@ const PUZZLES = [
   { id: 'maze', name: 'Maze', desc: 'Find the way out.',
     svg: () => mazeSvg('pzM', true) }
 ];
+/* ---------------------------------------- create page: pick a reflex type */
+const REFLEXES = [
+  { id: 'stack', name: 'Stack', desc: 'Drop each block right on top of the last.', on: true, svg: () => stackThumb({}, 'pk') },
+  { id: 'target', name: 'Target', desc: 'Tap the right targets before they vanish. Wrong ones are a strike.', on: true, svg: () => targetThumb({}, 'pk') }
+];
+export function renderReflexes() {
+  createView.textContent = ''; createView.scrollTop = 0;
+  const wrap = mk('div', 'pk'), grid = mk('div', 'pkgrid');
+  wrap.append(mk('h1', null, 'What kind of reflex game?'), mk('p', null, 'Pick a type of reflex game to build.'));
+  REFLEXES.forEach(r => {
+    const b = mk('button', 'gcard' + (r.on ? '' : ' off')); b.type = 'button'; if (!r.on) { b.disabled = true; b.setAttribute('aria-label', r.name + ' (coming soon)'); }   // a type without a builder yet
+    const img = mk('div', 'gimg'); img.innerHTML = r.svg();                        // static, trusted markup
+    const info = mk('div', 'ginfo'); info.append(mk('b', null, r.name), mk('small', null, r.desc));
+    b.append(img, info); if (r.on) b.addEventListener('click', () => show(r.id, r.id)); else b.appendChild(mk('span', 'soon', 'Coming soon')); grid.appendChild(b);
+  });
+  wrap.appendChild(grid); createView.appendChild(wrap);
+}
 export function renderPuzzles() {
   createView.textContent = ''; createView.scrollTop = 0;
   const wrap = mk('div', 'pk'), grid = mk('div', 'pkgrid');

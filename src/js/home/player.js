@@ -31,10 +31,10 @@ function gameTile(rec, p) {                         // one of their published le
   return b;
 }
 
-function scoresList(p) {                            // their bests on the built-in games; tap one to play it yourself
+function scoresList(p) {                            // their bests on the feed's seeded games; tap one to play it yourself
   const sc = mk('section', 'hsec'), sl = mk('div', 'slist');
   sc.appendChild(mk('div', 'hrowhead')).appendChild(mk('h2', null, p.username + '\u2019s scores'));
-  const played = GAMES.filter(d => !d.pubId && (p.scores[d.key || d.name] || p.runs[d.name]));
+  const played = GAMES.filter(d => (!d.pubId || d.seeded) && (p.scores[d.key || d.name] || p.runs[d.name]));
   if (!played.length) sl.appendChild(mk('div', 'sempty', p.username + ' hasn\u2019t played any games yet.'));
   played.forEach(d => {
     const s = p.scores[d.key || d.name], n = p.runs[d.name] || 0;

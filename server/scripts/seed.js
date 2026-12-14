@@ -30,15 +30,18 @@ const args = process.argv.slice(2);
 const flag = (name) => args.includes(name);
 const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : null; };
 
-// the built-in games' leaderboards: [board, lower is better, best possible, typical]
-const BOARDS = [
-  ['Tap Rush', false, 40, 26],   // the server accepts at most 45 (see src/scores.js)
-  ['Reflex', true, 165, 240],
-  ['Stack', false, 40, 18],
-  ['Flappy Hop', false, 55, 15],
-  ['Echo', false, 20, 9],
-  ['Count Up', true, 13.5, 22],
-];
+// the feed's starting games (src/js/games/seeded.json, from `npm run seeded`): their leaderboards as [board, lower is
+// better, best possible, typical]. Times (Pictured, Match) are boards named after the game; floors and hits (Stack,
+// Target) are "<name>|score", higher is better (see src/scores.js). Numbers follow the app's sample boards.
+const SEEDED = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'js', 'games', 'seeded.json'), 'utf8'));
+const STACK_V0 = { slow: 110, normal: 150, fast: 210, crazy: 280 }, STACK_W = { narrow: .3, medium: .5, wide: .7 };
+const TARGET_LIFE = { slow: 2300, normal: 1800, fast: 1400, crazy: 1050 }, TARGET_F = { small: .065, medium: .09, large: .12 };
+const BOARDS = SEEDED.map((r) => {
+  if (r.mode === 'pictured') { const base = 5 + r.pieces * 2.4; return [r.name, true, +(base * .75).toFixed(2), +(base * 1.4).toFixed(2)]; }
+  if (r.mode === 'match') { const base = 1.5 + r.cols * r.rows * (r.faces - 1) * .22; return [r.name, true, +(base * .75).toFixed(2), +(base * 1.4).toFixed(2)]; }
+  const base = r.mode === 'stack' ? 34 * (150 / STACK_V0[r.speed]) * ((STACK_W[r.width] || .5) / .5) : 40 * (1800 / TARGET_LIFE[r.speed]) * Math.sqrt((TARGET_F[r.size] || .09) / .09);
+  return [r.name + '|score', false, Math.round(base * 1.15), Math.max(1, Math.round(base * .5))];
+});
 const NAMES = ['NovaFox', 'Mochi', 'LunaByte', 'Zed', 'Ghosty', 'PixelPete', 'Quark', 'Turbo', 'Sprout', 'Comet',
   'Biscuit', 'Waffles', 'Jinx', 'Pebble', 'Rocket_Rae', 'Kiwi', 'Echo_Eli', 'Marble', 'Nimbus', 'Tofu_Tim'];
 // how recently each one was around: most online now or today, a few gone for days
@@ -54,16 +57,10 @@ const LOOKS = {
 const PREMIUM = ['NovaFox', 'LunaByte', 'Rocket_Rae', 'Nimbus', 'Comet', 'Jinx'];   // these have Premium unlocked
 const pick = (list) => list[crypto.randomInt(list.length)];
 
-// sample recorded runs: one short clip per built-in game (made in a browser, like the app's own recordings, with a
-// cartoon player in the camera). The score text matches what the clip shows.
-const SAMPLES = [
-  { file: 'tap-rush.webm', game: 'Tap Rush', score: '13 taps', duration: 8 },
-  { file: 'reflex.webm', game: 'Reflex', score: '221 ms', duration: 7 },
-  { file: 'stack.webm', game: 'Stack', score: '10 floors', duration: 9 },
-  { file: 'flappy-hop.webm', game: 'Flappy Hop', score: '4 pipes', duration: 9 },
-  { file: 'echo.webm', game: 'Echo', score: '4 rounds', duration: 8 },
-  { file: 'count-up.webm', game: 'Count Up', score: '6.60 s', duration: 8 },
-];
+// sample recorded runs: one short clip per kind of creator game, named after a seeded game (made in a browser, like the
+// app's own recordings, with a cartoon player in the camera; `npm run server:samples` remakes them and samples.json,
+// which says which game each clip belongs to and the score it ends on).
+const SAMPLES = JSON.parse(fs.readFileSync(path.join(__dirname, 'sample-runs', 'samples.json'), 'utf8'));
 const FRIENDS_ONLY = ['NovaFox', 'Mochi', 'LunaByte', 'Zed'];   // their runs are for friends (NovaFox, Mochi and LunaByte are the test account's friends)
 const NO_RUNS = ['Biscuit', 'Pebble', 'Tofu_Tim'];                 // some players haven't recorded anything
 function randomLook(premium) {
@@ -114,9 +111,10 @@ async function main() {
       const scores = played.map(([board, lower, best, typical]) => ({ board, lower, value: score(best, typical, lower, skill) }));
       db.submitScores(id, scores);
       scores.forEach((s) => {
+        const game = s.board.replace(/\|score$/, '');                                   // run counts go by the game's name
         db.setKv(id, s.board, s.value);
-        db.setKv(id, 'runs:' + s.board, crypto.randomInt(1, 60));
-        db.setKv(id, 'last:' + s.board, Date.now() - crypto.randomInt(1, 14 * 24 * 60) * 60e3);
+        db.setKv(id, 'runs:' + game, crypto.randomInt(1, 60));
+        db.setKv(id, 'last:' + game, Date.now() - crypto.randomInt(1, 14 * 24 * 60) * 60e3);
       });
     });
 

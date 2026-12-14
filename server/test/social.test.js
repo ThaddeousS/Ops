@@ -94,21 +94,21 @@ test('leaderboards: direction, only improvements, accounts only, ranks', async (
   const mochi = await signUp(2, 'Mochi'), luna = await signUp(3, 'LunaByte');
   const nova = (await call('POST', '/api/auth/login', { body: { email: 'novafox@example.com', password: 'password123' } })).body.token;
   const sub = (opts, scores) => call('POST', '/api/scores', { ...opts, body: { scores } });
-  await sub({ token: nova }, [{ board: 'Tap Rush', value: 30, lower: false }, { board: 'Reflex', value: 250, lower: true }]);
-  await sub({ token: mochi }, [{ board: 'Tap Rush', value: 41, lower: false }, { board: 'Reflex', value: 199, lower: true }]);
-  await sub({ token: luna }, [{ board: 'Tap Rush', value: 30, lower: false }]);
-  await sub({ id: G(50) }, [{ board: 'Tap Rush', value: 44, lower: false }]);          // a guest: not listed
-  const worse = await sub({ token: mochi }, [{ board: 'Tap Rush', value: 10, lower: false }, { board: 'Reflex', value: 300, lower: true }]);
+  await sub({ token: nova }, [{ board: 'Sky Tower|score', value: 30, lower: false }, { board: 'Galaxy Glue', value: 250, lower: true }]);
+  await sub({ token: mochi }, [{ board: 'Sky Tower|score', value: 41, lower: false }, { board: 'Galaxy Glue', value: 199, lower: true }]);
+  await sub({ token: luna }, [{ board: 'Sky Tower|score', value: 30, lower: false }]);
+  await sub({ id: G(50) }, [{ board: 'Sky Tower|score', value: 44, lower: false }]);          // a guest: not listed
+  const worse = await sub({ token: mochi }, [{ board: 'Sky Tower|score', value: 10, lower: false }, { board: 'Galaxy Glue', value: 300, lower: true }]);
   assert.strictEqual(worse.body.improved, 0);
   // a later score can't flip the board's direction
-  await sub({ token: nova }, [{ board: 'Reflex', value: 260, lower: false }]);
+  await sub({ token: nova }, [{ board: 'Galaxy Glue', value: 260, lower: false }]);
 
-  const tr = (await call('GET', '/api/leaderboard/' + encodeURIComponent('Tap Rush'), { token: nova })).body;
+  const tr = (await call('GET', '/api/leaderboard/' + encodeURIComponent('Sky Tower|score'), { token: nova })).body;
   assert.deepStrictEqual(tr.top.map((r) => [r.rank, r.username, r.value, r.you]), [[1, 'Mochi', 41, false], [2, 'NovaFox', 30, true], [2, 'LunaByte', 30, false]]);
   assert.deepStrictEqual(tr.you, { value: 30, rank: 2 });
-  const rx = (await call('GET', '/api/leaderboard/Reflex', { token: nova })).body;
+  const rx = (await call('GET', '/api/leaderboard/' + encodeURIComponent('Galaxy Glue'), { token: nova })).body;
   assert.deepStrictEqual([rx.lower, rx.top.map((r) => r.username), rx.you], [true, ['Mochi', 'NovaFox'], { value: 250, rank: 2 }]);
-  const guest = (await call('GET', '/api/leaderboard/' + encodeURIComponent('Tap Rush'), { id: G(50) })).body;
+  const guest = (await call('GET', '/api/leaderboard/' + encodeURIComponent('Sky Tower|score'), { id: G(50) })).body;
   assert.deepStrictEqual(guest.you, { value: 44, rank: 1 });                             // where the guest would place
   assert.strictEqual(guest.top.length, 3);
   const empty = (await call('GET', '/api/leaderboard/Nothing', { token: nova })).body;
@@ -119,17 +119,16 @@ test('leaderboards: direction, only improvements, accounts only, ranks', async (
 test('scores: implausible values are rejected one by one', async () => {
   const id = G(70), sub = (scores) => call('POST', '/api/scores', { id, body: { scores } });
   const r = (await sub([
-    { board: 'Tap Rush', value: 46 },                 // more dots than the game can spawn
-    { board: 'Tap Rush', value: 12.5 },               // not a whole number
-    { board: 'Reflex', value: 60, lower: true },      // faster than human reaction
-    { board: 'Count Up', value: 1.2, lower: true },
-    { board: 'Echo', value: -1 },
-    { board: 'Stack', value: 12 },                    // fine
-    { board: 'Count Up', value: 9.876, lower: false } // fine; rounded, and the client's direction is ignored
+    { board: 'Sky Tower|score', value: 12.5 },        // floors, hits and points are whole numbers
+    { board: 'Galaxy Glue', value: 0, lower: true },  // a time must be positive
+    { board: 'Galaxy Glue', value: 4000 },            // more than an hour
+    { board: 'Pop Shot|score', value: -1 },
+    { board: 'Sky Tower|score', value: 12 },          // fine
+    { board: 'Galaxy Glue', value: 9.876, lower: false } // fine; rounded, and the client's direction is ignored
   ])).body;
-  assert.deepStrictEqual(r.rejected.map((x) => x.board), ['Tap Rush', 'Tap Rush', 'Reflex', 'Count Up', 'Echo']);
+  assert.deepStrictEqual(r.rejected.map((x) => x.board), ['Sky Tower|score', 'Galaxy Glue', 'Galaxy Glue', 'Pop Shot|score']);
   assert.strictEqual(r.improved, 2);
-  const cu = (await call('GET', '/api/leaderboard/' + encodeURIComponent('Count Up'), { id })).body;
+  const cu = (await call('GET', '/api/leaderboard/' + encodeURIComponent('Galaxy Glue'), { id })).body;
   assert.deepStrictEqual([cu.lower, cu.you.value], [true, 9.88]);
 
   // a published level: time must be positive, points no more than the level can give
@@ -168,12 +167,12 @@ test('friends: request, accept, lists, scores, decline, unfriend', async () => {
   assert.strictEqual((await call('GET', '/api/players?q=nova', { token: mochi })).body[0].relation, 'pending-in');
   assert.deepStrictEqual((await call('POST', '/api/friends/NovaFox/accept', { token: mochi })).body, { relation: 'friends' });
   const n = (await call('GET', '/api/friends', { token: nova })).body;
-  assert.deepStrictEqual(n.friends.map((f) => [f.username, f.scores['Tap Rush']]), [['Mochi', 41]]);
+  assert.deepStrictEqual(n.friends.map((f) => [f.username, f.scores['Sky Tower|score']]), [['Mochi', 41]]);
   // asking someone who already asked you accepts it
   await call('POST', '/api/friends/NovaFox', { token: luna });
   assert.deepStrictEqual((await call('POST', '/api/friends/LunaByte', { token: nova })).body, { relation: 'friends' });
   // friends-only leaderboard
-  const fb = (await call('GET', '/api/leaderboard/' + encodeURIComponent('Tap Rush') + '?scope=friends', { token: mochi })).body;
+  const fb = (await call('GET', '/api/leaderboard/' + encodeURIComponent('Sky Tower|score') + '?scope=friends', { token: mochi })).body;
   assert.deepStrictEqual(fb.top.map((r) => [r.username, r.friend, r.you]), [['Mochi', false, true], ['NovaFox', true, false]]);
   // unfriend, decline, errors
   assert.strictEqual((await call('DELETE', '/api/friends/Mochi', { token: nova })).status, 204);
@@ -186,10 +185,10 @@ test('friends: request, accept, lists, scores, decline, unfriend', async () => {
 
 test('profiles: friends and yourself only; stats, ranked scores, published levels', async () => {
   const pete = await signUp(80, 'PixelPete'), rook = await signUp(81, 'Rook'), nova = (await call('POST', '/api/auth/login', { body: { email: 'novafox@example.com', password: 'password123' } })).body.token;
-  await call('PUT', '/api/kv/' + encodeURIComponent('runs:Stack'), { token: pete, body: { value: 4 } });
-  await call('PUT', '/api/kv/' + encodeURIComponent('runs:Echo'), { token: pete, body: { value: 2 } });
+  await call('PUT', '/api/kv/' + encodeURIComponent('runs:Brick by Brick'), { token: pete, body: { value: 4 } });
+  await call('PUT', '/api/kv/' + encodeURIComponent('runs:Pop Shot'), { token: pete, body: { value: 2 } });
   await call('PUT', '/api/kv/' + encodeURIComponent('runs:Pete Peak'), { token: pete, body: { value: 1 } });
-  await call('POST', '/api/scores', { token: pete, body: { scores: [{ board: 'Stack', value: 999 }, { board: 'Echo', value: 1 }] } });
+  await call('POST', '/api/scores', { token: pete, body: { scores: [{ board: 'Brick by Brick|score', value: 999 }, { board: 'Pop Shot|score', value: 1 }] } });
   await call('PUT', '/api/published/pp1', { token: pete, body: { id: 'pp1', name: 'Pete Peak', mode: 'static', W: 800, H: 600, player: { fx: .5, fy: .5 }, level: [{ kind: 'collectable', pts: 100 }] } });
   await call('POST', '/api/scores', { token: pete, body: { scores: [{ board: 'Pete Peak|score', value: 1100 }] } });
   await call('PUT', '/api/drafts/pd1', { token: pete, body: { id: 'pd1', name: 'secret', level: [] } });
@@ -204,8 +203,8 @@ test('profiles: friends and yourself only; stats, ranked scores, published level
 
   const p = (await call('GET', '/api/players/PixelPete', { token: rook })).body;
   assert.strictEqual(p.relation, 'friends');
-  assert.deepStrictEqual(p.stats, { gamesTried: 3, totalRuns: 7, top5: 3, firsts: 3 });   // Stack, Echo and Pete Peak: first on all three (nobody else has scores there)
-  assert.deepStrictEqual(p.scores.Stack, { value: 999, rank: 1, lower: false });
+  assert.deepStrictEqual(p.stats, { gamesTried: 3, totalRuns: 7, top5: 3, firsts: 3 });   // Brick by Brick, Pop Shot and Pete Peak: first on all three (nobody else has scores there)
+  assert.deepStrictEqual(p.scores['Brick by Brick|score'], { value: 999, rank: 1, lower: false });
   assert.deepStrictEqual(p.published.map((r) => r.id), ['pp1']);                           // published only: drafts stay private
   assert.ok(!('email' in p) && !('id' in p));
   assert.deepStrictEqual(p.look, { bg: 'ocean', badge: 'gold' });

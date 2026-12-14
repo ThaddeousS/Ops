@@ -693,6 +693,30 @@ button.runwho:hover{background:rgba(0,0,0,.6)}
 @keyframes pxspin{to{transform:rotate(360deg)}}
 .pxby{display:block;margin-top:-4px;padding:0 6px;color:var(--mute);font-size:calc(11px*var(--pt));font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pxpbtn span{padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* ---- Stack creator (stack/creator.js; the rest is the Pictured creator's page): speed, width and colour buttons */
+.stkview .pxprev{background:#1a1f4d}
+.stkview .pxplay{background:#1a1f4d}
+.pxsizes.stk4{grid-template-columns:repeat(4,1fr)}
+.pxsizes.stkpal{grid-template-columns:repeat(auto-fill,minmax(calc(96px*var(--pz)),1fr))}
+.stkic{display:grid;place-items:center;width:calc(64px*var(--pt));height:calc(32px*var(--pt));margin:0 auto}
+.stkic svg{width:100%;height:100%;fill:#ffd23f;stroke:#ffd23f;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.stkic svg path{fill:none}
+.stkpal .stkic svg{stroke:none}
+.stkrot{display:flex;gap:6px;margin-top:calc(10px*var(--pt))}
+.stkrot i{flex:1;height:calc(16px*var(--pt));border-radius:4px}
+/* ---- Target creator (target/creator.js; the rest is the Stack creator's): target colours, wrong targets' colour rows */
+.tgview .pxprev,.tgview .pxplay{background:#10223f}
+.tggoods{display:grid;grid-template-columns:repeat(auto-fill,minmax(calc(80px*var(--pz)),1fr));gap:calc(10px*var(--pt))}
+.tgbads{display:flex;flex-direction:column;gap:calc(8px*var(--pt))}
+.tgbad{display:flex;align-items:center;gap:calc(12px*var(--pt));padding:calc(8px*var(--pt)) calc(12px*var(--pt));border-radius:calc(14px*var(--pt));background:var(--card,#171b26)}
+.tgblab{display:flex;align-items:center;gap:8px;min-width:calc(100px*var(--pt));font-weight:800;font-size:calc(14px*var(--pt))}
+.tgbic svg{display:block;width:calc(28px*var(--pt));height:calc(28px*var(--pt))}
+.tgsws{display:flex;flex-wrap:wrap;gap:calc(8px*var(--pt))}
+.tgsw{width:calc(30px*var(--pt));height:calc(30px*var(--pt));border:0;border-radius:50%;cursor:pointer;box-shadow:inset 0 0 0 2px rgba(0,0,0,.25)}
+@media (max-width:480px){.tgbad{gap:8px;padding:8px 10px}.tgblab{min-width:0}.tgblab span:last-child{display:none}.tgsws{gap:5px}.tgsw{width:26px;height:26px}}   /* phones: the row's icon names it */
+.tgsw.sel{box-shadow:0 0 0 3px #10131c,0 0 0 5px #ffd23f}
+.tgsw:disabled{opacity:.18;cursor:not-allowed}
+.tgview .mtslots,.stkview .mtslots{grid-template-columns:repeat(auto-fill,minmax(calc(70px*var(--pz)),1fr))}
 /* ---- Match creator (match/creator.js; the rest is the Pictured creator's page) */
 .mtview .pxprev{background:#14183a}
 .mtprevsvg,.mtprevsvg svg{display:block;width:100%;height:100%}

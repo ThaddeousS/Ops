@@ -27,18 +27,11 @@ export function tile(d) {
 }
 /* sample friends and friend-made games (placeholders: real friends would need accounts) */
 export const FRIENDS = [
-  { n: 'NovaFox', c: '#e0457b', st: 'playing', g: 'Tap Rush' },
+  { n: 'NovaFox', c: '#e0457b', st: 'playing', g: 'Galaxy Glue' },   // g: a seeded game (games/seeded.json)
   { n: 'Mochi', c: '#2f8f5b', st: 'online' },
   { n: 'LunaByte', c: '#7b3fa0', st: 'online' },
   { n: 'Zed', c: '#1d7a8c', st: 'offline', ago: '2h ago' },
   { n: 'Ghosty', c: '#5b6bd0', st: 'offline', ago: '1d ago' }
-];
-export const FRIEND_GAMES = [
-  { name: 'Lava Leap', by: 'Mochi', icon: 'volcano', c1: '#7a1d0f', c2: '#ff8a3d' },
-  { name: 'Cosmic Catch', by: 'NovaFox', icon: 'planet', c1: '#1a1f4d', c2: '#8b5cf6' },
-  { name: 'Slime Sort', by: 'LunaByte', icon: 'flask', c1: '#0f5a3a', c2: '#7be495' },
-  { name: 'Pixel Fishing', by: 'Zed', icon: 'fish', c1: '#0e4a7a', c2: '#4fc3f7' },
-  { name: 'Haunted Hop', by: 'Ghosty', icon: 'ghost', c1: '#2b1a4d', c2: '#6b6bb5' }
 ];
 const friendOf = n => FRIENDS.find(f => f.n === n);
 export const avatar = (f, cls) => { const a = mk('div', cls, f.n[0]); a.style.background = f.c; return a; };
@@ -49,12 +42,12 @@ export function friendTile(d, f, score) {                 // a real game, with a
   b.addEventListener('click', () => show('feed', d));
   return b;
 }
-export function madeTile(g) {                             // a friend-made game (not playable yet)
+export function madeTile(g) {                             // a game a sample friend made (a seeded game): plays it in the feed
   const b = mk('button', 'tile'); b.type = 'button';
   const th = mk('div', 'thumb'); th.innerHTML = gico(g.icon); th.style.background = `linear-gradient(160deg,${g.c1},${g.c2})`;
-  th.prepend(mk('span', 'badge', 'SAMPLE')); th.appendChild(avatar(friendOf(g.by), 'tav'));
+  th.appendChild(avatar(friendOf(g.by), 'tav'));
   b.append(th, mk('div', 'tt', g.name), mk('div', 'tm', 'by ' + g.by));
-  b.addEventListener('click', () => toast('Friend-made games will be playable once creating is built.'));
+  b.addEventListener('click', () => show('feed', g));
   return b;
 }
 let toastEl, toastT = 0;

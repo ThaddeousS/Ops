@@ -8,9 +8,14 @@ import { createScene } from './creator/scene.js';
 import { updateScene } from './creator/update.js';
 import { picturedDef } from './pictured/game.js';
 import { matchDef } from './match/game.js';
+import { stackDef } from './stack/game.js';
+import { targetDef } from './target/game.js';
+import SEEDED from './games/seeded.json';
 
 function pubDef(rec) {                                                           // a published level as a feed minigame
   if (rec.mode === 'pictured') return picturedDef(rec);
+  if (rec.mode === 'target') return targetDef(rec);                              // a Target game (target/game.js)
+  if (rec.mode === 'stack') return stackDef(rec);                                // a Stack game (stack/game.js)
   if (rec.mode === 'match') return matchDef(rec);                                // a Match puzzle (match/game.js)                          // a Pictured puzzle (pictured/game.js)
   const scrolling = (rec.scroll === 'manual' || rec.scroll === 'auto') && rec.mode !== 'static', auto = scrolling && rec.scroll === 'auto';
   const base = 6 + 2.2 * rec.level.length + (scrolling ? 9 : 0);                 // a 3-screen level takes longer to cross
@@ -67,7 +72,15 @@ function pubDef(rec) {                                                          
     }
   };
 }
-export function syncPubGames() {                                                        // published levels live in the same list as the built-in minigames
-  for (let i = GAMES.length - 1; i >= 0; i--) if (GAMES[i].pubId) GAMES.splice(i, 1);
+// the seeded games (games/seeded.json), made once so each keeps its identity (feed slides and tiles hold them)
+let seeded = null;
+const seededDefs = () => seeded || (seeded = SEEDED.map(r => {
+  const d = pubDef(r); d.seeded = true; d.by = r.by; d.rec = r;
+  d.desc += ' Made by ' + r.by + '.';
+  return d;
+}));
+export function syncPubGames() {                                                        // the seeded games, then the player's published ones
+  GAMES.length = 0;
+  seededDefs().forEach(d => GAMES.push(d));
   getPubs().slice().reverse().forEach(r => GAMES.push(pubDef(r)));
 }

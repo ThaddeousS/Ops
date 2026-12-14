@@ -5,11 +5,7 @@
 // slots under the goal colours; the goal button shows it too.
 import { shared } from '../state.js';
 import { mk } from '../feed.js';
-import { toast } from '../home/helpers.js';
-import { hasPremium } from '../home/looks.js';
-import { createView } from '../view.js';
-import { PICTURES, isWebPic, picOf } from '../pictured/engine.js';
-import { LOCK, searchRow, webCard } from '../pictured/search.js';
+import { imageFaces } from '../pictured/faces.js';
 import { getDrafts } from '../storage.js';
 import { puzzleShell, stopShell, pbtn } from '../puzzshell.js';
 import { BOARD, FACES, FACE_N, faceImg, faceSvg, goalText, matchSvg, playMatch, tidyMatch } from './engine.js';
@@ -56,66 +52,16 @@ export function startMatch() {
   };
   wrap.appendChild(gw);
 
-  /* ---- Use Images (Premium): a picture per face */
-  const locked = !hasPremium() && !rec.useImgs;                                  // a draft that already uses them keeps them
-  const opt = mk('label', 'mtuse' + (locked ? ' lock' : '')), cb = mk('input'), tag = mk('em', 'pxprem');
-  cb.type = 'checkbox'; cb.checked = rec.useImgs; tag.innerHTML = (locked ? LOCK : '') + 'Premium';   // static trusted markup
-  opt.append(cb, mk('span', null, 'Use Images'), tag);
-  const imgSec = mk('div', 'mtimgs'), sw = mk('div', 'mtslots');
-  imgSec.append(mk('h2', 'pxh', 'Face pictures'), mk('p', 'pxnote', 'Tap a face to give it a picture. Each square shows its own part of it, so a board all on that face makes the whole picture.'), sw);
-  const showImgs = () => { imgSec.hidden = !rec.useImgs; };
-  cb.addEventListener('click', e => {
-    if (locked) { e.preventDefault(); toast('Picture faces are a Premium feature. Get Premium to use them in your puzzles.'); return; }
-    rec.useImgs = cb.checked; showImgs(); goals(); slots(); drawPrev(); save();
+  /* ---- Use Images (Premium): a picture per face (pictured/faces.js) */
+  const faces = imageFaces({
+    rec, wrap, max: FACES.length, count: () => rec.faces, name: k => FACES[k].name, colour: k => FACES[k].c,
+    title: k => 'Picture for the ' + FACES[k].name.toLowerCase() + ' face', heading: 'Face pictures',
+    note: 'Tap a face to give it a picture. Each square shows its own part of it, so a board all on that face makes the whole picture.',
+    lockMsg: 'Picture faces are a Premium feature. Get Premium to use them in your puzzles.',
+    tidy: tidyMatch, changed: () => { goals(); drawPrev(); save(); }
   });
-  wrap.append(opt, imgSec);
-  const slots = () => {                                                          // one slot per face in use: empty (dashed) or its picture
-    sw.textContent = '';
-    FACES.slice(0, rec.faces).forEach((f, k) => {
-      const id = faceImg(rec, k), b = pbtn('mtslot' + (id ? ' set' : '')), ic = mk('span', 'mtsic');
-      ic.style.borderColor = f.c;
-      if (id) { const im = mk('img'); if (isWebPic(id)) im.crossOrigin = 'anonymous'; im.src = picOf(id).src; im.alt = ''; ic.appendChild(im); }
-      b.append(ic, mk('span', null, f.name)); b.setAttribute('aria-label', f.name + ' face picture: ' + (id ? picOf(id).name : 'none'));
-      b.addEventListener('click', () => openMenu(k));
-      sw.appendChild(b);
-    });
-  };
-  // the pop-out picture menu: the Premium web search (as in the Pictured creator), then the gallery or the found pictures
-  const menu = mk('div', 'cwin cdlg mtmenu'); menu.hidden = true;
-  const mcard = mk('div', 'cwcard'), mh = mk('h2'), mgrid = mk('div', 'mtmgrid'), mb = mk('div', 'cwbtns'), mnone = pbtn('cwb', 'No picture'), mclose = pbtn('cwb', 'Cancel');
-  let menuFace = 0;
-  const setImg = (id, by) => { if (id) rec['img' + menuFace] = id; else delete rec['img' + menuFace]; if (by) rec['imgBy' + menuFace] = by; else delete rec['imgBy' + menuFace]; tidyMatch(rec); menu.hidden = true; goals(); slots(); drawPrev(); save(); };
-  // a searched picture deleted (search.js): off every face that had it
-  const del = { draft: () => rec.id, done: id => {
-    let hit = false;
-    FACES.forEach((f, k) => { if (rec['img' + k] === id) { delete rec['img' + k]; delete rec['imgBy' + k]; hit = true; } });
-    if (hit) { mnone.hidden = !rec['img' + menuFace]; goals(); slots(); drawPrev(); save(); }
-  } };
-  const markSel = () => mgrid.querySelectorAll('.pxpbtn').forEach(b => { const on = b.dataset.id === rec['img' + menuFace]; b.classList.toggle('sel', on); b.setAttribute('aria-pressed', String(on)); });
-  const showGallery = () => {
-    const k = menuFace, cur = rec['img' + k];
-    mgrid.className = 'mtmgrid'; mgrid.textContent = '';
-    if (isWebPic(cur)) mgrid.appendChild(webCard(cur, 'Your web picture', rec['imgBy' + k] || '', setImg, del));   // the one picked from a search, kept first
-    PICTURES.forEach(p => {
-      const b = pbtn('pxpbtn'), im = mk('img'); im.src = p.src; im.alt = ''; b.dataset.id = p.id; b.append(im, mk('span', null, p.name));
-      b.addEventListener('click', () => setImg(p.id)); mgrid.appendChild(b);
-    });
-    markSel();
-  };
-  const srow = searchRow({ pics: mgrid, base: 'mtmgrid', showGallery, pick: setImg, after: markSel, del });
-  mb.append(mnone, mclose); mcard.append(mh); if (srow) mcard.append(srow); mcard.append(mgrid, mb); menu.appendChild(mcard);
-  const openMenu = k => {
-    menuFace = k; mh.textContent = 'Picture for the ' + FACES[k].name.toLowerCase() + ' face';
-    if (srow) srow.clear(); showGallery();
-    mnone.hidden = !rec['img' + k]; menu.hidden = false;
-    const sel = mgrid.querySelector('.sel') || mgrid.firstChild; setTimeout(() => sel.focus(), 30);
-  };
-  mnone.addEventListener('click', () => setImg(null));
-  mclose.addEventListener('click', () => { menu.hidden = true; });
-  menu.addEventListener('click', e => { if (e.target === menu) menu.hidden = true; });
-  menu.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); menu.hidden = true; } });
+  const slots = () => faces.refresh();
 
-  goals(); slots(); showImgs(); drawPrev();
+  goals(); drawPrev();
   sh.finish();
-  createView.appendChild(menu);
 }

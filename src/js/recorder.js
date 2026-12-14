@@ -9,9 +9,9 @@
 // recording away. The camera is switched off after every recording.
 //
 // What is filmed: every frame is drawn onto a canvas of our own (540 x 960) and recorded from there, with the mic.
-//  - canvas games (Flappy Hop, Stack: def.canvas; published levels: def.pubId): the game picture, with a round
+//  - canvas games (def.canvas: Pictured, Match, Stack, Target; published levels: def.pubId): the game picture, with a round
 //    camera bubble in the corner;
-//  - games built from page elements (Tap Rush, Reflex, Count Up, Echo), which a browser can't film: the camera,
+//  - games built from page elements (none in the feed since the built-in minigames went), which a browser can't film: the camera,
 //    full size.
 // Both get a banner with the game's name and live score, and the result card at the end.
 import { shared } from './state.js';
