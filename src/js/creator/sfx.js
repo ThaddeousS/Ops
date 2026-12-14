@@ -1,0 +1,94 @@
+// Character sounds (footsteps and jumps per skin) and the background music loops. The audio is sfx-data.js, built by
+// scripts/make-sfx.js from assets/sfx and assets/music.
+// One shared Web Audio context, made on first use; each sound is decoded once. Every play gets a little random pitch and
+// volume, so repeated footsteps don't sound mechanical. Browsers only start audio after a tap or key press: the context
+// is resumed on the first one.
+import { MUSIC, MUSIC_LEN, SFX } from './sfx-data.js';
+
+// background music for platformers: a level saves one of these ids, or 'none' (old levels without one get the first)
+export const MUSIC_TRACKS = [
+  { id: 'sunny_hop', label: 'Sunny Hop', desc: 'Ukulele, xylophone and whistling' },
+  { id: 'jelly_jam', label: 'Jelly Jam', desc: 'Marimba, plucked strings and tuba' },
+  { id: 'sky_dash', label: 'Sky Dash', desc: 'Brass, banjo and drums, fast' }
+];
+export const DEFAULT_MUSIC = MUSIC_TRACKS[0].id;
+const MUSIC_VOL = .32;
+
+const SKIN_SFX = {                                                  // skin id -> its sounds (step: one of these at random)
+  kid: { step: ['kid_step_0', 'kid_step_1'], jump: 'kid_jump', stepVol: .21 },
+  knight: { step: ['knight_step_0', 'knight_step_1'], jump: 'knight_jump', stepVol: .18 },
+  blob: { step: ['blob_step_0', 'blob_step_1'], jump: 'blob_jump', stepVol: .22 }
+};
+let ctx = null, out = null, mus = null;
+const bufs = {};
+function audio() {
+  if (!ctx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    ctx = new AC(); out = ctx.createGain(); out.gain.value = .5; out.connect(ctx.destination);
+    mus = ctx.createGain(); mus.gain.value = MUSIC_VOL; mus.connect(ctx.destination);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) ctx.suspend().catch(() => {}); else ctx.resume().catch(() => {}); });   // silent in a hidden tab
+    const wake = () => { if (ctx.state !== 'running') ctx.resume().catch(() => {}); };
+    ['pointerdown', 'keydown', 'touchend'].forEach(e => window.addEventListener(e, wake, { capture: true, passive: true }));
+  }
+  if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+  return ctx;
+}
+function buffer(name, from = SFX) {                                 // a promise of the decoded sound (null if it can't be)
+  if (!bufs[name]) {
+    const b64 = from[name];
+    if (!b64) return Promise.resolve(null);
+    const bin = atob(b64), bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    bufs[name] = new Promise(ok => ctx.decodeAudioData(bytes.buffer, ok, () => ok(null))).catch(() => null);
+  }
+  return bufs[name];
+}
+export function playSfx(name, vol = 1, rate = 1) {
+  const c = audio();
+  if (!c || document.hidden) return;
+  buffer(name).then(b => {
+    if (!b || c.state !== 'running') return;
+    const src = c.createBufferSource(), g = c.createGain();
+    src.buffer = b; src.playbackRate.value = rate * (1 + (Math.random() - .5) * .12);    // +-6% pitch
+    g.gain.value = vol * (.9 + Math.random() * .2);
+    src.connect(g); g.connect(out); src.start();
+  });
+}
+// music: one loop at a time, faded in and out. owner (a scene) lets a scene stop only the music it started.
+let cur = null, musicSeq = 0;
+export function playMusic(id, owner) {
+  const c = audio();
+  if (!c || !MUSIC[id]) return stopMusic();
+  if (cur && cur.id === id) { cur.owner = owner; return; }
+  stopMusic(); const seq = ++musicSeq;
+  cur = { id, owner, src: null, g: null };
+  const me = cur;
+  buffer('music:' + id, { ['music:' + id]: MUSIC[id] }).then(b => {
+    if (!b || seq !== musicSeq) return;
+    const src = c.createBufferSource(), g = c.createGain(), t = c.currentTime;
+    src.buffer = b; src.loop = true; src.loopStart = 0; src.loopEnd = Math.min(b.duration, MUSIC_LEN[id] || b.duration);   // the exact loop length (no codec padding)
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + .8);
+    src.connect(g); g.connect(mus); src.start(); me.src = src; me.g = g;
+  });
+}
+export function stopMusic(owner) {
+  if (!cur || (owner && cur.owner !== owner)) return;
+  const { src, g } = cur; cur = null; musicSeq++;
+  if (src && ctx) { const t = ctx.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + .4); src.stop(t + .45); }
+}
+export const musicPlaying = () => cur && cur.id;
+export function preloadMusic(id) {                                 // decode a track ahead of time (the loading screen waits for it)
+  return audio() && MUSIC[id] ? buffer('music:' + id, { ['music:' + id]: MUSIC[id] }) : Promise.resolve(null);
+}
+export function preloadSfx() {                                      // decode every sound ahead of time (the loading screen)
+  if (!audio()) return Promise.resolve();
+  return Promise.all(Object.keys(SFX).map(n => buffer(n)));
+}
+// a skin's sound: kind 'step', 'jump' or 'land' (a footstep, louder and lower)
+export function skinSfx(id, kind) {
+  const k = SKIN_SFX[id] || SKIN_SFX[String(id).split('_')[0]] || SKIN_SFX.kid;   // kid_medium / kid_dark: the Kid's
+  if (kind === 'jump') playSfx(k.jump, .4);
+  else if (kind === 'step') playSfx(k.step[Math.random() * k.step.length | 0], k.stepVol);
+  else if (kind === 'land') playSfx(k.step[0], k.stepVol * 1.4, .85);
+}

@@ -1,17 +1,21 @@
-// Builds src/js/creator/heroes-data.js from the character art in assets/heroes/<skin>/ (made with PixelLab:
-// idle.png is the east-facing still, walk_0..7.png an east-facing walk cycle). Each skin becomes one sprite
-// sheet: frame 0 the still, frames 1-8 the walk, all frames lined up on the character's feet and cropped to
+// Builds src/js/creator/heroes-data.js from the character art in assets/heroes/<skin>/ (ComfyUI; the Kid's darker
+// skin tones from scripts/make-skin-tones.py:
+// idle.png is the east-facing still, walk_0..7.png an east-facing walk cycle; optional idle_0..7.png an idle cycle and
+// jump_0 / jump_1.png rising and falling). Each skin becomes one sprite sheet: frame 0 the still, frames 1-8 the walk,
+// then the idle and jump frames, all frames lined up on the character's feet and cropped to
 // the smallest box that fits every frame, centred left-right so flipping the sprite doesn't shift it.
 // Maze (top-down) art is in assets/heroes/<skin>/td/: <dir>.png still and walk_<dir>_0..7.png for south, east, north
-// and west (PixelLab, high top-down view). It becomes a second sheet per skin: 9 frames per direction (still, then
-// the walk), in that direction order, all kept where PixelLab placed them on its canvas, cropped to fit them all.
+// and west (ComfyUI, seen from the front / side / back, slightly from above). It becomes a second sheet per skin: 9 frames per direction (still, then
+// the walk), in that direction order, all kept where they sit on their canvas, cropped to fit them all.
+// Sheets are lossy WebP with transparency (quality .9: about a third of the PNG size, no visible difference); the stills
+// (idle, for menus and thumbnails) stay PNG.
 // Usage: node scripts/make-heroes.js   (needs Chrome: set CHROME_PATH if it isn't found)
 const fs = require('fs');
 const path = require('path');
 const puppeteer = require('puppeteer-core');
 
 const ROOT = path.join(__dirname, '..');
-const SKINS = ['stickman', 'knight', 'blob'];
+const SKINS = ['kid', 'knight', 'blob', 'kid_medium', 'kid_dark'];
 const TD_DIRS = ['south', 'east', 'north', 'west'];                 // the maze sheet's direction order (heroes.js TD_DIRS)
 const OUT = path.join(ROOT, 'src', 'js', 'creator', 'heroes-data.js');
 const CHROME = process.env.CHROME_PATH || ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
@@ -24,7 +28,10 @@ const CHROME = process.env.CHROME_PATH || ['C:/Program Files/Google/Chrome/Appli
   const out = {};
   for (const id of SKINS) {
     const dir = path.join(ROOT, 'assets', 'heroes', id);
-    const files = ['idle.png', ...Array.from({ length: 8 }, (_, i) => `walk_${i}.png`)];
+    // optional extras after the walk: idle_0..7 (a breathing idle cycle) and jump_0 / jump_1 (rising, falling)
+    const extra = n => Array.from({ length: 8 }, (_, i) => `${n}_${i}.png`).filter(f => fs.existsSync(path.join(dir, f)));
+    const idles = extra('idle'), jumps = extra('jump');
+    const files = ['idle.png', ...Array.from({ length: 8 }, (_, i) => `walk_${i}.png`), ...idles, ...jumps];
     const srcs = files.map(f => 'data:image/png;base64,' + fs.readFileSync(path.join(dir, f)).toString('base64'));
     out[id] = await page.evaluate(async srcs => {
       const imgs = await Promise.all(srcs.map(s => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = s; })));
@@ -44,8 +51,11 @@ const CHROME = process.env.CHROME_PATH || ['C:/Program Files/Google/Chrome/Appli
       boxes.forEach((q, i) => sg.drawImage(q.img, Math.round(i * fw + half - q.cx), fh - (q.y1 + 1)));   // feet on the bottom row, canvas centre in the middle
       const idle = document.createElement('canvas'); idle.width = fw; idle.height = fh;
       idle.getContext('2d').drawImage(sheet, 0, 0, fw, fh, 0, 0, fw, fh);
-      return { fw, fh, frames: imgs.length, still: boxes[0].y1 + 1 - boxes[0].y0, sheet: sheet.toDataURL('image/png'), idle: idle.toDataURL('image/png') };
+      return { fw, fh, frames: imgs.length, still: boxes[0].y1 + 1 - boxes[0].y0, sheet: sheet.toDataURL('image/webp', .9), idle: idle.toDataURL('image/png') };
     }, srcs);
+    out[id].anims = { walk: [1, 8] };   // frame ranges (not .idle: that's the still's PNG)
+    if (idles.length) out[id].anims.idle = [9, 8 + idles.length];
+    if (jumps.length) out[id].anims.jump = [9 + idles.length, 8 + idles.length + jumps.length];
     console.log(`${id}: ${out[id].fw}x${out[id].fh} frames, ${out[id].frames} frames, sheet ${Math.round(out[id].sheet.length / 1024)} KB`);
     const tdDir = path.join(dir, 'td');
     if (fs.existsSync(tdDir)) {
@@ -53,7 +63,7 @@ const CHROME = process.env.CHROME_PATH || ['C:/Program Files/Google/Chrome/Appli
       const tdSrcs = tdFiles.map(f => 'data:image/png;base64,' + fs.readFileSync(path.join(tdDir, f)).toString('base64'));
       out[id].td = await page.evaluate(async srcs => {
         const imgs = await Promise.all(srcs.map(s => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = s; })));
-        // PixelLab centres the character on each canvas, but walk canvases can be a little bigger than the still's:
+        // frames are centred on their canvases, but walk canvases can be a little bigger than the still's:
         // line frames up on their canvas centres (ox / oy shift each one onto the largest canvas)
         const CW = Math.max(...imgs.map(i => i.width)), CH = Math.max(...imgs.map(i => i.height));
         const boxes = imgs.map(img => {
@@ -74,14 +84,14 @@ const CHROME = process.env.CHROME_PATH || ['C:/Program Files/Google/Chrome/Appli
         // the point that sits on the middle of a maze cell: the south still's centre left-right, and 62% of the way
         // down its figure (between the waist and the feet), so the head reaches up into the cell above a little
         return { fw, fh, frames: imgs.length, per: 9, still: s0.y1 + 1 - s0.y0, ox: ((s0.x0 + s0.x1 + 1) / 2 - X0) / fw, oy: (s0.y0 + .62 * (s0.y1 + 1 - s0.y0) - Y0) / fh,
-          sheet: sheet.toDataURL('image/png'), idle: idle.toDataURL('image/png') };
+          sheet: sheet.toDataURL('image/webp', .9), idle: idle.toDataURL('image/png') };
       }, tdSrcs);
       console.log(`${id} top-down: ${out[id].td.fw}x${out[id].td.fh} frames, ${out[id].td.frames} frames, sheet ${Math.round(out[id].td.sheet.length / 1024)} KB`);
     }
   }
   await b.close();
-  const js = '// Generated by scripts/make-heroes.js from assets/heroes (PixelLab art). Do not edit by hand.\n' +
-    '// Per skin: fw x fh frame size, frames (0 = still, 1-8 = walk), still = the still figure\'s drawn height, sheet and idle PNGs.\n' +
+  const js = '// Generated by scripts/make-heroes.js from assets/heroes. Do not edit by hand.\n' +
+    '// Per skin: fw x fh frame size, frames (0 = still; anims: walk, idle, jump = [first, last] frame; jump = rising, falling), still = the still figure\'s drawn height, sheet (WebP) and idle (PNG).\n' +
     '// td: the maze (top-down) sheet, 9 frames per direction (south, east, north, west), ox / oy = the point on a cell\'s centre.\n' +
     'export const HERO_ART = ' + JSON.stringify(out, null, 1) + ';\n';
   fs.writeFileSync(OUT, js);

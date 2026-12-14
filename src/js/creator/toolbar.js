@@ -2,11 +2,14 @@ import { shared } from '../state.js';
 import { GAMES } from '../games/index.js';
 import { mk } from '../feed.js';
 import { toast } from '../home/helpers.js';
-import { hasBadWords } from '../badwords.js';
-import { api, storeMode } from '../store.js';
+import { nameProblem } from '../pubname.js';
 import { getPubs, savePub } from '../storage.js';
 import { createView, show } from '../view.js';
-import { ADDABLE, BALLS, COLLECTS, ENEMIES, ENEMY_SKINS, LIQUIDS, MATS, MAZE_ENEMIES, OBJECTIVES, SKINS, SPRING_DIRS, liquidH, mazeNow, preview, pvIcon, sizesOf, triH } from './data.js';
+import { MUSIC_TRACKS } from './sfx.js';
+import { BACKDROPS, bgSrc } from './backgrounds.js';
+// a backdrop's menu thumbnail (CSS background): the picture, or a sky gradient with two clouds for Clouds
+const bgThumb = id => bgSrc(id) ? `url(${bgSrc(id)})` : 'radial-gradient(ellipse 22% 14% at 30% 38%,#fff 90%,transparent),radial-gradient(ellipse 26% 16% at 70% 26%,#fff 90%,transparent),linear-gradient(#6ec3ff,#e3f6ff)';
+import { ADDABLE, BALLS, COLLECTS, ENEMIES, ENEMY_SKINS, LIQUIDS, MATS, MAZE_ENEMIES, OBJECTIVES, SKINS, SKIN_MENU, SPRING_DIRS, liquidH, mazeNow, preview, pvIcon, sizesOf, triH } from './data.js';
 
 let dlgEl = null, cobjDup = null, cobjSty = null, objStyle = null, menuAt = { x: 0, y: 0 }; shared.verifyDone = null; shared.winEl = null; shared.cobjEl = null; shared.cobjDel = null; shared.scoreEl = null; shared.cmenuEl = null; shared.csubEl = null; shared.cmatEl = null; shared.cobjProp = null; shared.cpropEl = null;
 function closeAddMenu() { if (shared.cobjEl) shared.cobjEl.classList.remove('open'); if (shared.cmenuEl) shared.cmenuEl.classList.remove('open'); if (shared.csubEl) shared.csubEl.classList.remove('open'); if (shared.cmatEl) shared.cmatEl.classList.remove('open'); if (shared.cpropEl) shared.cpropEl.classList.remove('open'); }
@@ -47,6 +50,7 @@ export function buildToolbar(hint, playHint) {
   const apply = () => {
     Object.entries(mbtn).forEach(([id, b]) => { const on = (id === 'create') === shared.editState.on; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
     bar.classList.toggle('open', shared.editState.on);                                  // tools only exist in Create mode
+    closePickers(); pickers.forEach(p => { p.btn.tabIndex = shared.editState.on ? 0 : -1; });
     Object.entries(tbtn).forEach(([id, b]) => { b.classList.toggle('on', id === shared.editState.tool); b.tabIndex = shared.editState.on ? 0 : -1; });
     const t = TOOLS.find(x => x[0] === shared.editState.tool);
     hint.textContent = shared.editState.on ? t[1] + ' \u00b7 ' + t[2] : playHint;
@@ -72,6 +76,53 @@ export function buildToolbar(hint, playHint) {
     });
     tbtn[id] = b; bar.appendChild(b);
   });
+  // Level settings pickers (platformers): Music (one of MUSIC_TRACKS or none; the pick plays while the menu is open) and
+  // Background (one of BACKDROPS). Each is a tool button under a divider that opens a small menu beside it.
+  const pickers = [];
+  const closePickers = () => pickers.forEach(p => p.close());
+  function addPicker({ label, icon, items, get, set, open: onOpen, close: onClose }) {
+    const btn = mk('button', 'ctool'); btn.type = 'button'; btn.title = label; btn.setAttribute('aria-label', label);
+    btn.innerHTML = `<svg viewBox="0 0 24 24">${icon}</svg>`;                          // static trusted markup
+    bar.appendChild(btn);
+    const el = mk('div', 'cmenu cpick'); el.appendChild(mk('div', 'cmh', label));
+    const list = mk('div', 'cmlist'), rowsP = {};
+    const mark = () => { const cur = shared.pscene ? get(shared.pscene.api) : null; Object.entries(rowsP).forEach(([id, r]) => { r.classList.toggle('cur', id === cur); r.setAttribute('aria-pressed', String(id === cur)); }); };
+    items.forEach(t => {
+      const r = mk('button', 'cmo'); r.type = 'button';
+      r.innerHTML = `${t.icon}<span>${t.label}<small>${t.desc}</small></span><i class="cmarr">\u2713</i>`;   // static trusted markup
+      r.addEventListener('click', () => { if (shared.pscene) set(shared.pscene.api, t.id); mark(); });
+      rowsP[t.id] = r; list.appendChild(r);
+    });
+    el.appendChild(list); createView.appendChild(el);
+    const P = {
+      btn,
+      close() { if (!el.classList.contains('open')) return; el.classList.remove('open'); btn.classList.remove('on'); if (onClose && shared.pscene) onClose(shared.pscene.api); }
+    };
+    btn.addEventListener('click', () => {
+      if (el.classList.contains('open')) return P.close();
+      closeAddMenu(); closePickers(); mark();
+      const r = btn.getBoundingClientRect();
+      el.style.left = (r.right + 10) + 'px'; el.style.top = Math.max(8, Math.min(r.top - 8, innerHeight - el.offsetHeight - 8, innerHeight - 300)) + 'px';
+      el.classList.add('open'); btn.classList.add('on');
+      if (onOpen && shared.pscene) onOpen(shared.pscene.api);
+    });
+    createView.addEventListener('pointerdown', e => { if (!el.contains(e.target) && !btn.contains(e.target)) P.close(); }, true);
+    addEventListener('keydown', e => { if (e.key === 'Escape') P.close(); });
+    pickers.push(P);
+  }
+  {                                                                             // Music: platformers and mazes
+    const NOTE = '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>', MUTE = '<path d="M11 5L6 9H2v6h4l5 4z"/><path d="M23 9l-6 6M17 9l6 6"/>';
+    bar.appendChild(mk('div', 'csep'));
+    addPicker({ label: 'Music', icon: NOTE,
+      items: [{ id: 'none', label: 'No music', desc: 'Silence, just the sounds' }, ...MUSIC_TRACKS].map(t => ({ ...t, icon: `<svg viewBox="0 0 24 24">${t.id === 'none' ? MUTE : NOTE}</svg>` })),
+      get: a => a.music(), set: (a, id) => { a.setMusic(id); a.previewMusic(id !== 'none'); },
+      open: a => a.previewMusic(a.music() !== 'none'), close: a => a.previewMusic(false) });
+  }
+  if (shared.scrollMode !== 'maze') {                                          // Background: platformers only (a maze has its own floor)
+    addPicker({ label: 'Background', icon: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 16l5-5 4 4 3-3 6 6"/><circle cx="15.5" cy="8.5" r="1.6"/>',
+      items: BACKDROPS.map(t => ({ ...t, icon: `<i class="cbgthumb" style="background-image:${bgThumb(t.id)}"></i>` })),
+      get: a => a.bg(), set: (a, id) => a.setBg(id) });
+  }
   shared.cmenuEl = mk('div', 'cmenu'); const cml = mk('div', 'cmlist');
   shared.cmenuEl.appendChild(mk('div', 'cmh', 'Add object'));
   shared.csubEl = mk('div', 'cmenu csub'); const csh = mk('div', 'cmh', 'Size'); shared.csubEl.appendChild(csh);
@@ -277,7 +328,7 @@ export function buildToolbar(hint, playHint) {
   cobjSty.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.7 0 2-1.2 1.3-2.3-.8-1.4.1-2.7 1.7-2.7H17a4 4 0 0 0 4-4c0-4.9-4-9-9-9z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10.5" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/></svg><span>Style</span><i class="cmarr">\u203a</i>';   // static trusted markup
   objStyle = o => {                                                              // what a right-clicked object can be switched to (null = nothing)
     const sc = shared.pscene; if (!sc) return null;
-    if (o === sc.player || o.kind === 'player') return { title: 'Skin', items: SKINS.map((k, i) => ({ label: k.label, icon: pvIcon('player', k), premium: k.premium, v: { skin: i }, cur: sc.skin === i })) };
+    if (o === sc.player || o.kind === 'player') return { title: 'Skin', items: SKIN_MENU.filter(i => SKINS[i]).map(i => { const k = SKINS[i]; return { label: k.label, icon: pvIcon('player', k), premium: k.premium, v: { skin: i }, cur: sc.skin === i }; }) };
     if (o.kind === 'floor' || o.kind === 'wall' || o.kind === 'triangle') return { title: 'Material', items: MATS[o.kind].map(m => ({ label: m.label, icon: pvIcon(o.kind, { w: Math.min(o.w, 160), tex: m.tex, grass: m.grass, premium: m.premium }), premium: m.premium, v: { tex: m.tex, plain: !m.grass }, cur: o.tex === m.tex && !!o.plain === !m.grass })) };
     if (o.kind === 'collectable') return { title: 'Type', items: COLLECTS.map(c => ({ label: c.label, icon: pvIcon('collectable', { ctype: c.key, premium: c.premium }), premium: c.premium, v: { ctype: c.key }, cur: o.ctype === c.key })) };
     if (o.kind === 'ball') return { title: 'Ball', items: BALLS.map(b => ({ label: b.label, icon: pvIcon('ball', { btype: b.key, premium: b.premium }), premium: b.premium, v: { btype: b.key }, cur: o.btype === b.key })) };
@@ -370,17 +421,7 @@ export function buildToolbar(hint, playHint) {
   const checkName = async () => {
     const seq = ++checkSeq, v = ninput.value.trim();
     okName = null; nok.disabled = true; setStat('busy');
-    let msg = '';
-    if (!v) msg = 'Give your minigame a name.';
-    else if (GAMES.some(g => g.name.toLowerCase() === v.toLowerCase() && g.pubId !== (pending && pending.id))) msg = 'There\u2019s already a minigame with that name. Try another.';
-    else {
-      let ok = !hasBadWords(v);
-      if (ok && storeMode() === 'server') {
-        try { ok = await Promise.race([api('POST', '/check-name', { name: v }).then(r => !!(r && r.ok)), new Promise(r => setTimeout(() => r(ok), 4000))]); }
-        catch (e) { if (e.status === 400) ok = false; }                                   // unreachable: keep the page's own answer
-      }
-      if (!ok) msg = 'That name has words that aren\u2019t allowed. Try another.';
-    }
+    const msg = await nameProblem(v, pending && pending.id);                              // pubname.js
     if (seq !== checkSeq) return;                                                         // the name changed while checking
     if (msg) setStat('bad', msg);
     else { okName = v; setStat('ok'); nok.disabled = false; }

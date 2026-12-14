@@ -3,12 +3,13 @@
 // The spring is drawn from three bands of one still: pad (top), coil (middle), base (bottom). Pad and base keep
 // their proportions; only the coil is squashed or stretched, to fit the spring's box and to animate the bounce.
 import { INTER_ART } from './interactables-data.js';
+import { decoded } from './loading.js';
 
 const imgs = {};
 let ready = null;
 export function interReady() {                                   // decodes the images once; loadPhaser waits for it
   if (!ready) ready = Promise.all(Object.entries(INTER_ART).map(([k, a]) => new Promise(ok => {
-    const i = new Image(); i.onload = () => ok(); i.onerror = () => ok(); i.src = a.src; imgs[k] = i;
+    const i = new Image(); i.onload = () => decoded(i).then(ok); i.onerror = () => ok(); i.src = a.src; imgs[k] = i;
   })));
   return ready;
 }

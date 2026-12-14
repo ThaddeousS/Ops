@@ -7,7 +7,7 @@ export function updateScene() {
     const d = s.hz ? (px < E ? -v : px > W - E ? v : 0) : (py < E + 70 ? -v : py > H - E ? v : 0);
     if (d) { if (s.hz) s.scrollBy(d, 0); else s.scrollBy(0, d); s.dragTo(pt); }
   }
-  if (s.editing || s.finished) { s.walkAnim(false); return; }
+  if (s.editing || s.finished) { s.walkAnim(s.editing ? 'idle' : false); return; }      // the editor: the idle cycle; at the end: still
   if (s.tickEnemies) s.tickEnemies(s.time.now);
   if (s.t0 == null) s.t0 = s.time.now;                                           // the clock starts on the first frame
   if (s.onTick) { const all = s.level.filter(o => o.kind === 'collectable'); s.onTick(s.time.now - s.t0, all.filter(o => o.got).length, all.length, s.collectCounts(), all.reduce((n, x) => n + (x.got ? x.pts : 0), 0)); }
@@ -48,11 +48,14 @@ export function updateScene() {
   }
   if (!(s.auto && s.hz)) { if (left) p.setFlipX(true); else if (right) p.setFlipX(false); }
   const vxNow = s.auto && s.hz ? 175 : Math.abs(s.vel(s.pb).x / (1 / 60)), grounded = s.feet();   // sideways auto levels: the screen moves at 175 px/s
-  s.walkAnim(grounded && vxNow > 30);                                            // walk cycle on the ground, standing frame in the air
-  p.anims.timeScale = Phaser.Math.Clamp(vxNow / 221, .5, 1.6);                  // legs keep pace with the speed
+  if (grounded && s.airSince != null && now - s.airSince > 260 && !s.inLiquid()) s.sfx('land');   // a thump after a real fall or jump
+  if (grounded) s.airSince = null; else if (s.airSince == null) s.airSince = now;
+  const vy = s.vel(s.pb).y / (1 / 60), air = !grounded && !s.inLiquid() && (vy < -60 || now - s.airSince > 90);   // (not for a moment's gap under the feet)
+  s.walkAnim(air ? (vy < 0 ? 'up' : 'down') : grounded && vxNow > 30 ? true : 'idle');   // walk on the ground, idle standing still, jump frames in the air
+  p.anims.timeScale = grounded && vxNow > 30 ? Phaser.Math.Clamp(vxNow / 221, .5, 1.6) : 1;   // legs keep pace with the speed
   const sand = s.inSand();
   const wet = s.inLiquid();
   if (wet && s.vel(s.pb).y > wet.sink / 60) s.pvy(wet.sink);                               // water: you drift down slowly, and tapping jump swims you up
   if (sand && s.vel(s.pb).y > 27 / 60) s.pvy(27);                              // sand: you sink through it slowly
-  if (now - s.jumpAt < 140 && (s.feet() || sand || wet)) { s.pvy(-Math.sqrt(2 * 1100 * s.jumpH) * (wet ? wet.jmp : sand ? .7 : 1)); s.jumpAt = -1e9; }   // (a weaker jump to climb out of sand)
+  if (now - s.jumpAt < 140 && (s.feet() || sand || wet)) { s.pvy(-Math.sqrt(2 * 1100 * s.jumpH) * (wet ? wet.jmp : sand ? .7 : 1)); s.jumpAt = -1e9; s.sfx('jump'); }   // (a weaker jump to climb out of sand)
 }

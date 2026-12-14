@@ -22,6 +22,7 @@ const GI = {                                                                    
   flask: '<path d="M9 2.5h6v1.8h-1V9l6 10a2 2 0 0 1-1.7 3H5.7A2 2 0 0 1 4 19l6-10V4.3H9z"/>',
   fish: '<ellipse cx="10.5" cy="12" rx="8" ry="5.5"/><path d="M17 12l6-5v10z" opacity=".75"/><circle cx="7" cy="10.5" r="1.4" fill="#0b0d12"/>',
   ghost: '<path d="M12 2.5a8 8 0 0 0-8 8v11l2.7-2.2L9.3 21.5 12 19.3l2.7 2.2 2.6-2.2L20 21.5v-11a8 8 0 0 0-8-8z"/><circle cx="9" cy="10.5" r="1.7" fill="#0b0d12"/><circle cx="15" cy="10.5" r="1.7" fill="#0b0d12"/>',
+  picture: '<path d="M3 4h8l-1.5 4 2.5 3-2 4 1.5 5H3z"/><path d="M13.5 4H21v16h-7l-1.2-4.5 2-4-2.3-3.2z" opacity=".7"/>',
   flag: '<rect x="4" y="2.5" width="2.4" height="19" rx="1"/><path d="M7 4h13l-2.5 4.5L20 13H7z"/>',
   play: '<path d="M8 4.8v14.4L19.5 12z" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/>',
   up: '<path d="M12 4 3 16h18z"/>', down: '<path d="M12 20 3 8h18z"/>', left: '<path d="M4 12l12-9v18z"/>', right: '<path d="M20 12 8 3v18z"/>'

@@ -107,8 +107,6 @@ button{font:inherit;color:inherit}
 .gcard.off{cursor:not-allowed;background:#161a2a}
 .gcard.off .gimg{filter:grayscale(1) brightness(.6)}
 .gcard.off .ginfo{opacity:.5}
-.gcard.keep.off .gimg{filter:brightness(.8)}
-.gcard.keep .soon{top:calc(12px*var(--pt));left:calc(12px*var(--pt));transform:none}
 .soon{position:absolute;left:50%;top:calc(50% - calc(22px*var(--pt)));transform:translate(-50%,-50%);padding:calc(7px*var(--pt)) calc(14px*var(--pt));border-radius:999px;white-space:nowrap;
   background:rgba(11,13,18,.85);border:1px solid rgba(255,255,255,.35);color:#fff;font-size:calc(12px*var(--pt));font-weight:800;letter-spacing:.8px;text-transform:uppercase}
 .cmenu{position:fixed;z-index:6;min-width:calc(158px*var(--cz));border-radius:calc(18px*var(--cz));overflow:hidden;color:#fff;transform-origin:0 0;
@@ -155,9 +153,17 @@ button{font:inherit;color:inherit}
 .ctool svg{width:calc(22px*var(--cz));height:calc(22px*var(--cz))}
 .ctool:hover{background:rgba(255,255,255,.14)}
 .ctool.on{background:#ffd23f;color:#1b1500}
+.cbar .csep{height:1px;margin:calc(3px*var(--cz)) calc(8px*var(--cz));background:rgba(255,255,255,.22)}
+.cpick{min-width:calc(236px*var(--cz))}
+.cpick .cmo{height:calc(52px*var(--cz))}
+.cpick .cmo span{display:flex;flex-direction:column;gap:calc(2px*var(--cz))}
+.cpick .cmo small{font-size:calc(11.5px*var(--cz));font-weight:600;opacity:.7}
+.cpick .cmo .cmarr{opacity:0;font-size:calc(16px*var(--cz))}
+.cpick .cmo.cur .cmarr{opacity:1}
+.cpick .cmo.cur{box-shadow:inset 0 0 0 calc(2px*var(--cz)) rgba(255,210,63,.75)}
+.cbgthumb{flex:none;width:calc(48px*var(--cz));height:calc(32px*var(--cz));border-radius:calc(7px*var(--cz));background-size:cover;background-position:center;box-shadow:0 0 0 1px rgba(255,255,255,.25)}
 .create.mazeview{background:#141b2b}
 .create canvas{display:block;touch-action:none;-webkit-user-select:none;user-select:none}   /* so a finger drag scrolls the level, not the page */
-.cmsg{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:#18324a;font-weight:700}
 .chint{position:absolute;left:50%;top:calc(calc(62px*var(--cz)) + env(safe-area-inset-top));transform:translateX(-50%);z-index:2;padding:calc(8px*var(--cz)) calc(14px*var(--cz));border-radius:calc(999px*var(--cz));
   background:rgba(0,0,0,.45);color:#fff;font-size:calc(13px*var(--cz));white-space:nowrap;pointer-events:none}
 body.in-create .homebtn{display:grid;left:calc(calc(16px*var(--cz)) + env(safe-area-inset-left));top:calc(calc(16px*var(--cz)) + env(safe-area-inset-top));width:calc(40px*var(--cz));height:calc(40px*var(--cz))}
@@ -486,6 +492,7 @@ body.in-feed .homebtn{display:grid}
 .recbub{position:absolute;z-index:5;left:12px;bottom:calc(22px + env(safe-area-inset-bottom));width:92px;height:92px;border-radius:50%;overflow:hidden;
   border:3px solid #fff;box-shadow:0 6px 18px rgba(0,0,0,.45);background:#111;pointer-events:none}
 .recbub video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.card.padjump .recbub{left:auto;right:12px;bottom:auto;top:50%;transform:translateY(-50%)}   /* a platformer's Jump button takes the bottom left: the camera goes middle right (the like rail is hidden then) */
 .recpill{position:absolute;z-index:5;top:104px;left:12px;max-width:calc(100% - 90px);padding:6px 12px;border-radius:999px;background:rgba(0,0,0,.55);
   color:#fff;font-size:12px;font-weight:700;pointer-events:none;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 .recpill.live{background:#ff3b4f}
@@ -607,3 +614,64 @@ button.runwho:hover{background:rgba(0,0,0,.6)}
 .tpad.cross .tarm svg{width:58%;height:58%}
 .tmid{position:absolute;left:33%;top:33%;width:34%;height:34%;background:rgba(20,32,52,.62)}
 .card.padplay .rail{opacity:0;pointer-events:none}   /* in the feed the d-pad sits where the like / comment buttons are: hidden during a run */
+
+/* ---- loading screen over a Phaser game until it's ready to play (creator/loading.js); the toolbar stays above it */
+.gload{position:absolute;inset:0;z-index:1;display:grid;place-items:center;background:linear-gradient(#6ec3ff,#e3f6ff 72%);color:#18324a;transition:opacity .25s ease}
+.gload.dark{background:#1b2436;color:#fff}
+.gload.out{opacity:0;pointer-events:none}
+.gbox{display:flex;flex-direction:column;align-items:center;gap:14px;width:min(240px,70%)}
+.gspin{width:42px;height:42px;border-radius:50%;border:4px solid rgba(24,50,74,.18);border-top-color:#18324a;animation:gspin .8s linear infinite}
+.gload.dark .gspin{border-color:rgba(255,255,255,.18);border-top-color:#ffd23f}
+@keyframes gspin{to{transform:rotate(360deg)}}
+.glabel{font-weight:800;font-size:15px;text-align:center}
+.gbar{width:100%;height:8px;border-radius:99px;background:rgba(24,50,74,.15);overflow:hidden}
+.gload.dark .gbar{background:rgba(255,255,255,.15)}
+.gbar i{display:block;height:100%;width:0;border-radius:inherit;background:#ffd23f;transition:width .2s ease}
+
+/* ---- Pictured creator (pictured/creator.js): a scrolling settings page, and a full-screen play layer over it */
+.create.pxview{background:radial-gradient(1100px 520px at 85% -8%,#2a2150 0,transparent 62%),var(--bg);overflow-y:auto}
+.create.pxview.pxplaying{overflow:hidden}
+.pxwrap{max-width:720px;margin:0 auto;padding:calc(calc(76px*var(--pt)) + env(safe-area-inset-top)) 18px 48px;color:var(--ink)}
+.pxwrap h1{margin:0 0 6px;font-size:calc(28px*var(--pt))}
+.pxsub{margin:0 0 calc(20px*var(--pt));color:var(--mute);font-size:calc(15px*var(--pt));line-height:1.4}
+.pxprev{position:relative;aspect-ratio:4/3;border-radius:calc(18px*var(--pt));overflow:hidden;background:linear-gradient(160deg,#1d1640,#3b1f5e);box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.pxpic{position:absolute;transition:all .25s ease;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+.pxpic svg{display:block;width:100%;height:100%}
+.pxnote{display:block;margin-top:8px;color:var(--mute);font-size:calc(13px*var(--pt))}
+.pxh{margin:calc(26px*var(--pt)) 0 calc(12px*var(--pt));font-size:calc(15px*var(--pt));letter-spacing:.8px;text-transform:uppercase;color:var(--mute)}
+.pxh b{margin-left:6px;color:#ffd23f;font-size:calc(18px*var(--pt))}
+.pxpics{display:grid;grid-template-columns:repeat(auto-fill,minmax(calc(130px*var(--pz)),1fr));gap:calc(10px*var(--pt))}
+.pxpbtn,.pxsbtn{position:relative;display:flex;flex-direction:column;gap:6px;padding:0 0 8px;border:0;border-radius:calc(14px*var(--pt));overflow:hidden;background:var(--card,#171b26);color:var(--ink);font:inherit;font-weight:700;font-size:calc(14px*var(--pt));cursor:pointer;text-align:center}
+.pxpbtn img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}
+.pxpbtn.sel,.pxsbtn.sel{box-shadow:0 0 0 3px #ffd23f}
+.pxrange{width:100%;accent-color:#ffd23f;height:28px;margin:0}
+.pxrl{display:flex;justify-content:space-between;color:var(--mute);font-size:calc(12px*var(--pt))}
+.pxsizes{display:grid;grid-template-columns:repeat(3,1fr);gap:calc(10px*var(--pt))}
+.pxsbtn{padding:calc(12px*var(--pt)) 0}
+.pxsic{display:grid;place-items:center;width:calc(64px*var(--pt));aspect-ratio:4/3;margin:0 auto;border:2px dashed rgba(255,255,255,.35);border-radius:6px}
+.pxsic i{display:block;border-radius:3px;background:linear-gradient(135deg,#6ec3ff,#ffd23f)}
+.pxbtns{display:flex;flex-wrap:wrap;gap:12px;margin-top:calc(30px*var(--pt))}
+.pxgo{flex:1;min-width:150px;height:calc(54px*var(--pt));border:1.5px solid rgba(255,255,255,.35);border-radius:999px;background:none;color:#fff;font:inherit;font-weight:800;font-size:calc(17px*var(--pt));cursor:pointer}
+.pxgo.main{background:#ffd23f;border-color:#ffd23f;color:#1b1500;box-shadow:0 8px 24px rgba(255,210,63,.3)}
+.pxplay{position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;background:#1d1640}
+.pxplay[hidden]{display:none}
+.pxbar{display:flex;align-items:center;gap:calc(12px*var(--cz));min-height:calc(72px*var(--cz));padding:env(safe-area-inset-top) calc(16px*var(--cz)) 0 calc(72px*var(--cz));color:#fff}
+.pxtime{font-weight:900;font-size:calc(22px*var(--cz));font-variant-numeric:tabular-nums;min-width:4.2em}
+.pxmsg{flex:1;color:rgba(255,255,255,.75);font-size:calc(14px*var(--cz))}
+.pxclose{height:calc(40px*var(--cz));padding:0 calc(18px*var(--cz));border:1.5px solid rgba(255,255,255,.35);border-radius:999px;background:none;color:#fff;font:inherit;font-weight:800;font-size:calc(14px*var(--cz));cursor:pointer}
+.pxclose[hidden]{display:none}
+.pxstage{position:relative;flex:1;min-height:0}
+.pxview>.cwin,.pxplay{position:fixed}   /* the page scrolls: dialogs and the play layer stay over the screen */
+/* Pictured's Peek button (pictured/engine.js): over the game's bottom right corner, shown once the pieces can be moved; hold to see the picture */
+.pxpeek{position:absolute;right:calc(14px*var(--cz));bottom:calc(14px*var(--cz));z-index:2;display:flex;align-items:center;gap:calc(7px*var(--cz));height:calc(46px*var(--cz));padding:0 calc(18px*var(--cz)) 0 calc(14px*var(--cz));
+  border:1.5px solid rgba(255,255,255,.4);border-radius:999px;background:rgba(20,16,44,.78);color:#fff;font:inherit;font-weight:800;font-size:calc(15px*var(--cz));cursor:pointer;
+  visibility:hidden;opacity:0;transition:opacity .2s,transform .1s,background .1s;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.pxpeek.on{visibility:visible;opacity:1}
+.pxpeek.held{background:#ffd23f;border-color:#ffd23f;color:#1b1500;transform:scale(.96)}
+.pxpeek svg{width:calc(20px*var(--cz));height:calc(20px*var(--cz));fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pxprem{position:absolute;top:6px;right:6px;display:flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;background:#ffd23f;color:#1b1500;font-style:normal;font-weight:900;font-size:calc(11px*var(--pt));letter-spacing:.3px}
+.pxprem svg{width:11px;height:11px;fill:currentColor}
+.pxpbtn.lock img{filter:saturate(.35) brightness(.6)}
+.pxpbtn.lock{color:var(--mute)}
+.pxpeek b{margin-left:2px;padding:1px 6px;border-radius:999px;background:rgba(255,93,115,.9);color:#fff;font-size:calc(12px*var(--cz))}
+.pxpeek.held b{background:#c2183a}

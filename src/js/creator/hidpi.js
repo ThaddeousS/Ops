@@ -1,40 +1,82 @@
-// Full screen density for the Phaser games. Phaser draws one game pixel per canvas pixel and has no resolution
-// setting, so on a 2x or 3x screen a canvas the size of its CSS box looks soft. Instead the canvas gets K game
-// pixels per CSS pixel and the scene's main camera zooms by K (createScene: s.K, s.VW, s.VH), so the level is
-// still laid out in the same logical pixels as before.
+// Screen density for the Phaser games. Phaser draws one game pixel per canvas pixel and has no resolution setting,
+// so on a 2x or 3x screen a canvas the size of its CSS box looks soft. Instead the canvas gets K game pixels per
+// CSS pixel and the scene's main camera zooms by K (createScene: s.K, s.VW, s.VH), so the level is still laid out in
+// the same logical pixels as before.
+//
+// Every canvas pixel goes through the cartoon filter (toon.js) each frame, so the cost grows with K squared. K is
+// therefore held to a pixel budget (BUDGET, about a 1080p screen's worth), and lowered further when the device can't
+// keep up: first while the loading screen is up (loading.js warmUp), then while playing (createScene: watchFps); both
+// call game.hiLower. K is never below 1: the canvas is never smaller than its box on the page.
 
-const MAXK = 3, MAXPX = 4096;                                                   // at most 3x, and no canvas side over 4096 px
+const MAXK = 3, MAXPX = 4096, BUDGET = 2.2e6;                  // at most 3x, no canvas side over 4096 px, about 2.2 million pixels
 export const dpr = () => Math.max(1, Math.min(MAXK, window.devicePixelRatio || 1));
+
+// What this device has shown it can draw smoothly: when a game had to lower K (game.hiLower, from the loading warm-up or
+// while playing), the canvas size it settled on caps the next games too, for the rest of the session, so they start
+// at a size that keeps up instead of finding out again. (sessionStorage: a device setting, not player data.)
+const CAP_KEY = 'mgs:pxcap';
+let cap = BUDGET;
+try { cap = Math.min(BUDGET, +sessionStorage.getItem(CAP_KEY) || BUDGET); } catch (e) { /* storage off: the budget alone */ }
+function remember(px) { cap = Math.min(cap, Math.max(1, Math.round(px))); try { sessionStorage.setItem(CAP_KEY, String(cap)); } catch (e) { /* fine */ } }
+
+// K for a canvas showing w x h logical pixels: the screen's density, within the budget, the cap and the size limits
+const kFor = (w, h, want) => Math.max(1, Math.min(MAXK, want, Math.sqrt(cap / Math.max(1, w * h)), MAXPX / Math.max(1, w, h)));
+const step = k => Math.max(1, Math.round(k * .75 * 100) / 100);  // one step down: 25 % fewer pixels per side, never below 1
+
+// game.hiLower(): one step down if K is above 1 (true), remembered for later games; false when it can't go lower
+function lowering(game, area) {
+  return () => {
+    if (game.hiK <= 1.001) return false;
+    const k = step(game.hiK); game.hiSet(k); remember(area() * k * k);
+    return true;
+  };
+}
 
 // A FIT game of W x H logical pixels shown in `parent`: K = device pixels per logical pixel at the fitted size.
 export function fitK(parent, W, H) {
   const r = parent.getBoundingClientRect(), f = Math.min(r.width / W, r.height / H);
-  const k = (f > 0 && isFinite(f) ? f : 1) * dpr();
-  return Math.max(1, Math.min(MAXK, k, MAXPX / Math.max(W, H)));
+  return kFor(W, H, (f > 0 && isFinite(f) ? f : 1) * dpr());
 }
 
-// Scale config for a FIT game, plus the preBoot callback that hands K to the scene.
+// Scale config for a FIT game, and the preBoot callback that hands K (game.hiK) and a way to change it
+// (game.hiSet(k): a new canvas size, the scene sets its own zoom) to the game.
 export function fitScale(parent, W, H, center) {
   const K = fitK(parent, W, H);
-  return { K, scale: { mode: Phaser.Scale.FIT, autoCenter: center, width: Math.round(W * K), height: Math.round(H * K) } };
+  return {
+    K, scale: { mode: Phaser.Scale.FIT, autoCenter: center, width: Math.round(W * K), height: Math.round(H * K) },
+    preBoot(game) {
+      game.hiK = K;
+      game.hiSet = k => { game.hiK = k; game.scale.setGameSize(Math.round(W * k), Math.round(H * k)); };
+      game.hiLower = lowering(game, () => W * H);
+    },
+  };
 }
 
 // A game that fills `parent` (the level editor): NONE mode at the parent's size x K, shown at 1/K, kept in step
-// with the parent's size. Returns the scale config and a function that starts watching (call it with the game).
+// with the parent's size.
 export function fillScale(parent) {
-  const K = dpr(), size = () => [Math.max(1, Math.round(parent.clientWidth * K)), Math.max(1, Math.round(parent.clientHeight * K))];
-  const [w, h] = size();
+  const css = () => [Math.max(1, parent.clientWidth), Math.max(1, parent.clientHeight)];
+  const size = k => css().map(v => Math.max(1, Math.round(v * k)));
+  const K = kFor(...css(), dpr()), [w, h] = size(K);
   return {
     K, scale: { mode: Phaser.Scale.NONE, width: w, height: h, zoom: 1 / K },
-    watch(game) {
+    preBoot(game) {
+      game.hiK = K;
       let last = w + 'x' + h;
-      const ro = new ResizeObserver(() => {
+      const fit = (force) => {
         if (!game.scale || !game.isBooted) return;
-        const [nw, nh] = size(), key = nw + 'x' + nh; if (key === last) return; last = key;
-        game.scale.resize(nw, nh); game.scale.setZoom(1 / K);
+        const [nw, nh] = size(game.hiK), key = nw + 'x' + nh; if (key === last && !force) return; last = key;
+        game.scale.resize(nw, nh); game.scale.setZoom(1 / game.hiK);
+      };
+      game.hiSet = k => { game.hiK = k; fit(true); };
+      game.hiLower = lowering(game, () => { const [cw, ch] = css(); return cw * ch; });
+      const ro = new ResizeObserver(() => {
+        const [cw, ch] = css(), k = kFor(cw, ch, dpr());
+        if (k < game.hiK) game.hiK = k;                        // a bigger box: stay within the budget (never back up, once lowered)
+        fit(false);
       });
       ro.observe(parent);
       game.events.once('destroy', () => ro.disconnect());
-    }
+    },
   };
 }

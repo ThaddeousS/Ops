@@ -9,6 +9,8 @@ import { openObjMenu } from './toolbar.js';
 import { TD_DIRS, heroArt, heroScale, heroTd, heroTdScale, heroTextures } from './heroes.js';
 import { isMat, matImg, matKey, matScale, materialTextures } from './materials.js';
 import { addToon } from './toon.js';
+import { DEFAULT_BG, addBackdrop } from './backgrounds.js';
+import { DEFAULT_MUSIC, playMusic, preloadMusic, preloadSfx, skinSfx, stopMusic } from './sfx.js';
 import { addTouchPad, touchScreen } from './touchpad.js';
 import { BOUNCE_MS, bounceAt, drawSpring, interTextures, springLayout } from './interactables.js';
 
@@ -16,10 +18,11 @@ export function createScene() {
   const s = this;
   // full screen density: the canvas has K game pixels per CSS pixel (hidpi.js), the camera zooms by K, and the
   // code below works in logical pixels: s.VW x s.VH is the view's size in world units, s.K the zoom
-  s.K = s.game.hiK || 1;
+  // (K can drop while playing, see watchFps below, so it's read from the game each time)
+  Object.defineProperty(s, 'K', { configurable: true, get: () => s.game.hiK || 1 });
   Object.defineProperty(s, 'VW', { configurable: true, get: () => s.scale.width / s.K });
   Object.defineProperty(s, 'VH', { configurable: true, get: () => s.scale.height / s.K });
-  s.cameras.main.setOrigin(0, 0).setZoom(s.K);
+  s.cameras.main.setOrigin(0, 0);
   // draw the textures in code, so the page needs no image files
   // shapes drawn here are baked at R x their size (R follows the screen density, s.K), so they stay sharp; sprites
   // using them set their display size (an enemy's scale is divided by R)
@@ -31,7 +34,31 @@ export function createScene() {
   materialTextures(s);                                                         // floors, walls, slopes and the ground: repeating PixelLab tiles
   heroTextures(s);                                                             // the character skins: sprite sheets with a walk cycle
   interTextures(s);                                                            // ball sprites (interactables.js); springs are drawn per object by springTex
-  s.toon = addToon(s, s.cameras.main); if (s.toon) s.toon.spread *= s.K;                                         // cartoon look: flat colours and soft edges (toon.js; WebGL only)
+  s.toon = addToon(s, s.cameras.main); const spread0 = s.toon ? s.toon.spread : 0;                                // cartoon look: flat colours and soft edges (toon.js; WebGL only)
+  // keeping up: the camera's zoom and the filter's sample spacing follow K, and when frames take too long (a weaker
+  // GPU drawing a sharp canvas) K is lowered a step at a time, down to 1 (hidpi.js: game.hiLower makes the canvas
+  // smaller). The loading screen already sized it for this device (loading.js warmUp); this catches what's left,
+  // a busier part of the level for example, judged a second at a time.
+  let zoomK = 0; const fps = { t: 0, n: 0, from: 0 };
+  s.syncK = () => { if (zoomK === s.K) return; zoomK = s.K; s.cameras.main.setZoom(zoomK); if (s.toon) s.toon.spread = spread0 * zoomK; };
+  const watchFps = () => {
+    const now = performance.now();
+    if (document.hidden || !fps.t || now - fps.t > 250) { fps.t = now; fps.n = 0; fps.from = now; return; }   // first frame, or back from a pause: start over
+    fps.t = now; fps.n++;
+    if (now - fps.from < 1000) return;
+    const rate = fps.n * 1000 / (now - fps.from); fps.n = 0; fps.from = now;
+    if (rate < 48 && s.game.hiLower) s.game.hiLower();
+  };
+  // background music (sfx.js): the level's track while playing (not editing, not on the finish card), or while the
+  // toolbar's Music menu previews it (s.musicPreview); stopped when the scene goes
+  const syncMusic = () => {
+    const on = s.music && s.music !== 'none' && (s.musicPreview || (!s.editing && !s.finished));
+    if (on) playMusic(s.music, s); else stopMusic(s);
+  };
+  s.events.on('update', () => { watchFps(); s.syncK(); syncMusic(); });
+  const unmusic = () => stopMusic(s);
+  s.events.once('shutdown', unmusic); s.events.once('destroy', unmusic);
+  s.syncK();
   g.fillStyle(0xb8860b, 1); g.fillCircle(14, 14, 14); g.fillStyle(0xf5c542, 1); g.fillCircle(14, 14, 11.5);   // collectable coin
   g.lineStyle(2.5, 0xfff3b0, 1); g.strokeCircle(14, 14, 6.5); gen('coin', 28, 28); g.clear();
   COLLECTS.forEach(ct => {                                                       // every collectable type gets its own texture
@@ -80,7 +107,8 @@ export function createScene() {
     s.events.off('update', w.update, w);
     let last = 0;
     w.update = function (time) {                                                // timed from the frame clock itself: Phaser's own delta is held
-      const raw = last ? time - last : 1000 / 60; last = time;                 // at 1/60 s while the page isn't focused and for 2 s after start
+      const raw = last && time - last < 250 ? time - last : 1000 / 60; last = time;   // at 1/60 s while the page isn't focused and for 2 s after start;
+                                                                                  // after a pause (loading warm-up, hidden tab) one normal step, not a jump
       if (!this.enabled || !this.autoUpdate) { s.physDt = 0; return; }
       const d = Math.min(Math.max(raw, 1), 50), n = Math.ceil(d / (1000 / 60));   // a long hitch (over 50 ms) plays a little slower instead of jumping
       for (let i = 0; i < n; i++) Mt.Engine.update(this.engine, d / n);
@@ -218,7 +246,15 @@ export function createScene() {
   s.clouds = [];
   s.ground = s.add.tileSprite(0, 0, 10, 10, 'mat_dirt').setTileScale(matScale());                        // picture only: the ground's body is rebuilt in layout()
   s.groundGrass = s.add.tileSprite(0, 0, 10, 12, 'mat_grass').setTileScale(matScale()).setDepth(1);
-  s.player = s.add.sprite(s.VW / 2, s.VH - 140, 'hero_stickman', 0); if (TD) s.player.setDepth(4);   // maze: the character is drawn above liquids
+  s.player = s.add.sprite(s.VW / 2, s.VH - 140, 'hero_kid', 0); if (TD) s.player.setDepth(4);   // maze: the character is drawn above liquids
+  s.sfx = kind => { if (kind === 'land') s.landAt = s.time.now; skinSfx((SKINS[s.skin] || SKINS[0]).id, kind); };   // the skin's sound: 'step', 'jump' or 'land'
+  const footstep = (anim, frame) => {                                           // a footstep each time a foot touches down: walk frames 0 and 4
+    if (!s.editing && !s.finished && /^walk/.test(anim.key) && (frame.index === 1 || frame.index === 5)) s.sfx('step');
+  };
+  s.player.on('animationupdate', footstep);
+  s.player.on('animationstart', (anim, frame) => {                             // (the first frame of a walk gets no update event; not right after a landing's thump)
+    if (!(s.landAt > s.time.now - 150)) footstep(anim, frame);
+  });
   const PW = TD ? 30 : 40, PH = TD ? 36 : 48;
   s.jumpH = 172; s.speed = TD ? 170 : 221;                                                  // player: jump height (px) and run speed (px/s)
   // A maze uses the skin's top-down sheet (heroes.js): a still and a walk for each of south / east / north / west,
@@ -239,10 +275,15 @@ export function createScene() {
     s.player.setTexture('hero_' + k.id, 0).setScale(s.pScale);
     s.player.setOrigin(.5, TD ? .5 : 1 - PH / 2 / (a.fh * s.pScale));
   };
-  s.walkAnim = on => {                                                           // walk cycle while moving on the ground, standing frame otherwise
-    const p = s.player, td = tdOf(), key = td ? 'walktd_' + td + '_' + s.face : 'walk_' + (SKINS[s.skin] || SKINS[0]).id, f0 = stillFrame();
-    if (on) { if (!p.anims.isPlaying || p.anims.currentAnim.key !== key) p.play(key); }
-    else if (p.anims.isPlaying || p.frame.name !== f0) { p.anims.stop(); p.setFrame(f0); }
+  // on: true = the walk cycle, false = the standing frame, 'idle' = the idle cycle (standing frame for skins without one),
+  // 'up' / 'down' = the rising / falling jump frame (platformers; the standing frame for skins without them)
+  s.walkAnim = on => {
+    const p = s.player, td = tdOf(), id = (SKINS[s.skin] || SKINS[0]).id, a = heroArt(id), f0 = stillFrame();
+    const play = key => { if (!p.anims.isPlaying || p.anims.currentAnim.key !== key) p.play(key); };
+    if (on === true) return play(td ? 'walktd_' + td + '_' + s.face : 'walk_' + id);
+    if (!td && on === 'idle' && a.anims.idle && s.anims.exists('idle_' + id)) { p.anims.timeScale = 1; return play('idle_' + id); }
+    const f = !td && a.anims.jump && (on === 'up' || on === 'down') ? a.anims.jump[on === 'up' ? 0 : 1] : f0;
+    if (p.anims.isPlaying || p.frame.name !== f) { p.anims.stop(); p.setFrame(f); }
   };
   s.setFace = d => { if (!TD || d === s.face) return; s.face = d; if (!s.player.anims.isPlaying) s.player.setFrame(stillFrame()); };   // maze: turn to face d
   s.setSkin(0);
@@ -425,6 +466,9 @@ export function createScene() {
   };
   const REC = s.rec || shared.curPub;                                                   // a published level (feed or #game page), or the draft being edited
   const saved = REC || (shared.curDraft.id && getDrafts().find(x => x.id === shared.curDraft.id));
+  s.music = saved && saved.music ? saved.music : DEFAULT_MUSIC;                // every level gets music unless turned off
+  s.bgId = TD ? DEFAULT_BG : (saved && saved.bg) || DEFAULT_BG;                 // the backdrop (backgrounds.js): clouds, mountains or forest
+  s.audioReady = Promise.all([preloadSfx(), s.music !== 'none' && preloadMusic(s.music)]);   // the skins' sounds and the level's music, decoded: the loading screen waits for them (loading.js)
   if (saved) {                                                                   // reopen a saved creation
     const ghOf = h => Math.max(64, h * .13), sW = saved.W || W0, sH = saved.H || H0;
     const dx = (W0 - sW) / 2, dy = (H0 - ghOf(H0)) - (sH - ghOf(sH));            // keep the layout as built: centred sideways, resting on the ground line
@@ -546,7 +590,7 @@ export function createScene() {
   const snap = () => {                                                           // the level as plain numbers (positions as fractions of the screen)
     const W = s.VW, H = s.VH, at = s.editing ? s.player : (s.start || s.player);
     if (!shared.curDraft.id) shared.curDraft.id = newDraftId();
-    return { id: shared.curDraft.id, mode: shared.scrollMode, scroll: curScroll, W, H, updated: Date.now(), player: { fx: at.x / W, fy: at.y / H, skin: s.skin, jump: s.jumpH, speed: s.speed },
+    return { id: shared.curDraft.id, mode: shared.scrollMode, scroll: curScroll, W, H, updated: Date.now(), music: s.music, bg: s.bgId, player: { fx: at.x / W, fy: at.y / H, skin: s.skin, jump: s.jumpH, speed: s.speed },
       level: s.level.map(o => ({ kind: o.kind, fx: o.x / W, fy: o.y / H, w: o.w, h: o.h, rot: o.rot, tex: o.tex, plain: o.plain, type: o.type, skin: o.skin, solid: o.solid, stat: o.stat, ang: o.ang, axis: o.axis, ctype: o.ctype, pts: o.pts, btype: o.btype, flip: o.flip })) };
   };
   const save = () => {                                                           // called after every user action in Create mode
@@ -563,6 +607,7 @@ export function createScene() {
     if (!TD) { s.groundBody = Mt.Bodies.rectangle(gx + gw / 2, gt + gnd / 2, gw, gnd, { isStatic: true, label: 'solid', friction: .6, frictionStatic: .8 }); s.matter.world.add(s.groundBody); }
     s.groundGrass.setPosition(gx + gw / 2, gt + 6).setSize(gw, 12).updateDisplayOrigin();
     s.grid.setPosition(b.x + b.w / 2, b.y + b.h / 2).setSize(b.w, b.h).updateDisplayOrigin();
+    s.backdrop.size();
     s.clouds.forEach(c => c.destroy()); s.clouds = [];
     const cloud = (x, y, sc) => [[0, 0, 90], [36, -12, 70], [-34, 6, 60]].forEach(([dx, dy, w]) =>
       s.clouds.push(s.add.ellipse(x + dx * sc, y + dy * sc, w * sc, w * .55 * sc, 0xffffff, .85).setDepth(-1)));
@@ -570,6 +615,7 @@ export function createScene() {
       const ox = s.scrolls && HZ ? b.x + i * W : 0, oy = s.scrolls && !HZ ? b.y + i * H : 0;
       cloud(ox + W * .2, oy + H * .16, 1); cloud(ox + W * .72, oy + H * .1, 1.2); cloud(ox + W * .5, oy + H * .3, .8);
     }
+    s.clouds.forEach(c => c.setVisible(s.bgId === 'clouds'));                    // a picture backdrop has its own sky
     if (TD) {                                                                    // floor tiles and a gold frame around the arena
       if (s.tdBg) s.tdBg.destroy();
       const g = s.add.graphics().setDepth(-3); g.fillStyle(0x1b2436, 1); g.fillRect(0, 0, W, H); g.fillStyle(0x2a3652, 1); g.fillRect(b.x, b.y, b.w, b.h); g.fillStyle(0x31405f, 1);
@@ -584,6 +630,13 @@ export function createScene() {
     const sky = s.textures.createCanvas('sky', 2, 256), c = sky.getContext(), gr = c.createLinearGradient(0, 0, 0, 256);
     gr.addColorStop(0, '#6ec3ff'); gr.addColorStop(1, '#e3f6ff'); c.fillStyle = gr; c.fillRect(0, 0, 2, 256); sky.refresh();
     s.add.image(0, 0, 'sky').setOrigin(0).setDisplaySize(s.VW, s.VH).setDepth(-5).setScrollFactor(0);
+  }
+  // the backdrop picture (not for Clouds): behind everything, moving slower than the level (parallax); its home is the
+  // camera position that shows the level's ground (the bottom screen; sideways levels: the first screen)
+  s.backdrop = addBackdrop(s);
+  if (!TD) {
+    s.backdrop.set(s.bgId);
+    s.events.on('postupdate', () => { const b = wb(); s.backdrop.sync(cam, HZ ? (MODE === 'left' ? b.x + b.w - s.VW : b.x) : 0, b.y + b.h - s.VH); });
   }
   layout();
   s.scale.on('resize', layout);
@@ -808,6 +861,11 @@ export function createScene() {
       updateSel(); save();
     },
     snapshot() { save(); return snap(); },
+    music() { return s.music; },
+    bg() { return s.bgId; },
+    setBg(id) { s.bgId = id; s.backdrop.set(id); s.clouds.forEach(c => c.setVisible(id === 'clouds')); save(); },   // the toolbar's Background menu
+    setMusic(id) { s.music = id; save(); },                                       // the toolbar's Music menu
+    previewMusic(on) { s.musicPreview = on; },
     setVerify(on) { s.verify = on; },
     freeze() { s.finished = true; s.matter.world.pause(); calm(); },
     check() {                                                                    // is there an objective players can complete?

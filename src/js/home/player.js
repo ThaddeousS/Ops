@@ -6,10 +6,9 @@ import { GAMES } from '../games/index.js';
 import { ago, gico, mk } from '../feed.js';
 import { getProfile, isOnlineNow } from '../social.js';
 import { avatar, fmtScore, grad, home, section } from './helpers.js';
-import { draftThumb } from './page.js';
+import { draftThumb, kindLabel } from './page.js';
 import { cleanRec } from '../storage.js';
 import { show } from '../view.js';
-import { dirOf } from '../picker.js';
 import { applyLook, lookOf } from './looks.js';
 import { recordingsSection } from '../recorder.js';
 
@@ -23,7 +22,7 @@ function gameTile(rec, p) {                         // one of their published le
   const th = mk('div', 'thumb dthumb'); th.innerHTML = draftThumb(rec, 'f');   // drawn from a cleaned record: plain numbers and words only
   th.appendChild(avatar({ n: p.username, c: p.color }, 'tav'));
   const best = p.scores[rec.name] || p.scores[rec.name + '|score'], time = !!p.scores[rec.name];
-  const meta = (rec.mode === 'maze' ? 'Maze' : 'Platformer \u00b7 ' + dirOf(rec.mode).name) + (best ? ' \u00b7 Best ' + (time ? best.value.toFixed(2) + 's' : best.value + ' pts') : rec.updated ? ' \u00b7 ' + ago(rec.updated) : '');
+  const meta = kindLabel(rec) + (best ? ' \u00b7 Best ' + (time ? best.value.toFixed(2) + 's' : best.value + ' pts') : rec.updated ? ' \u00b7 ' + ago(rec.updated) : '');
   b.append(th, mk('div', 'tt', rec.name), mk('div', 'tm', meta));
   b.addEventListener('click', () => {
     shared.friendPub = { ...rec, by: p.username };

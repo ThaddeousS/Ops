@@ -1,14 +1,17 @@
 import { shared } from '../state.js';
-import { HERO_H, TD_H, heroArt, heroTd } from './heroes.js';
+import { HERO_H, heroArt, heroTd, tdH } from './heroes.js';
 import { isMat, matSrc } from './materials.js';
 import { ballSrc, springSvg } from './interactables.js';
 
 /* ---- right-click / long-press menu: add walls, floors and springs ---- */
 export const SKINS = [                                                                  // character skins (Cartoon style), PixelLab sprites in heroes.js; saved as the index
-  { label: 'Stickman', id: 'stickman' },
+  { label: 'Kid', id: 'kid' },
   { label: 'Knight', id: 'knight' },
-  { label: 'Blob', id: 'blob' }
+  { label: 'Blob', id: 'blob' },
+  { label: 'Kid (medium)', id: 'kid_medium' },                                          // the Kid with darker skin tones (scripts/make-skin-tones.py)
+  { label: 'Kid (dark)', id: 'kid_dark' }
 ];
+export const SKIN_MENU = [0, 3, 4, 1, 2];                                              // the Skin menu's order: the Kids together (SKINS stays in saved-index order)
 export const ADDABLE = [
   ['player', 'Player', '<rect x="7" y="3" width="10" height="13" rx="4"/><path d="M9 20h6"/>'],
   ['geometry', 'Geometry', '<rect x="3" y="13" width="18" height="6" rx="1"/><rect x="8" y="3" width="4" height="10" rx="1"/>'],   // walls and floors live in here
@@ -123,9 +126,9 @@ export function matFill(tex, sz = 10) {                                         
   return { defs: `<defs><pattern id="${id}" patternUnits="userSpaceOnUse" width="${sz}" height="${sz}"><image href="${matSrc(tex)}" width="${sz}" height="${sz}"/></pattern></defs>`, fill: `url(#${id})` };
 }
 export function skinSvg(k, cx, cy, sc, top) {                                           // character skin as SVG, centred on cx,cy at the size of a 40 x 48 body times sc (feet on its bottom edge)
-  const t = top && heroTd((k && k.id) || 'stickman');                                  // top: the maze (top-down) still, its cell point on cx,cy
-  if (t) { const z = TD_H * sc / t.still, w = t.fw * z, h = t.fh * z; return `<image href="${t.idle}" x="${(cx - t.ox * w).toFixed(1)}" y="${(cy - t.oy * h).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}"/>`; }
-  const a = heroArt((k && k.id) || 'stickman'), z = HERO_H / 48 * 48 * sc / a.still, w = a.fw * z, h = a.fh * z;
+  const t = top && heroTd((k && k.id) || 'kid');                                  // top: the maze (top-down) still, its cell point on cx,cy
+  if (t) { const z = tdH((k && k.id) || 'kid') * sc / t.still, w = t.fw * z, h = t.fh * z; return `<image href="${t.idle}" x="${(cx - t.ox * w).toFixed(1)}" y="${(cy - t.oy * h).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}"/>`; }
+  const a = heroArt((k && k.id) || 'kid'), z = HERO_H / 48 * 48 * sc / a.still, w = a.fw * z, h = a.fh * z;
   return `<image href="${a.idle}" x="${(cx - w / 2).toFixed(1)}" y="${(cy + 24 * sc - h).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}"/>`;
 }
 export function pvIcon(kind, o) {                                                       // preview icon; premium options get a tag on it

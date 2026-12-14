@@ -10,17 +10,18 @@ import { MODES, setupMode, templateMode } from './picker.js';
 
 const fromHash = () => {                                  // -> [view, argument]
   const h = location.hash, m = /^#build-([a-z]+?)(-blank)?(-auto)?$/.exec(h), su = /^#setup-([a-z]+)$/.exec(h), e = /^#edit-([a-z0-9]+)$/.exec(h), g = /^#game-([a-z0-9]+)$/.exec(h), pr = /^#player-([A-Za-z0-9_]{3,20})$/.exec(h);
-  if (g) { const fp = shared.friendPub, pb = getPubs().find(x => x.id === g[1]) || (fp && fp.id === g[1] ? fp : null); if (pb) return ['platformer', pb.mode, null, pb.id]; }
+  if (g) { const fp = shared.friendPub, pb = getPubs().find(x => x.id === g[1]) || (fp && fp.id === g[1] ? fp : null); if (pb) return [pb.mode === 'pictured' ? 'pictured' : 'platformer', pb.mode, null, pb.id]; }
   if (pr) return ['player', pr[1]];
   if (h === '#profile-edit') return ['editprofile'];
   if (h === '#runs') return ['runs'];
-  if (e) { const dr = getDrafts().find(x => x.id === e[1]); if (dr) return ['platformer', dr.mode, dr.id]; }
-  if (h === '#play') return ['feed']; if (h === '#create') return ['create']; if (h === '#create-style') return ['style']; if (h === '#create-platformer') return ['direction']; if (h === '#create-puzzle') return ['puzzle']; if (h === '#create-tiles') return ['tiles']; if (h === '#create-static') return ['template', 'static']; if (h === '#create-maze') return ['template', 'maze']; if (su && MODES.includes(su[1]) && su[1] !== 'static') return ['setup', su[1]];
+  if (e) { const dr = getDrafts().find(x => x.id === e[1]); if (dr) return [dr.mode === 'pictured' ? 'pictured' : 'platformer', dr.mode, dr.id]; }
+  if (h === '#build-pictured') return ['pictured', 'pictured'];
+  if (h === '#play') return ['feed']; if (h === '#create') return ['create']; if (h === '#create-style') return ['direction']; /* the art style screen is gone: old links go to the scroll direction */ if (h === '#create-platformer') return ['direction']; if (h === '#create-puzzle') return ['puzzle']; if (h === '#create-tiles') return ['puzzle']; /* Tiles was removed: old links go to the puzzle types */ if (h === '#create-static') return ['template', 'static']; if (h === '#create-maze') return ['template', 'maze']; if (su && MODES.includes(su[1]) && su[1] !== 'static') return ['setup', su[1]];
   if (m && MODES.includes(m[1])) return ['platformer', m[1], null, null, !!m[2], m[3] ? 'auto' : 'manual'];
   return ['home'];
 };
 document.getElementById('homeBtn').addEventListener('click', () => {   // from a friend's level: back to their profile
-  if (shared.view === 'platformer' && shared.curPub && shared.curPub.by) show('player', shared.curPub.by); else show('home');
+  if ((shared.view === 'platformer' || shared.view === 'pictured') && shared.curPub && shared.curPub.by) show('player', shared.curPub.by); else show('home');
 });
 initStore().then(() => {                                  // player data first (server, or this browser when offline)
   addEventListener('hashchange', async () => {
@@ -34,7 +35,7 @@ initStore().then(() => {                                  // player data first (
       location.hash = target;                                          // go on: this runs again, now without the check
       return;
     }
-    const [v, a, id, pid, bl, sc] = fromHash(); if (v !== shared.view || (v === 'player' && a !== shared.playerName) || (v === 'setup' && a !== setupMode) || (v === 'template' && a !== templateMode) || (v === 'platformer' && (a !== shared.scrollMode || (!!bl && !shared.curDraft.id) !== curBlank || (!shared.curDraft.id && !pid && a !== 'static' && a !== 'maze' && sc !== curScroll) || (id || null) !== shared.curDraft.id || (pid || null) !== (shared.curPub && shared.curPub.id || null)))) show(v, a, true, id, pid, bl, sc); });
+    const [v, a, id, pid, bl, sc] = fromHash(); if (v !== shared.view || (v === 'player' && a !== shared.playerName) || (v === 'setup' && a !== setupMode) || (v === 'template' && a !== templateMode) || (v === 'platformer' && (a !== shared.scrollMode || (!!bl && !shared.curDraft.id) !== curBlank || (!shared.curDraft.id && !pid && a !== 'static' && a !== 'maze' && sc !== curScroll) || (id || null) !== shared.curDraft.id || (pid || null) !== (shared.curPub && shared.curPub.id || null))) || (v === 'pictured' && ((id || null) !== shared.curDraft.id || (pid || null) !== (shared.curPub && shared.curPub.id || null)))) show(v, a, true, id, pid, bl, sc); });
   syncPubGames();
   backfillScores(GAMES);                                  // put bests this player already had on the leaderboards
   const [v, a, id, pid, bl, sc] = fromHash(); show(v, a, true, id, pid, bl, sc);

@@ -51,13 +51,13 @@ export function addTouchPad(s) {
 
   let shown = null;
   const sync = () => {
-    const on = !s.editing && !s.finished;
+    const on = !s.editing && !s.finished && s.sys.settings.status === Phaser.Scenes.RUNNING;   // not while it's created or paused (the loading warm-up)
     if (on === shown) return; shown = on;
     els.forEach(e => { e.hidden = !on; });
     if (!on) { padId = null; show(false, false, false, false); lift(); }
-    if (card) card.classList.toggle('padplay', on);
+    if (card) { card.classList.toggle('padplay', on); card.classList.toggle('padjump', on && !!jump); }   // padjump: the recording's camera circle moves out of the Jump button's way
   };
-  s.game.events.once('destroy', () => { els.forEach(e => e.remove()); if (card) card.classList.remove('padplay'); });
+  s.game.events.once('destroy', () => { els.forEach(e => e.remove()); if (card) card.classList.remove('padplay', 'padjump'); });
   sync();
   return sync;
 }

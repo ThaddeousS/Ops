@@ -1,12 +1,13 @@
 // Material textures for floors, walls, slopes and the ground (PixelLab art in assets/materials, built into
 // materials-data.js by scripts/make-materials.js): 32 x 32 tiles that repeat, plus the grass top.
 import { MAT_ART } from './materials-data.js';
+import { decoded } from './loading.js';
 
 const imgs = {};
 let ready = null;
 export function materialsReady() {                                 // decodes the tiles once; loadPhaser waits for it
   if (!ready) ready = Promise.all(Object.entries(MAT_ART).map(([k, src]) => new Promise(ok => {
-    const i = new Image(); i.onload = i.onerror = () => ok(); i.src = src; imgs[k] = i;
+    const i = new Image(); i.onload = () => decoded(i).then(ok); i.onerror = () => ok(); i.src = src; imgs[k] = i;
   })));
   return ready;
 }

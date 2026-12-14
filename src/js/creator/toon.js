@@ -40,8 +40,10 @@ const FRAG = [
   '  vec4 sum = vec4(0.0);',
   '  float wsum = 0.0;',
   '  float k = 0.5 / (smoothing * smoothing);',
+  // a diamond of 13 samples (|x| + |y| <= 2): the reach of the old 5 x 5 square at about half the reads
   '  for (int y = -2; y <= 2; y++) {',
   '    for (int x = -2; x <= 2; x++) {',
+  '      if (abs(float(x)) + abs(float(y)) > 2.5) continue;',
   '      vec4 c = texture2D(uMainSampler, outTexCoord + vec2(float(x), float(y)) * px * spread);',
   '      vec3 dc = unpm(c) - u0;',
   '      float d = dot(dc, dc) + 4.0 * (c.a - c0.a) * (c.a - c0.a);',

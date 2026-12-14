@@ -13,11 +13,13 @@ import { dirOf } from '../picker.js';
 import { PV, SKINS, ballArt, collectArt, enemyArt, enemySkin, skinSvg } from '../creator/data.js';
 import { springSvg } from '../creator/interactables.js';
 import { isMat, matSrc } from '../creator/materials.js';
+import { picOf, piecesOf, picturedSvg } from '../pictured/engine.js';
 
 shared.curPub = null;                                                               // set while playing a published game
 shared.curDraft = { id: null };                                                     // id stays null until the first edit, so nothing empty is saved
 export const newDraftId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 export function draftThumb(dr, uid = '') {                                                        // the saved level drawn to scale
+  if (dr.mode === 'pictured') return picturedSvg(dr, uid);                     // a Pictured puzzle: its picture, cracked
   const W = dr.W || 800, H = dr.H || 600, gnd = Math.max(64, H * .13);
   const sc = (dr.scroll === 'manual' || dr.scroll === 'auto') && dr.mode && dr.mode !== 'static', hzm = dr.mode === 'left' || dr.mode === 'right';
   let x0 = 0, y0 = 0, vw = W, vh = H;                                            // a scrolling level is drawn whole: 3 screens long
@@ -55,6 +57,8 @@ export function draftThumb(dr, uid = '') {                                      
   g += skinSvg((SKINS[dr.player.skin] && !SKINS[dr.player.skin].premium && SKINS[dr.player.skin]) || SKINS[0], px, py, 1, mz);   // a maze shows the top-down figure
   return `<svg viewBox="${x0} ${y0} ${vw} ${vh}" preserveAspectRatio="xMidYMid ${sc || mz ? 'meet' : 'slice'}" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="dk${uid}${dr.id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6ec3ff"/><stop offset="1" stop-color="#e3f6ff"/></linearGradient>${[...used].map(t => `<pattern id="${pid}${t}" patternUnits="userSpaceOnUse" width="${mz ? 40 : 32}" height="${mz ? 40 : 32}"><image href="${matSrc(t)}" width="${mz ? 40 : 32}" height="${mz ? 40 : 32}"/></pattern>`).join('')}</defs>${g}</svg>`;
 }
+// what kind of game a saved record is, for its tile
+export const kindLabel = r => r.mode === 'pictured' ? 'Pictured \u00b7 ' + piecesOf(r.pieces) + ' pieces' : r.mode === 'maze' ? 'Maze' : 'Platformer \u00b7 ' + dirOf(r.mode).name;
 function pubTile(pb) {
   const b = mk('button', 'tile dtile'); b.type = 'button';
   const th = mk('div', 'thumb dthumb'); th.innerHTML = draftThumb(pb, 'p');
@@ -67,8 +71,7 @@ function pubTile(pb) {
     armed = setTimeout(() => { armed = 0; del.textContent = '\u00d7'; del.classList.remove('arm'); }, 2500); del.textContent = 'Unpublish?'; del.classList.add('arm');
   });
   th.appendChild(del);
-  const dm = dirOf(pb.mode);
-  b.append(th, mk('div', 'tt', pb.name), mk('div', 'tm', (pb.mode === 'maze' ? 'Maze' : 'Platformer \u00b7 ' + dm.name) + ' \u00b7 ' + ago(pb.updated)));
+  b.append(th, mk('div', 'tt', pb.name), mk('div', 'tm', kindLabel(pb) + ' \u00b7 ' + ago(pb.updated)));
   b.addEventListener('click', () => show('feed', GAMES.find(g => g.pubId === pb.id)));
   return b;
 }
@@ -84,8 +87,8 @@ function draftTile(dr) {
   });
   th.prepend(mk('span', 'badge wip', 'In progress'));
   th.appendChild(del);
-  const dm = dirOf(dr.mode), n = dr.level.length;
-  b.append(th, mk('div', 'tt', dr.mode === 'maze' ? 'Maze' : 'Platformer \u00b7 ' + dm.name), mk('div', 'tm', n + (n === 1 ? ' object' : ' objects') + ' \u00b7 ' + ago(dr.updated)));
+  const n = dr.level.length;
+  b.append(th, mk('div', 'tt', kindLabel(dr)), mk('div', 'tm', (dr.mode === 'pictured' ? picOf(dr.pic).name : n + (n === 1 ? ' object' : ' objects')) + ' \u00b7 ' + ago(dr.updated)));
   b.addEventListener('click', () => show('platformer', dr.mode, false, dr.id));
   return b;
 }

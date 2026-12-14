@@ -10,11 +10,22 @@ import { updateScene } from './update.js';
 import { heroesReady } from './heroes.js';
 import { materialsReady } from './materials.js';
 import { interReady } from './interactables.js';
+import { backdropsReady } from './backgrounds.js';
+import { loadingScreen, warmUp } from './loading.js';
 
 /* ------------------------------------------- create page: Phaser sandbox */
 let phaserP = null, pgame = null; shared.pscene = null; shared.editState = { on: false, tool: 'select' };
-export function loadPhaser() {                                   // Phaser is bundled (npm "phaser"), so this resolves at once; kept async so callers need not change
-  if (!phaserP) phaserP = Promise.resolve().then(() => { window.Phaser = PhaserLib; }).then(() => Promise.all([heroesReady(), materialsReady(), interReady()]));   // scene code uses the global Phaser; the character sheets are decoded first
+// Phaser is bundled (npm "phaser"); the art is decoded before any scene starts. onPart(0..1) follows the art as it's
+// ready (a loading screen's bar); later calls resolve at once.
+let artDone = 0;
+const artParts = new Set();
+export function loadPhaser(onPart) {
+  if (!phaserP) {
+    const parts = [heroesReady(), materialsReady(), interReady(), backdropsReady()];
+    parts.forEach(p => p.then(() => { artDone++; artParts.forEach(f => f(artDone / parts.length)); }));
+    phaserP = Promise.resolve().then(() => { window.Phaser = PhaserLib; }).then(() => Promise.all(parts));   // scene code uses the global Phaser
+  }
+  if (onPart) { artParts.add(onPart); onPart(artDone / 4); phaserP.then(() => artParts.delete(onPart), () => artParts.delete(onPart)); }
   return phaserP;
 }
 export function stopCreate() {
@@ -25,10 +36,12 @@ export function stopCreate() {
 }
 export function startCreate() {
   stopCreate();
-  const msg = mk('div', 'cmsg', 'Loading Phaser\u2026'); createView.appendChild(msg);
-  loadPhaser().then(() => {
+  // the loading screen stays until the art is decoded, the scene built and its first frames drawn (loading.js)
+  const load = loadingScreen(createView, shared.scrollMode === 'maze');
+  load.set(0, 'Loading art\u2026');
+  loadPhaser(part => load.set(part * .5)).then(() => {
     if (shared.view !== 'platformer') return;
-    msg.remove();
+    load.set(.55, 'Building the level\u2026');
     const touch = matchMedia('(hover:none)').matches;
     const stuck = curScroll === 'auto' && (shared.scrollMode === 'left' || shared.scrollMode === 'right');   // auto side-scrollers: the character only jumps
     const mz = shared.scrollMode === 'maze', playHint = mz ? (touch ? 'Use the d-pad to move' : 'Arrow keys or WASD to move') : stuck ? (touch ? 'Press Jump to jump' : 'Space, Up or click to jump') : touch ? 'Arrows to move \u00b7 Jump button to jump' : 'Arrow keys move \u00b7 Space, Up or click to jump';
@@ -50,12 +63,19 @@ export function startCreate() {
     pgame = new Phaser.Game({
       type: Phaser.AUTO, parent: createView, transparent: true,
       scale: hs.scale,
-      callbacks: { preBoot: g => { g.hiK = hs.K; } },
+      callbacks: { preBoot: hs.preBoot },
       physics: { default: 'matter', matter: { gravity: { y: mz ? 0 : 1.1 }, debug: false } },
+      fps: { panicMax: 0 },                                     // Phaser otherwise holds each frame's time to 1/60 s for its first 120 frames: slow motion at the start on a device under 60 fps
       input: { touch: true },                                    // always listen for touch: Phaser otherwise decides once at start (DevTools device mode switched on later, touch laptops)
-      scene: { create: createScene, update: updateScene }
+      scene: {
+        create() {
+          createScene.call(this);
+          // (Phaser marks the scene running after create, so it's paused for the warm-up once that's done)
+          this.events.once('create', () => { load.set(.7, 'Getting ready\u2026'); warmUp(this, part => load.set(.7 + part * .3)).then(() => load.done()); });
+        },
+        update: updateScene
+      }
     });
-    if (hs.watch) hs.watch(pgame);
-  }).catch(() => { if (shared.view === 'platformer') msg.textContent = 'Couldn\u2019t load Phaser. Go back home and try again.'; });
+  }).catch(() => { if (shared.view === 'platformer') load.fail('Couldn\u2019t load the game. Go back home and try again.'); });
 }
 

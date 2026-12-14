@@ -2,11 +2,14 @@ import { GAMES } from './games/index.js';
 import { getPubs } from './storage.js';
 import { loadPhaser } from './creator/phaser.js';
 import { fitScale } from './creator/hidpi.js';
+import { loadingScreen, warmUp } from './creator/loading.js';
 import { collectHud } from './creator/data.js';
 import { createScene } from './creator/scene.js';
 import { updateScene } from './creator/update.js';
+import { picturedDef } from './pictured/game.js';
 
 function pubDef(rec) {                                                           // a published level as a feed minigame
+  if (rec.mode === 'pictured') return picturedDef(rec);                          // a Pictured puzzle (pictured/game.js)
   const scrolling = (rec.scroll === 'manual' || rec.scroll === 'auto') && rec.mode !== 'static', auto = scrolling && rec.scroll === 'auto';
   const base = 6 + 2.2 * rec.level.length + (scrolling ? 9 : 0);                 // a 3-screen level takes longer to cross
   const coins = rec.level.filter(o => o.kind === 'collectable').length, hasFin = rec.level.some(o => o.kind === 'finish'), maxPts = 1000 + rec.level.reduce((n, o) => n + (o.kind === 'collectable' ? (o.pts ?? 100) : 0), 0);
@@ -21,14 +24,18 @@ function pubDef(rec) {                                                          
       const stop = () => { token++; if (game) { game.destroy(true); game = null; } ctx.stage.textContent = ''; };
       const begin = () => {
         stop(); const mine = token; ctx.setScore(auto ? '0 pts' : '0.0s'); ctx.setInfo('');
-        loadPhaser().then(() => {
+        const load = loadingScreen(ctx.stage, rec.mode === 'maze');                 // until the level is ready to play (loading.js)
+        load.set(0, 'Loading art\u2026');
+        loadPhaser(part => load.set(part * .5)).then(() => {
           if (mine !== token) return;
+          load.set(.55, 'Building the level\u2026');
           let last = 0;
           const hs = fitScale(ctx.stage, rec.W, rec.H, Phaser.Scale.CENTER_BOTH);   // the level's own size, scaled to fit: same shape as in the editor, at full screen density
           game = new Phaser.Game({
             type: Phaser.AUTO, parent: ctx.stage, transparent: false, backgroundColor: rec.mode === 'maze' ? '#1b2436' : '#bfe6ff',
-            scale: hs.scale, callbacks: { preBoot: g => { g.hiK = hs.K; } },
+            scale: hs.scale, callbacks: { preBoot: hs.preBoot },
             physics: { default: 'matter', matter: { gravity: { y: rec.mode === 'maze' ? 0 : 1.1 }, debug: false } },
+            fps: { panicMax: 0 },                                     // Phaser otherwise holds each frame's time to 1/60 s for its first 120 frames: slow motion at the start on a device under 60 fps
             input: { touch: true },                              // always listen for touch, whatever was detected at start
             render: { preserveDrawingBuffer: true },             // so a recorded run (recorder.js) can copy the picture
             scene: {
@@ -45,10 +52,14 @@ function pubDef(rec) {                                                          
                   stop(); ctx.finish(auto ? { score: pts, title: 'Level complete!', detail } : { score: secs, score2: pts, title: 'Level complete!', detail });
                 }, 0);
               },
-              create: createScene, update: updateScene
+              create() {
+                createScene.call(this);
+                this.events.once('create', () => { load.set(.7, 'Getting ready\u2026'); warmUp(this, part => load.set(.7 + part * .3)).then(() => { if (mine === token) load.done(); }); });
+              },
+              update: updateScene
             }
           });
-        }).catch(() => { ctx.setInfo('Couldn\u2019t load the game engine.'); });
+        }).catch(() => { load.fail('Couldn\u2019t load the game.'); ctx.setInfo('Couldn\u2019t load the game engine.'); });
       };
       return { begin, halt: stop };
     }
