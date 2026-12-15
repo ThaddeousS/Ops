@@ -1,13 +1,13 @@
 // Another player's profile page (#player-<username>): opened from your friends list.
 // Shows their stats, their published games (playable from here) and their scores on the built-in games.
 // The server only shows a profile to that player's friends (and to themselves).
-import { shared } from '../../store/state.js';
+import { shared } from '../store/state.js';
 import { GAMES } from '../games/index.js';
 import { ago, gico, mk } from '../feed.js';
 import { getProfile, isOnlineNow } from '../social.js';
 import { avatar, fmtScore, grad, home, section } from './helpers.js';
 import { draftThumb, kindLabel } from './page.js';
-import { cleanRec } from '../../store/storage.js';
+import { cleanRec } from '../store/storage.js';
 import { show } from '../view.js';
 import { applyLook, lookOf, paintAvatar, premiumTag } from './looks.js';
 import { recordingsSection } from '../recorder.js';

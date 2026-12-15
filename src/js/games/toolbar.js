@@ -1,9 +1,9 @@
-import { shared } from '../../store/state.js';
+import { shared } from '../store/state.js';
 import { GAMES } from './index.js';
 import { mk } from '../feed.js';
 import { toast } from '../home/helpers.js';
 import { nameProblem } from './pubname.js';
-import { getPubs, savePub } from '../../store/storage.js';
+import { getPubs, savePub } from '../store/storage.js';
 import { createView, show } from '../view.js';
 import { buildPanel } from './panel.js';
 import { BALLS, COLLECTS, ENEMY_SKINS, LIQUIDS, MATS, SKINS, SKIN_MENU, SPRING_DIRS, preview, pvIcon } from './data.js';

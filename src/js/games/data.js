@@ -1,4 +1,4 @@
-import { shared } from '../../store/state.js';
+import { shared } from '../store/state.js';
 import { HERO_H, heroArt, heroTd, tdH } from './heroes.js';
 import { isMat, matSrc } from './materials.js';
 import { ballSrc, springSvg } from './platformer/interactables.js';

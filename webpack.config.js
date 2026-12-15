@@ -58,7 +58,7 @@ module.exports = (env, argv) => {
       new MiniCssExtractPlugin({ filename: 'main.css' }),
       new HtmlWebpackPlugin({ template: './src/index.html', inject: 'body', scriptLoading: 'blocking', minify: false }),
       new InlineAssetsPlugin(),
-      // API address baked into the build (src/store/store.js); empty = pick automatically
+      // API address baked into the build (src/js/store/store.js); empty = pick automatically
       new DefinePlugin({ __MGS_API__: JSON.stringify(process.env.MGS_API || '') }),
     ],
     optimization: {

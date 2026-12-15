@@ -1,7 +1,7 @@
-import { shared } from '../../store/state.js';
+import { shared } from '../store/state.js';
 import { gico, mk } from '../feed.js';
 import { toast } from '../home/helpers.js';
-import { getDrafts, saveDraft } from '../../store/storage.js';
+import { getDrafts, saveDraft } from '../store/storage.js';
 import { newDraftId } from '../home/page.js';
 import { createView, curBlank, curScroll } from '../view.js';
 import { BALLS, COLLECTS, ENEMY_SKINS, LIQUIDS, LQ, PV, SKINS, ballOf, collectHud, collectOf, drawEnemy } from './data.js';

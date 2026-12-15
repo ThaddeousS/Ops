@@ -1,6 +1,6 @@
 import { GAMES } from './index.js';
-import { cleanRec, getPubs } from '../../store/storage.js';
-import { api, storeMode } from '../../store/store.js';
+import { cleanRec, getPubs } from '../store/storage.js';
+import { api, storeMode } from '../store/store.js';
 import { loadPhaser } from './phaser.js';
 import { fitScale } from './hidpi.js';
 import { loadingScreen, warmUp } from './loading.js';

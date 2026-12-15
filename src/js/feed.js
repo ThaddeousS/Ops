@@ -1,7 +1,7 @@
-import { shared } from '../store/state.js';
+import { shared } from './store/state.js';
 import { shuffle } from './util.js';
 import { GAMES } from './games/index.js';
-import { store, storeMode, getAccount, submitScore } from '../store/store.js';
+import { store, storeMode, getAccount, submitScore } from './store/store.js';
 import { cachedBoard, challengeTry, fetchBoard, fetchFriendsBoard, sendChallenge } from './social.js';
 import { canChallenge, celebrate, challengeFriends, openTab } from './challenge.js';
 import { toast } from './home/helpers.js';

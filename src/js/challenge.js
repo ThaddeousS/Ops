@@ -3,8 +3,8 @@
 // in the Challenges tab on their profile, and Play opens the game first in the feed in challenge mode (feed.js: the
 // slide shows who to beat, a second leaderboard of friends only, and at the end either a celebration with "Send it
 // back", or "Try again" / "Exit challenge"). Server: /api/challenges (server/src/app.js, db.js).
-import { shared } from '../store/state.js';
-import { getAccount, storeMode } from '../store/store.js';
+import { shared } from './store/state.js';
+import { getAccount, storeMode } from './store/store.js';
 import { dropChallenge, getChallenges, getFriends, isOnlineNow, sendChallenge } from './social.js';
 import { lookOf, paintAvatar, paintBadge, paintBg, premiumTag } from './home/looks.js';
 import { avatar, toast } from './home/helpers.js';

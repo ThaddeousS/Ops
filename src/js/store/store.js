@@ -12,7 +12,7 @@
 //
 // API address: build with MGS_API=https://host/api to fix it. Otherwise a page served over http(s)
 // uses /api on its own host, and a page opened from a file uses http://localhost:3000/api.
-import { toast } from '../js/home/helpers.js';
+import { toast } from '../home/helpers.js';
 
 const CONFIGURED = typeof __MGS_API__ === 'string' ? __MGS_API__ : '';
 const FROM_FILE = location.protocol === 'file:';

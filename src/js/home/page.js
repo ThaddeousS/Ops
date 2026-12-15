@@ -1,14 +1,14 @@
-import { shared } from '../../store/state.js';
+import { shared } from '../store/state.js';
 import { GAMES } from '../games/index.js';
 import { ago, gico, mk } from '../feed.js';
-import { store, storeMode, getAccount, logOut } from '../../store/store.js';
+import { store, storeMode, getAccount, logOut } from '../store/store.js';
 import { fetchBoards, getFriends, searchPlayers, addFriend, acceptFriend, removeFriend, isOnlineNow } from '../social.js';
 import { openAccount } from '../account.js';
 import { recordingsSection } from '../recorder.js';
 import { challengesSection } from '../challenge.js';
 import { applyLook, lookOf, myLook, paintAvatar, paintBadge, paintBg, premiumTag } from './looks.js';
 import { FRIENDS, avatar, bestOf, fmtScore, friendTile, grad, hasPlayed, home, madeTile, rankOf, runsOf, section, tile, toast } from './helpers.js';
-import { deleteDraft, deletePub, getDrafts, getPubs } from '../../store/storage.js';
+import { deleteDraft, deletePub, getDrafts, getPubs } from '../store/storage.js';
 import { show } from '../view.js';
 import { dirOf } from '../picker.js';
 import { PV, SKINS, ballArt, collectArt, enemyArt, enemySkin, skinSvg } from '../games/data.js';

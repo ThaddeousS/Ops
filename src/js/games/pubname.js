@@ -1,6 +1,6 @@
 import { GAMES } from './index.js';
 import { hasBadWords } from '../badwords.js';
-import { api, storeMode } from '../../store/store.js';
+import { api, storeMode } from '../store/store.js';
 
 // The checks a published minigame's name has to pass (the platformer / maze toolbar and the Pictured creator):
 // not empty, not already taken by another minigame in the feed (or, on the server, by another player's published

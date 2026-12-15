@@ -3,10 +3,10 @@
 // colour every square must show to win; Test play; Publish after solving it once. Saved as a draft on every change.
 // Use Images (Premium): each face gets a picture from the Pictured gallery, picked in a pop-out menu from a row of
 // slots under the goal colours; the goal button shows it too.
-import { shared } from '../../../store/state.js';
+import { shared } from '../../store/state.js';
 import { mk } from '../../feed.js';
 import { imageFaces } from '../faces.js';
-import { getDrafts } from '../../../store/storage.js';
+import { getDrafts } from '../../store/storage.js';
 import { puzzleShell, stopShell, pbtn } from '../puzzshell.js';
 import { BOARD, FACES, FACE_N, faceImg, faceSvg, goalText, matchSvg, playMatch, tidyMatch } from './engine.js';
 

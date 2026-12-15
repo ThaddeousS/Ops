@@ -3,10 +3,10 @@
 // starting width, the block colours and how many of them the blocks rotate through, and (Premium) a picture per
 // colour (games/faces.js, as in Match). Test play; Publish after one run, however it ends (anyRun). Saved as a draft
 // on every change.
-import { shared } from '../../../store/state.js';
+import { shared } from '../../store/state.js';
 import { RAMP_TEXT } from '../ramp.js';
 import { mk } from '../../feed.js';
-import { getDrafts } from '../../../store/storage.js';
+import { getDrafts } from '../../store/storage.js';
 import { puzzleShell, stopShell, pbtn } from '../puzzshell.js';
 import { imageFaces } from '../faces.js';
 import { COUNT, PALETTES, SPEEDS, WIDTHS, blockColour, paletteOf, playStack, stackSvg, tidyStack } from './engine.js';

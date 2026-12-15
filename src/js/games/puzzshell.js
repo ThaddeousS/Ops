@@ -2,11 +2,11 @@
 // the editor page (title, preview, settings sections, Test play / Publish), saving the draft, and publishing
 // (solve it once, then name it, with the level creator's name checks from pubname.js).
 // A published record (shared.curPub) only plays.
-import { shared } from '../../store/state.js';
+import { shared } from '../store/state.js';
 import { mk } from '../feed.js';
 import { toast } from '../home/helpers.js';
 import { newDraftId } from '../home/page.js';
-import { getPubs, saveDraft, savePub } from '../../store/storage.js';
+import { getPubs, saveDraft, savePub } from '../store/storage.js';
 import { createView } from '../view.js';
 import { nameProblem } from './pubname.js';
 import { MUSIC_TRACKS, musicOf, playMusic, stopMusic } from './sfx.js';

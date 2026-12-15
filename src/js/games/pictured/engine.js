@@ -4,7 +4,7 @@
 // The cracks are new on every play (fracture() with a random seed); thumbnails use a fixed seed so they don't change.
 import { PICTURES } from './pictures-data.js';
 import { playSfx } from '../sfx.js';
-import { apiUrl } from '../../../store/store.js';
+import { apiUrl } from '../../store/store.js';
 
 export const PW = 960, PH = 720;                                                 // picture space (the art is 960 x 720)
 export const PIECES = { min: 4, max: 30, def: 8 };

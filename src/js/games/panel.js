@@ -8,7 +8,7 @@
 //           > Character > skin                                              (changes the player, adds nothing)
 // A new object lands in the middle of the level view above, selected, with the select tool on (addIt from toolbar.js),
 // and the panel stays where it is, so more of the same can be added. Premium options show the Premium badge, locked.
-import { shared } from '../../store/state.js';
+import { shared } from '../store/state.js';
 import { mk } from '../feed.js';
 import { toast } from '../home/helpers.js';
 import { MUSIC_TRACKS } from './sfx.js';

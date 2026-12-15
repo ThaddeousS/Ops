@@ -2,11 +2,11 @@
 // Pick a picture, how many pieces it breaks into and how big it's drawn; Test play; Publish after solving it once.
 // Saved as a draft on every change: { id, mode: 'pictured', pic, pieces, size, updated, level: [], player: {} }
 // (the empty level and player keep the record valid for the shared storage checks in storage.js).
-import { shared } from '../../../store/state.js';
+import { shared } from '../../store/state.js';
 import { mk } from '../../feed.js';
 import { toast } from '../../home/helpers.js';
 import { hasPremium } from '../../home/looks.js';
-import { getDrafts } from '../../../store/storage.js';
+import { getDrafts } from '../../store/storage.js';
 import { puzzleShell, stopShell, pbtn as btn } from '../puzzshell.js';
 import { PICTURES, PIECES, PIC_SIZES, PW, PH, isWebPic, picOf, piecesOf, picturedSvg, playPictured, sizeOf } from './engine.js';
 import { LOCK, searchRow, webCard } from '../search.js';

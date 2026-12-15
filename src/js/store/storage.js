@@ -1,5 +1,5 @@
 import { records } from './store.js';
-import { syncPubGames } from '../js/games/published.js';
+import { syncPubGames } from '../games/published.js';
 
 /* ---- in-progress creations: saved after every edit, listed on the home page.
    Stored on the server (or locally when offline): see store.js ---- */

@@ -6,7 +6,7 @@
 import { mk } from '../feed.js';
 import { toast } from '../home/helpers.js';
 import { hasPremium } from '../home/looks.js';
-import { api, apiSlow, getAccount, storeMode } from '../../store/store.js';
+import { api, apiSlow, getAccount, storeMode } from '../store/store.js';
 import { webPicSrc } from './pictured/engine.js';
 
 export const LOCK = '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>';   // static trusted markup

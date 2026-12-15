@@ -1,6 +1,6 @@
-import { shared } from '../../store/state.js';
+import { shared } from '../store/state.js';
 import { gico, mk } from '../feed.js';
-import { store, storeMode } from '../../store/store.js';
+import { store, storeMode } from '../store/store.js';
 import { cachedBoard } from '../social.js';
 import { show } from '../view.js';
 

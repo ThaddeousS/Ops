@@ -1,6 +1,6 @@
 import PhaserLib from 'phaser-prebuilt';
 import { fillScale, fitScale } from './hidpi.js';
-import { shared } from '../../store/state.js';
+import { shared } from '../store/state.js';
 import { mk } from '../feed.js';
 import { createView, curScroll } from '../view.js';
 import { dirOf } from '../picker.js';

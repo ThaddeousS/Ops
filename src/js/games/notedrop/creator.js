@@ -3,9 +3,9 @@
 // piano), how fast the notes fall, how many lanes (with a row of their colours), and (Premium) a picture per lane
 // (games/faces.js). No Music section: the notes are the music (o.noMusic). Publishing needs one finished run,
 // however it goes (anyRun): the song always ends. Saved as a draft on every change.
-import { shared } from '../../../store/state.js';
+import { shared } from '../../store/state.js';
 import { mk } from '../../feed.js';
-import { getDrafts } from '../../../store/storage.js';
+import { getDrafts } from '../../store/storage.js';
 import { puzzleShell, stopShell, pbtn } from '../puzzshell.js';
 import { imageFaces } from '../faces.js';
 import { LANES, SONGS, SPEEDS, laneCol, laneImg, noteDropSvg, noteIconSvg, playNoteDrop, previewSong, songOf, tidyNoteDrop } from './engine.js';

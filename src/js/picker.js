@@ -1,4 +1,4 @@
-import { shared } from '../store/state.js';
+import { shared } from './store/state.js';
 import { mk } from './feed.js';
 import { createView, show } from './view.js';
 import { SKINS, skinSvg } from './games/data.js';

@@ -5,9 +5,9 @@
 // colour (games/faces.js, as in Match and Stack).
 // Publishing needs a run that gets at least PUB_ROUNDS (3) rounds right; the check run goes on until it ends, then
 // the name dialog opens. Saved as a draft on every change.
-import { shared } from '../../../store/state.js';
+import { shared } from '../../store/state.js';
 import { mk } from '../../feed.js';
-import { getDrafts } from '../../../store/storage.js';
+import { getDrafts } from '../../store/storage.js';
 import { puzzleShell, stopShell } from '../puzzshell.js';
 import { imageFaces } from '../faces.js';
 import { COLOURS, FLASH, GAP_S, PADS, WAIT, copycatSvg, watchTime, playCopycat, secs, tidyCopycat } from './engine.js';

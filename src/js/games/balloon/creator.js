@@ -3,10 +3,10 @@
 // many colours there are and the wrong ones' colours, and (Premium) a picture per colour (games/faces.js: slot 0 is
 // the balloon to pop, 1.. the wrong ones). Publishing needs a run that pops at least PUB_POPS (3) right balloons; the
 // check run goes on until it ends, then the name dialog opens (as in Copy Cat). Saved as a draft on every change.
-import { shared } from '../../../store/state.js';
+import { shared } from '../../store/state.js';
 import { RAMP_TEXT } from '../ramp.js';
 import { mk } from '../../feed.js';
-import { getDrafts } from '../../../store/storage.js';
+import { getDrafts } from '../../store/storage.js';
 import { puzzleShell, stopShell, pbtn } from '../puzzshell.js';
 import { imageFaces } from '../faces.js';
 import { COLOURS, COLOR_N, SPEEDS, STRIKES, aimText, balloonIconSvg, balloonSvg, kindCol, kindImg, playBalloon, tidyBalloon } from './engine.js';

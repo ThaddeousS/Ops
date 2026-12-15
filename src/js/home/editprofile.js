@@ -3,9 +3,9 @@
 // asking first if anything changed. Premium items can only be applied with Premium unlocked.
 // Profile picture (Premium): take a photo for the round avatar (avatarcam.js); it's checked by the server, then
 // published on its own (not through Apply). Remove takes it away.
-import { shared } from '../../store/state.js';
+import { shared } from '../store/state.js';
 import { mk } from '../feed.js';
-import { api, getAccount, storeMode } from '../../store/store.js';
+import { api, getAccount, storeMode } from '../store/store.js';
 import { takePicture } from './avatarcam.js';
 import { home, toast } from './helpers.js';
 import { show } from '../view.js';

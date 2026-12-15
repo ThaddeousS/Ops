@@ -1,9 +1,9 @@
-import { shared } from '../store/state.js';
+import { shared } from './store/state.js';
 import { GAMES } from './games/index.js';
 import { loadShared } from './games/published.js';
 import { addGames, addSlide, closeBoards, startTypes, feed, io, mk, openSlide, slides } from './feed.js';
 import { home } from './home/helpers.js';
-import { getDrafts, getPubs } from '../store/storage.js';
+import { getDrafts, getPubs } from './store/storage.js';
 import { renderHome } from './home/page.js';
 import { renderPlayer } from './home/player.js';
 import { renderEditProfile } from './home/editprofile.js';

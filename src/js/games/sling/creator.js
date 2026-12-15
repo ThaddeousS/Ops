@@ -2,9 +2,9 @@
 // puzzle page (puzzshell.js): a preview that is also the block editor (tap a cell on the platform to add or take away a
 // block), ready-made layouts, the material for new blocks (each block keeps its own, so they can be mixed), the platform's height, the distance and how many shots the player gets. It's a
 // puzzle with its own publish check: 5 s with no block falling, then at least one block knocked off. Saved as a draft on every change.
-import { shared } from '../../../store/state.js';
+import { shared } from '../../store/state.js';
 import { mk } from '../../feed.js';
-import { getDrafts } from '../../../store/storage.js';
+import { getDrafts } from '../../store/storage.js';
 import { puzzleShell, stopShell, pbtn } from '../puzzshell.js';
 import { DISTS, HEIGHTS, MATS, PRESETS, SHOTS, blockCount, playSling, ptsText, slingSvg, tidySling } from './engine.js';
 

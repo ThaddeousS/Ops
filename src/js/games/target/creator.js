@@ -3,10 +3,10 @@
 // colour), how many wrong kinds there are and their colours, and (Premium) a picture per kind (games/faces.js:
 // slot 0 is the target to tap, 1.. the wrong ones). Test play; Publish after one run, however it ends (anyRun). Saved as a
 // draft on every change.
-import { shared } from '../../../store/state.js';
+import { shared } from '../../store/state.js';
 import { RAMP_TEXT } from '../ramp.js';
 import { mk } from '../../feed.js';
-import { getDrafts } from '../../../store/storage.js';
+import { getDrafts } from '../../store/storage.js';
 import { puzzleShell, stopShell, pbtn } from '../puzzshell.js';
 import { imageFaces } from '../faces.js';
 import { COLOURS, SIZES, SPEEDS, STRIKES, WRONG, aimText, kindCol, kindImg, playTarget, targetIconSvg, targetSvg, tidyTarget } from './engine.js';
