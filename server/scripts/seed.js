@@ -31,14 +31,20 @@ const flag = (name) => args.includes(name);
 const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : null; };
 
 // the feed's starting games (src/js/games/seeded.json, from `npm run seeded`): their leaderboards as [board, lower is
-// better, best possible, typical]. Times (Pictured, Match) are boards named after the game; floors and hits (Stack,
-// Target) are "<name>|score", higher is better (see src/scores.js). Numbers follow the app's sample boards.
+// better, best possible, typical]. Times (Pictured, Match) are boards named after the game; floors, hits and points
+// (Stack, Target, Sling Shot) are "<name>|score", higher is better (see src/scores.js). Numbers follow the app's
+// sample boards.
 const SEEDED = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'js', 'games', 'seeded.json'), 'utf8'));
 const STACK_V0 = { slow: 110, normal: 150, fast: 210, crazy: 280 }, STACK_W = { narrow: .3, medium: .5, wide: .7 };
+const SLING_PTS = { ice: 50, wood: 100, stone: 200 }, SLING_BONUS = 250;   // src/js/sling/engine.js: MATS pts, SHOT_BONUS
 const TARGET_LIFE = { slow: 2300, normal: 1800, fast: 1400, crazy: 1050 }, TARGET_F = { small: .065, medium: .09, large: .12 };
 const BOARDS = SEEDED.map((r) => {
   if (r.mode === 'pictured') { const base = 5 + r.pieces * 2.4; return [r.name, true, +(base * .75).toFixed(2), +(base * 1.4).toFixed(2)]; }
   if (r.mode === 'match') { const base = 1.5 + r.cols * r.rows * (r.faces - 1) * .22; return [r.name, true, +(base * .75).toFixed(2), +(base * 1.4).toFixed(2)]; }
+  if (r.mode === 'sling') {   // best: every block and all shots but one left over; typical: about half the blocks
+    const blocks = (r.level || []).reduce((t, o) => t + (SLING_PTS[o.m || r.mat] || 100), 0);
+    return [r.name + '|score', false, blocks + (r.shots - 1) * SLING_BONUS, Math.round(blocks * .45 / 50) * 50, 50];   // points come in 50s
+  }
   const base = r.mode === 'stack' ? 34 * (150 / STACK_V0[r.speed]) * ((STACK_W[r.width] || .5) / .5) : 40 * (1800 / TARGET_LIFE[r.speed]) * Math.sqrt((TARGET_F[r.size] || .09) / .09);
   return [r.name + '|score', false, Math.round(base * 1.15), Math.max(1, Math.round(base * .5))];
 });
@@ -104,11 +110,18 @@ async function main() {
       db.ensureGuest(id);
       db.register(id, { email, username: name, passHash });
       ids[name] = id; added++;
+    });
 
-      // saved data, like a real player's: best scores, run counts, last played
-      const skill = rand(0.15, 1);
-      const played = BOARDS.filter(() => rand(0, 1) < 0.85);
-      const scores = played.map(([board, lower, best, typical]) => ({ board, lower, value: score(best, typical, lower, skill) }));
+    // saved data, like a real player's: best scores, run counts, last played. Also for fake players from an earlier
+    // seed, on the games they have no score on yet (new seeded games), so their boards fill too. Whether a player has
+    // played a game and how good they are come from a hash of their id, so running this again adds nothing.
+    const frac = (text) => crypto.createHash('sha1').update(text).digest().readUInt32BE(0) / 2 ** 32;
+    let newScores = 0;
+    Object.values(ids).forEach((id) => {
+      const kv = db.getAll(id).kv, skill = 0.15 + frac(id + ':skill') * 0.85;
+      const played = BOARDS.filter(([board]) => kv[board] === undefined && frac(id + ':' + board) < 0.85);
+      const scores = played.map(([board, lower, best, typical, step]) => ({ board, lower, value: step ? Math.round(score(best, typical, lower, skill) / step) * step : score(best, typical, lower, skill) }));
+      if (!scores.length) return;
       db.submitScores(id, scores);
       scores.forEach((s) => {
         const game = s.board.replace(/\|score$/, '');                                   // run counts go by the game's name
@@ -116,6 +129,7 @@ async function main() {
         db.setKv(id, 'runs:' + game, crypto.randomInt(1, 60));
         db.setKv(id, 'last:' + game, Date.now() - crypto.randomInt(1, 14 * 24 * 60) * 60e3);
       });
+      newScores += scores.length;
     });
 
     // profile looks (card background and avatar badge) and Premium. Also given to fake players from an earlier
@@ -192,6 +206,7 @@ async function main() {
     }
 
     console.log(`Added ${added} fake players (${names.length} in total). Log in as any of them with <name>@${DOMAIN} / ${PASSWORD}.`);
+    if (newScores) console.log(`Gave fake players ${newScores} scores on the seeded games' leaderboards.`);
     if (runs) console.log(`Gave fake players ${runs} recorded runs (public, friends-only and private) for Watch runs and their profiles.`);
     if (looks) console.log(`Gave ${looks} fake players a profile look (${PREMIUM.join(', ')} have Premium, so theirs can use premium items).`);
     console.log('Try searching for: nova, mo, pixel, rocket, tofu');

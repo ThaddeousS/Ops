@@ -384,5 +384,555 @@
   "updated": 1796169600000,
   "level": [],
   "player": {}
+ },
+ {
+  "mode": "sling",
+  "name": "Tower Toppler",
+  "shots": 3,
+  "height": "low",
+  "mat": "ice",
+  "dist": "far",
+  "level": [
+   {
+    "kind": "block",
+    "c": 2,
+    "r": 0,
+    "m": "wood"
+   },
+   {
+    "kind": "block",
+    "c": 2,
+    "r": 1,
+    "m": "wood"
+   },
+   {
+    "kind": "block",
+    "c": 2,
+    "r": 2,
+    "m": "wood"
+   },
+   {
+    "kind": "block",
+    "c": 2,
+    "r": 3,
+    "m": "stone"
+   },
+   {
+    "kind": "block",
+    "c": 2,
+    "r": 4,
+    "m": "ice"
+   },
+   {
+    "kind": "block",
+    "c": 3,
+    "r": 0,
+    "m": "stone"
+   },
+   {
+    "kind": "block",
+    "c": 3,
+    "r": 1,
+    "m": "wood"
+   },
+   {
+    "kind": "block",
+    "c": 3,
+    "r": 2,
+    "m": "ice"
+   },
+   {
+    "kind": "block",
+    "c": 3,
+    "r": 3,
+    "m": "wood"
+   },
+   {
+    "kind": "block",
+    "c": 3,
+    "r": 4,
+    "m": "wood"
+   },
+   {
+    "kind": "block",
+    "c": 4,
+    "r": 0,
+    "m": "stone"
+   },
+   {
+    "kind": "block",
+    "c": 4,
+    "r": 1,
+    "m": "wood"
+   },
+   {
+    "kind": "block",
+    "c": 4,
+    "r": 2,
+    "m": "ice"
+   },
+   {
+    "kind": "block",
+    "c": 4,
+    "r": 3,
+    "m": "stone"
+   },
+   {
+    "kind": "block",
+    "c": 4,
+    "r": 4,
+    "m": "ice"
+   }
+  ],
+  "id": "seed26",
+  "by": "Jinx",
+  "updated": 1796173200000,
+  "player": {}
+ },
+ {
+  "mode": "sling",
+  "name": "Rock Launch",
+  "shots": 4,
+  "height": "low",
+  "mat": "wood",
+  "dist": "far",
+  "level": [
+   {
+    "kind": "block",
+    "c": 0,
+    "r": 0,
+    "m": "wood"
+   },
+   {
+    "kind": "block",
+    "c": 1,
+    "r": 0,
+    "m": "wood"
+   },
+   {
+    "kind": "block",
+    "c": 2,
+    "r": 0,
+    "m": "wood"
+   },
+   {
+    "kind": "block",
+    "c": 3,
+    "r": 0,
+    "m": "wood"
+   },
+   {
+    "kind": "block",
+    "c": 4,
+    "r": 0,
+    "m": "wood"
+   },
+   {
+    "kind": "block",
+    "c": 5,
+    "r": 0,
+    "m": "wood"
+   },
+   {
+    "kind": "block",
+    "c": 6,
+    "r": 0,
+    "m": "wood"
+   },
+   {
+    "kind": "block",
+    "c": 1,
+    "r": 1,
+    "m": "wood"
+   },
+   {
+    "kind": "block",
+    "c": 2,
+    "r": 1,
+    "m": "wood"
+   },
+   {
+    "kind": "block",
+    "c": 3,
+    "r": 1,
+    "m": "wood"
+   },
+   {
+    "kind": "block",
+    "c": 4,
+    "r": 1,
+    "m": "wood"
+   },
+   {
+    "kind": "block",
+    "c": 5,
+    "r": 1,
+    "m": "wood"
+   },
+   {
+    "kind": "block",
+    "c": 2,
+    "r": 2,
+    "m": "wood"
+   },
+   {
+    "kind": "block",
+    "c": 3,
+    "r": 2,
+    "m": "wood"
+   },
+   {
+    "kind": "block",
+    "c": 4,
+    "r": 2,
+    "m": "wood"
+   },
+   {
+    "kind": "block",
+    "c": 3,
+    "r": 3,
+    "m": "wood"
+   }
+  ],
+  "id": "seed27",
+  "by": "PixelPete",
+  "updated": 1796176800000,
+  "player": {}
+ },
+ {
+  "mode": "sling",
+  "name": "Pebble Pelt",
+  "shots": 4,
+  "height": "high",
+  "mat": "wood",
+  "dist": "close",
+  "level": [
+   {
+    "kind": "block",
+    "c": 1,
+    "r": 0,
+    "m": "stone"
+   },
+   {
+    "kind": "block",
+    "c": 1,
+    "r": 1,
+    "m": "stone"
+   },
+   {
+    "kind": "block",
+    "c": 1,
+    "r": 2,
+    "m": "ice"
+   },
+   {
+    "kind": "block",
+    "c": 1,
+    "r": 3,
+    "m": "ice"
+   },
+   {
+    "kind": "block",
+    "c": 1,
+    "r": 4,
+    "m": "wood"
+   },
+   {
+    "kind": "block",
+    "c": 1,
+    "r": 5,
+    "m": "wood"
+   },
+   {
+    "kind": "block",
+    "c": 2,
+    "r": 0,
+    "m": "stone"
+   },
+   {
+    "kind": "block",
+    "c": 2,
+    "r": 1,
+    "m": "stone"
+   },
+   {
+    "kind": "block",
+    "c": 2,
+    "r": 2,
+    "m": "ice"
+   },
+   {
+    "kind": "block",
+    "c": 2,
+    "r": 3,
+    "m": "ice"
+   },
+   {
+    "kind": "block",
+    "c": 2,
+    "r": 4,
+    "m": "wood"
+   },
+   {
+    "kind": "block",
+    "c": 2,
+    "r": 5,
+    "m": "wood"
+   }
+  ],
+  "id": "seed28",
+  "by": "Kiwi",
+  "updated": 1796180400000,
+  "player": {}
+ },
+ {
+  "mode": "sling",
+  "name": "Knock Out",
+  "shots": 2,
+  "height": "high",
+  "mat": "wood",
+  "dist": "close",
+  "level": [
+   {
+    "kind": "block",
+    "c": 0,
+    "r": 0,
+    "m": "wood"
+   },
+   {
+    "kind": "block",
+    "c": 0,
+    "r": 1,
+    "m": "wood"
+   },
+   {
+    "kind": "block",
+    "c": 1,
+    "r": 0,
+    "m": "wood"
+   },
+   {
+    "kind": "block",
+    "c": 1,
+    "r": 1,
+    "m": "wood"
+   },
+   {
+    "kind": "block",
+    "c": 2,
+    "r": 0,
+    "m": "wood"
+   },
+   {
+    "kind": "block",
+    "c": 2,
+    "r": 1,
+    "m": "wood"
+   },
+   {
+    "kind": "block",
+    "c": 3,
+    "r": 0,
+    "m": "wood"
+   },
+   {
+    "kind": "block",
+    "c": 3,
+    "r": 1,
+    "m": "wood"
+   },
+   {
+    "kind": "block",
+    "c": 4,
+    "r": 0,
+    "m": "wood"
+   },
+   {
+    "kind": "block",
+    "c": 4,
+    "r": 1,
+    "m": "wood"
+   },
+   {
+    "kind": "block",
+    "c": 5,
+    "r": 0,
+    "m": "wood"
+   },
+   {
+    "kind": "block",
+    "c": 5,
+    "r": 1,
+    "m": "wood"
+   },
+   {
+    "kind": "block",
+    "c": 6,
+    "r": 0,
+    "m": "wood"
+   },
+   {
+    "kind": "block",
+    "c": 6,
+    "r": 1,
+    "m": "wood"
+   },
+   {
+    "kind": "block",
+    "c": 0,
+    "r": 2,
+    "m": "wood"
+   },
+   {
+    "kind": "block",
+    "c": 0,
+    "r": 3,
+    "m": "wood"
+   },
+   {
+    "kind": "block",
+    "c": 0,
+    "r": 4,
+    "m": "wood"
+   },
+   {
+    "kind": "block",
+    "c": 6,
+    "r": 2,
+    "m": "wood"
+   },
+   {
+    "kind": "block",
+    "c": 6,
+    "r": 3,
+    "m": "wood"
+   },
+   {
+    "kind": "block",
+    "c": 6,
+    "r": 4,
+    "m": "wood"
+   },
+   {
+    "kind": "block",
+    "c": 3,
+    "r": 2,
+    "m": "wood"
+   },
+   {
+    "kind": "block",
+    "c": 3,
+    "r": 3,
+    "m": "wood"
+   }
+  ],
+  "id": "seed29",
+  "by": "Zed",
+  "updated": 1796184000000,
+  "player": {}
+ },
+ {
+  "mode": "sling",
+  "name": "Brick Breaker",
+  "shots": 5,
+  "height": "low",
+  "mat": "ice",
+  "dist": "medium",
+  "level": [
+   {
+    "kind": "block",
+    "c": 2,
+    "r": 0,
+    "m": "ice"
+   },
+   {
+    "kind": "block",
+    "c": 2,
+    "r": 1,
+    "m": "ice"
+   },
+   {
+    "kind": "block",
+    "c": 2,
+    "r": 2,
+    "m": "ice"
+   },
+   {
+    "kind": "block",
+    "c": 2,
+    "r": 3,
+    "m": "ice"
+   },
+   {
+    "kind": "block",
+    "c": 2,
+    "r": 4,
+    "m": "ice"
+   },
+   {
+    "kind": "block",
+    "c": 3,
+    "r": 0,
+    "m": "ice"
+   },
+   {
+    "kind": "block",
+    "c": 3,
+    "r": 1,
+    "m": "ice"
+   },
+   {
+    "kind": "block",
+    "c": 3,
+    "r": 2,
+    "m": "ice"
+   },
+   {
+    "kind": "block",
+    "c": 3,
+    "r": 3,
+    "m": "ice"
+   },
+   {
+    "kind": "block",
+    "c": 3,
+    "r": 4,
+    "m": "ice"
+   },
+   {
+    "kind": "block",
+    "c": 4,
+    "r": 0,
+    "m": "ice"
+   },
+   {
+    "kind": "block",
+    "c": 4,
+    "r": 1,
+    "m": "ice"
+   },
+   {
+    "kind": "block",
+    "c": 4,
+    "r": 2,
+    "m": "ice"
+   },
+   {
+    "kind": "block",
+    "c": 4,
+    "r": 3,
+    "m": "ice"
+   },
+   {
+    "kind": "block",
+    "c": 4,
+    "r": 4,
+    "m": "ice"
+   }
+  ],
+  "id": "seed30",
+  "by": "LunaByte",
+  "updated": 1796187600000,
+  "player": {}
  }
 ]

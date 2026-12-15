@@ -7,6 +7,8 @@ import { picturedSvg } from './pictured/engine.js';
 import { matchSvg } from './match/engine.js';
 import { stackSvg as stackThumb } from './stack/engine.js';
 import { targetSvg as targetThumb } from './target/engine.js';
+import { PRESETS, slingSvg } from './sling/engine.js';
+import { copycatSvg } from './copycat/engine.js';
 
 /* -------------------------------------- create page: pick a game type */
 const puzzleSvg = () => {
@@ -49,6 +51,10 @@ const PUZZLES = [
     svg: () => picturedSvg({ pic: 'farm', pieces: 7 }) },
   { id: 'match', name: 'Match', desc: 'Tap the squares until every one shows the same colour.',
     svg: () => matchSvg({ cols: 4, rows: 4, faces: 3 }, 'pk') },
+  { id: 'copycat', name: 'Copy Cat', desc: 'Watch the colours light up, then tap them back in the same order.',
+    svg: () => copycatSvg({}, 'pk') },
+  { id: 'sling', name: 'Sling Shot', desc: 'Pull back the slingshot and knock every block off the platform.',
+    svg: () => slingSvg({ level: PRESETS[1].cells().map(([c, r]) => ({ kind: 'block', c, r })) }, 'pk') },
   { id: 'maze', name: 'Maze', desc: 'Find the way out.',
     svg: () => mazeSvg('pzM', true) }
 ];

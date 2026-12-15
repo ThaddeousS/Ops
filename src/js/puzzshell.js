@@ -24,7 +24,7 @@ export function stopShell(...classes) {
 // (cbs: onStart, onTick(ms), onWin(ms), onFail(msg)), winTitle, winText(ms), playMsg (shown while playing),
 // title, sub (editor heading and intro), askText (why it must be solved first), namePh (name placeholder),
 // defName ('My puzzle'). For a scored game (Stack): startText (the bar's text at the start, instead of 0.0s), cbs.onScore(text)
-// sets the bar, winTitle may be a function of the result, and anyRun: a game that can't be beaten (Stack, Target), so
+// sets the bar, cbs.verifying (this run is the publish check), o.verifyMsg (the bar's text then), cbs.onLose(result) (a puzzle run that ended unsolved: the end dialog with loseTitle(v) / loseText(v)), winTitle may be a function of the result, and anyRun: a game that can't be beaten (Stack, Target), so
 // any finished run, won or lost, lets it be published: the end dialog gets a Publish button, and once it's been played
 // the editor's Publish goes straight to naming. Returns null for a published record (it just plays), else
 // { wrap, prev, sec(title), save(), finish() }: add the settings to wrap between the sec() headings, then call finish().
@@ -45,9 +45,10 @@ export function puzzleShell(o) {
   const t0 = o.startText || '0.0s', title = v => typeof o.winTitle === 'function' ? o.winTitle(v) : o.winTitle;
   const endRun = () => { if (run) { run.stop(); run = null; } };
   const startRun = () => {
-    endRun(); winDlg.hidden = true; time.textContent = t0; msg.textContent = verifying ? (o.anyRun ? 'Play once to publish' : 'Solve it to publish') : '';
+    endRun(); winDlg.hidden = true; time.textContent = t0; msg.textContent = verifying ? (o.verifyMsg || (o.anyRun ? 'Play once to publish' : 'Solve it to publish')) : '';
     run = o.play(stage, rec, {
-      onStart: () => { msg.textContent = verifying ? (o.anyRun ? 'Play once to publish' : 'Solve it to publish') : o.playMsg(); },
+      verifying,                                                                 // a publish check (Sling Shot plays it differently)
+      onStart: () => { msg.textContent = verifying ? (o.verifyMsg || (o.anyRun ? 'Play once to publish' : 'Solve it to publish')) : o.playMsg(); },
       onTick: ms => { time.textContent = (ms / 1000).toFixed(1) + 's'; },
       onScore: t => { time.textContent = t; },
       onWin: ms => {
@@ -55,7 +56,10 @@ export function puzzleShell(o) {
         if (verifying) { verifying = false; closePlay(); askName(); return; }
         wt.textContent = title(ms); wp.textContent = o.winText(ms); endPub.hidden = !o.anyRun || !!pub; winDlg.hidden = false;
       },
-      onFail: m => { msg.textContent = m; }
+      onFail: m => { msg.textContent = m; },
+      onLose: v => {                                                           // a puzzle run that ended unsolved (Sling Shot: out of shots); verifying goes on
+        wt.textContent = o.loseTitle ? o.loseTitle(v) : 'Not this time'; wp.textContent = o.loseText ? o.loseText(v) : 'Try again.'; endPub.hidden = true; winDlg.hidden = false;
+      }
     });
   };
   const openPlay = () => { play.hidden = false; createView.classList.add('pxplaying'); startRun(); };

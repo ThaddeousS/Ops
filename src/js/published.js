@@ -11,10 +11,14 @@ import { picturedDef } from './pictured/game.js';
 import { matchDef } from './match/game.js';
 import { stackDef } from './stack/game.js';
 import { targetDef } from './target/game.js';
+import { slingDef } from './sling/game.js';
+import { copycatDef } from './copycat/game.js';
 import SEEDED from './games/seeded.json';
 
 function pubDef(rec) {                                                           // a published level as a feed minigame
   if (rec.mode === 'pictured') return picturedDef(rec);
+  if (rec.mode === 'copycat') return copycatDef(rec);                            // a Copy Cat memory game (copycat/game.js)
+  if (rec.mode === 'sling') return slingDef(rec);                                // a Sling Shot puzzle (sling/game.js)
   if (rec.mode === 'target') return targetDef(rec);                              // a Target game (target/game.js)
   if (rec.mode === 'stack') return stackDef(rec);                                // a Stack game (stack/game.js)
   if (rec.mode === 'match') return matchDef(rec);                                // a Match puzzle (match/game.js)                          // a Pictured puzzle (pictured/game.js)

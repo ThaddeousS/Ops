@@ -19,6 +19,7 @@
     "heroes": "node scripts/make-heroes.js",
     "materials": "node scripts/make-materials.js",
     "interactables": "node scripts/make-interactables.js",
+    "sling": "node scripts/make-sling.js",
     "sfx": "node scripts/make-sfx.js",
     "backgrounds": "node scripts/make-backgrounds.js",
     "pictures": "node scripts/make-pictures.js",

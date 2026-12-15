@@ -1,8 +1,11 @@
-// Makes the feed's starting games: 25 creations made with the in-app creators (Pictured, Match, Stack, Target) with
-// random settings, credited to the sample players. Writes src/js/games/seeded.json, which the app turns into feed
+// Makes the feed's starting games: 30 creations made with the in-app creators (Pictured, Match, Stack, Target, then
+// Sling Shot) with random settings, credited to the sample players. Writes src/js/games/seeded.json, which the app turns into feed
 // games (published.js, syncPubGames) and the server's seed script uses for fake leaderboard scores and sample runs.
 //
-//   npm run seeded                 (the same 25 every time: the random numbers come from SEED)
+//   npm run seeded                 (the same 30 every time: the random numbers come from SEED)
+//
+// The Sling Shot games were added later (seed26 on). They're made after the first 25 are shuffled, so those kept their
+// names, ids and leaderboards.
 //   npm run seeded -- --seed 42    another set
 //
 // Names are leaderboard keys: changing a game's name starts its leaderboard over. Pictures come from the Pictured
@@ -28,6 +31,16 @@ const WIDTHS = ['narrow', 'medium', 'wide'];
 const PALETTES = ['rainbow', 'sunset', 'ocean', 'candy', 'forest', 'neon', 'mono'];
 const T_SIZES = ['small', 'medium', 'large'];
 const T_COLOURS = ['red', 'blue', 'green', 'yellow', 'purple', 'orange', 'pink', 'teal'];
+// Sling Shot (src/js/sling/engine.js: HEIGHTS, MATS, DISTS, PRESETS; the layouts' cells copied here, 7 x 7 grid)
+const S_HEIGHTS = ['low', 'medium', 'high'];
+const S_MATS = ['wood', 'ice', 'stone'];
+const S_DISTS = ['close', 'medium', 'far'];
+const S_LAYOUTS = {
+  tower: () => [2, 3, 4].flatMap(c => [0, 1, 2, 3, 4].map(r => [c, r])),
+  pyramid: () => [0, 1, 2, 3].flatMap(r => Array.from({ length: 7 - 2 * r }, (_, i) => [r + i, r])),
+  wall: () => [1, 2].flatMap(c => [0, 1, 2, 3, 4, 5].map(r => [c, r])),
+  castle: () => [...[0, 1, 2, 3, 4, 5, 6].flatMap(c => [[c, 0], [c, 1]]), ...[0, 6].flatMap(c => [[c, 2], [c, 3], [c, 4]]), [3, 2], [3, 3]]
+};
 // the sample players (server/scripts/seed.js makes accounts with these names)
 const MAKERS = ['NovaFox', 'Mochi', 'LunaByte', 'Zed', 'Ghosty', 'PixelPete', 'Quark', 'Turbo', 'Sprout', 'Comet', 'Kiwi', 'Marble', 'Nimbus', 'Jinx', 'Waffles'];
 
@@ -35,6 +48,7 @@ const NAMES = {
   pictured: ['Shattered Farm', 'Reef Repair', 'Cosmic Crack-Up', 'Sweet Smash', 'Jungle Jigsaw', 'Castle Crumble', 'Town Patch-Up', 'Dino Pieces', 'Galaxy Glue', 'Deep Sea Fix', 'Volcano Rebuild'],
   match: ['Colour Flip', 'Square Dance', 'Flip Frenzy', 'Tile Twister', 'Match Maker', 'Board Bash', 'Face Off', 'Flip Side'],
   stack: ['Sky Tower', 'Tower Time', 'Block Party', 'Stack Attack', 'High Rise', 'Teetering Tower', 'Brick by Brick', 'Up We Go'],
+  sling: ['Tower Toppler', 'Brick Breaker', 'Knock Out', 'Castle Crasher', 'Rock Launch', 'Pebble Pelt', 'Topple Time', 'Smash Hit'],
   target: ['Bullseye Blitz', 'Quick Draw', 'Pop Shot', 'Sharp Eye', 'Tap Trap', 'Spot On', 'Target Practice', 'Eagle Eye']
 };
 const COUNTS = { pictured: 7, match: 6, stack: 6, target: 6 };
@@ -65,14 +79,25 @@ function target() {
   if (r.useImgs) { const ps = shuffle(PICS); r.img0 = ps[0]; for (let k = 1; k <= bad; k++) if (rnd() < .5) r['img' + k] = ps[k]; }
   return r;
 }
-const MAKE = { pictured, match, stack, target };
+// a layout in one material, or mixed: by rows (heavy at the bottom) or random per block
+// the k-th one: the layouts in turn, so each shows up
+function sling(k) {
+  const layout = Object.keys(S_LAYOUTS)[k % 4], mix = pick(['one', 'one', 'rows', 'random']), mat = pick(S_MATS);
+  const rows = shuffle(S_MATS).sort((a, b) => S_MATS.indexOf(b) - S_MATS.indexOf(a));   // stone, wood, ice from the bottom
+  const level = S_LAYOUTS[layout]().map(([c, r]) => ({ kind: 'block', c, r, m: mix === 'one' ? mat : mix === 'rows' ? rows[Math.min(2, Math.floor(r / 2))] : pick(S_MATS) }));
+  return { mode: 'sling', name: nameFor('sling'), shots: int(2, 5), height: pick(S_HEIGHTS), mat, dist: pick(S_DISTS), level };
+}
+const MAKE = { pictured, match, stack, target, sling };
+const LATER = { sling: 5 };   // made after the first shuffle, appended (see the top)
 
 const list = [];
 Object.entries(COUNTS).forEach(([kind, n]) => { for (let k = 0; k < n; k++) list.push(MAKE[kind]()); });
 const makers = shuffle(MAKERS);
-const out = shuffle(list).map((r, k) => ({
+const first = shuffle(list), later = [];
+Object.entries(LATER).forEach(([kind, n]) => { for (let k = 0; k < n; k++) later.push(MAKE[kind](k)); });
+const out = [...first, ...later].map((r, k) => ({
   ...r, id: 'seed' + String(k + 1).padStart(2, '0'), by: makers[k % makers.length],
-  updated: Date.UTC(2026, 11, 1) + k * 3600e3, level: [], player: {}
+  updated: Date.UTC(2026, 11, 1) + k * 3600e3, level: r.level || [], player: {}
 }));
 fs.writeFileSync(OUT, JSON.stringify(out, null, 1) + '\n');
 console.log(out.length + ' games written to ' + path.relative(ROOT, OUT));

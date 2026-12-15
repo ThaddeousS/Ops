@@ -44,6 +44,15 @@ function buffer(name, from = SFX) {                                 // a promise
   }
   return bufs[name];
 }
+// a plain synthesized tone (Copy Cat's pads): freq Hz for dur seconds, with short fades so it doesn't click
+export function playTone(freq, dur, type = 'triangle', vol = .35) {
+  const c = audio(); if (!c) return;
+  const o = c.createOscillator(), gn = c.createGain(), t = c.currentTime, d = Math.max(.08, dur);
+  o.type = type; o.frequency.value = freq;
+  gn.gain.setValueAtTime(0, t); gn.gain.linearRampToValueAtTime(vol, t + .015);
+  gn.gain.setValueAtTime(vol, t + d - .05); gn.gain.linearRampToValueAtTime(0, t + d);
+  o.connect(gn); gn.connect(out); o.start(t); o.stop(t + d + .02);
+}
 export function playSfx(name, vol = 1, rate = 1) {
   const c = audio();
   if (!c || document.hidden) return;

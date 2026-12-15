@@ -23,6 +23,8 @@ const GI = {                                                                    
   fish: '<ellipse cx="10.5" cy="12" rx="8" ry="5.5"/><path d="M17 12l6-5v10z" opacity=".75"/><circle cx="7" cy="10.5" r="1.4" fill="#0b0d12"/>',
   ghost: '<path d="M12 2.5a8 8 0 0 0-8 8v11l2.7-2.2L9.3 21.5 12 19.3l2.7 2.2 2.6-2.2L20 21.5v-11a8 8 0 0 0-8-8z"/><circle cx="9" cy="10.5" r="1.7" fill="#0b0d12"/><circle cx="15" cy="10.5" r="1.7" fill="#0b0d12"/>',
   target: '<circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="12" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="12" cy="12" r="1.8"/>',
+  copycat: '<path d="M12 2.5A9.5 9.5 0 0 0 2.5 12H8a4 4 0 0 1 4-4z"/><path d="M21.5 12A9.5 9.5 0 0 0 12 2.5V8a4 4 0 0 1 4 4z" opacity=".75"/><path d="M12 21.5A9.5 9.5 0 0 0 21.5 12H16a4 4 0 0 1-4 4z"/><path d="M2.5 12A9.5 9.5 0 0 0 12 21.5V16a4 4 0 0 1-4-4z" opacity=".75"/>',
+  sling: '<path d="M7 22V13l-4-8M7 13l4-8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><rect x="14" y="15" width="7" height="7" rx="1.2"/><rect x="15" y="8" width="5.5" height="6" rx="1.2" opacity=".7"/><circle cx="10" cy="4.5" r="2.4"/>',
   match: '<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2" opacity=".7"/><rect x="3" y="13" width="8" height="8" rx="2" opacity=".7"/><rect x="13" y="13" width="8" height="8" rx="2"/>',
   picture: '<path d="M3 4h8l-1.5 4 2.5 3-2 4 1.5 5H3z"/><path d="M13.5 4H21v16h-7l-1.2-4.5 2-4-2.3-3.2z" opacity=".7"/>',
   flag: '<rect x="4" y="2.5" width="2.4" height="19" rx="1"/><path d="M7 4h13l-2.5 4.5L20 13H7z"/>',
