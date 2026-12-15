@@ -1,0 +1,55 @@
+/* The home page's tabbed sections (home/page.js tabbedSection): Your games / videos / scores, and Friends / Challenges / Recently played / Friends played */
+.htabs{margin-top:30px}
+.htabs .tabbar{display:flex;gap:4px;position:relative;z-index:1}
+.htabs .tab{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:-1px;padding:12px 6px;border:1px solid transparent;border-bottom:0;border-radius:14px 14px 0 0;background:rgba(255,255,255,.04);color:var(--mute);font:inherit;font-size:14px;font-weight:700;line-height:1.2;text-align:center;cursor:pointer;transition:background .15s,color .15s}
+.htabs .tab:hover{color:var(--ink);background:rgba(255,255,255,.08)}
+.htabs .tab.on{background:#181b25;border-color:rgba(255,255,255,.14);color:var(--ink)}
+.htabs .tabpanels{background:#181b25;border:1px solid rgba(255,255,255,.14);border-radius:0 0 18px 18px;padding:16px 14px}
+@media (max-width:560px){ .htabs .tabpanels{padding:14px 10px} }
+.htabs .tabpanels .hrowhead.slim:has(> h2:empty:only-child){display:none}
+.htabs .tab:focus-visible{outline:2px solid rgba(255,210,63,.7);outline-offset:1px}
+.tcount{flex:none;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#ffd23f;color:#1b1500;font-size:11px;font-weight:800;line-height:18px}
+.tcount[hidden],.htabs .tabpanel[hidden]{display:none}
+/* Friends / Recently played / Friends played: every tab is one row of tile-sized cards, so the box keeps its height */
+.htabs .flist{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding-bottom:4px}
+.htabs .flist::-webkit-scrollbar{display:none}
+.htabs .flist > .sempty{flex:1}
+.htabs .fcard{flex:0 0 158px;height:var(--trow);flex-direction:column;justify-content:center;gap:8px;padding:14px 10px;text-align:center;scroll-snap-align:start}
+.htabs .fcard .fav{width:64px;height:64px;font-size:24px}
+.htabs .fname{width:100%}
+.htabs .fname b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.htabs .fname small.ask{color:#ffd23f;font-weight:700}
+.htabs .fcard .facts{margin:4px 0 0;justify-content:center}
+.htabs .fcard .fbtn{padding:0 12px}
+.htabs .hrowhead.slim{gap:10px}
+.htabs .hrowhead .fsearch{flex:1;min-width:0;margin:0}
+.tabs-social{--trow:206px}
+.tabs-social .tabpanel{min-height:calc(var(--trow) + 60px);display:flex;flex-direction:column;justify-content:center}
+.tabs-social .tabpanel .sempty{min-height:calc(var(--trow) + 60px);display:grid;place-content:center}
+.tabs-social .flist > .sempty{min-height:var(--trow)}
+/* ---- Your games / Your videos / Your scores: every tab a sideways row of cards, all three panels the same height */
+.tabs-own{--trow:206px}
+.tabs-own .tabpanel{min-height:calc(var(--trow) + 60px);display:flex;flex-direction:column;justify-content:center}
+.tabs-own .tabpanel > .sempty,.tabs-own .slist > .sempty{min-height:var(--trow);display:grid;place-content:center}
+.tabs-own .hrow{min-height:var(--trow)}
+.tabs-own .slist{flex-direction:row;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding-bottom:4px}
+.tabs-own .slist::-webkit-scrollbar{display:none}
+.tabs-own .slist > .sempty{flex:1}
+/* Your scores: a card per game */
+.tabs-own .srow{flex:0 0 158px;width:auto;height:var(--trow);flex-direction:column;justify-content:center;gap:8px;padding:14px 10px;text-align:center;scroll-snap-align:start;color:var(--ink)}
+.tabs-own .srow .sth{width:64px;height:64px;font-size:34px;border-radius:16px}
+.tabs-own .srow .sth .gi{width:34px;height:34px}
+.tabs-own .sname{flex:none;width:100%}
+.tabs-own .sname b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tabs-own .sscore{text-align:center}
+/* Your videos: a card per recorded run (status chip on top, the run in the middle, who can watch / delete at the bottom) */
+.tabs-own .rlist .rrow{flex:0 0 200px;height:var(--trow);display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr auto;gap:6px;padding:10px;scroll-snap-align:start;position:relative}
+.tabs-own .rlist .rrow .rmain{grid-column:1 / -1;flex-direction:column;justify-content:center;gap:6px;min-height:0;padding:22px 4px 0;text-align:center}
+.tabs-own .rlist .rrow .rth{width:64px;height:64px;border-radius:16px}
+.tabs-own .rlist .rtext{width:100%;min-width:0}
+.tabs-own .rlist .rtext b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tabs-own .rlist .rtext small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tabs-own .rlist .rrow .fbtn{margin:0;width:100%;min-width:0;padding:0 6px;overflow:hidden;text-overflow:ellipsis}
+.tabs-own .rlist .rrow.gone .fbtn{grid-column:1 / -1}
+.tabs-own .rlist .rrow.own > .rstatus{top:10px;left:10px;bottom:auto}
+.tabs-own .rlist .rrow:not(.own) .rmain{padding-top:0}

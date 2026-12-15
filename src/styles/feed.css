@@ -1,0 +1,42 @@
+/* The games feed (feed.js): the swipe feed, each game card, its HUD and start / end overlay, and the desktop arrows */
+.feed{position:fixed;inset:0;overflow-y:scroll;scroll-snap-type:y mandatory;overscroll-behavior:contain;scrollbar-width:none}
+.feed::-webkit-scrollbar{display:none}
+.slide{height:100dvh;scroll-snap-align:start;scroll-snap-stop:always;display:grid;place-items:center}
+
+.card{position:relative;width:var(--cw);height:var(--ch);border-radius:calc(var(--pad) * .7);overflow:hidden;
+  background:linear-gradient(160deg,var(--g1),var(--g2));box-shadow:0 20px 60px rgba(0,0,0,.45);
+  user-select:none;-webkit-user-select:none}
+.hud{position:absolute;top:0;left:0;right:0;z-index:3;
+  padding:calc(14px + env(safe-area-inset-top)) 16px 0;pointer-events:none;
+  background:linear-gradient(rgba(0,0,0,.35),transparent);height:104px}
+.ttl b{display:block;font-size:17px;letter-spacing:.2px}
+.ttl small{color:var(--mute);font-size:12px}
+.stat{display:flex;align-items:center;gap:10px;line-height:1.15;margin-top:2px}
+.meta{display:flex;flex-direction:column}
+.score{font-size:28px;font-weight:800;font-variant-numeric:tabular-nums}
+.info{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums;min-height:15px}
+.best{font-size:12px;color:var(--mute)}
+.stage{position:absolute;left:0;right:0;bottom:env(safe-area-inset-bottom);top:96px;touch-action:pan-y}   /* games stay clear of the home indicator */
+.stage canvas{display:block;width:100%;height:100%}
+
+.overlay{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:10px;text-align:center;padding:32px;background:rgba(8,10,16,.62);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  cursor:pointer;transition:opacity .18s}
+.overlay.hide{opacity:0;pointer-events:none}
+.ico{font-size:64px;line-height:1}
+.overlay h2{margin:0;font-size:30px}
+.overlay p{margin:0;color:var(--mute);max-width:26ch;font-size:15px;line-height:1.4}
+.cta{margin-top:14px;padding:13px 28px;border-radius:999px;background:#ffd23f;color:#1b1500;font-weight:800;font-size:16px}
+.tip{margin-top:22px;font-size:12px;color:var(--mute)}
+.t-key{display:none}
+@media (hover:hover) and (pointer:fine){ .t-touch{display:none} .t-key{display:inline} }
+
+.nav{position:fixed;z-index:10;top:50%;transform:translateY(-50%);left:calc(50% + var(--cw) / 2 + 20px);
+  display:none;flex-direction:column;gap:14px}
+@media (min-width:700px) and (hover:hover){ body.in-feed .nav{display:flex} }
+.nav button{width:52px;height:52px;border-radius:50%;border:0;background:rgba(255,255,255,.12);cursor:pointer;
+  display:grid;place-items:center;transition:background .15s,opacity .15s}
+.nav button:hover:not(:disabled){background:rgba(255,255,255,.24)}
+.nav button:disabled{opacity:.3;cursor:default}
+.nav svg{width:24px;height:24px;stroke:#fff;fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.ttl{padding-left:48px}

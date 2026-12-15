@@ -1,0 +1,18 @@
+/* Use Images (pictured/faces.js): the checkbox, picture slots and the pop-out picture menu, shared by Match, Stack, Target, Balloon Pop, Note Drop and Copy Cat */
+.tgview .mtslots,.blview .mtslots,.ndview .mtslots,.stkview .mtslots{grid-template-columns:repeat(auto-fill,minmax(calc(70px*var(--pz)),1fr))}
+.mtuse{display:flex;align-items:center;gap:calc(10px*var(--pt));margin:calc(22px*var(--pt)) 0 0;padding:calc(12px*var(--pt)) calc(14px*var(--pt));border-radius:calc(14px*var(--pt));background:var(--card,#171b26);font-weight:800;font-size:calc(16px*var(--pt));cursor:pointer}
+.mtuse input{width:22px;height:22px;margin:0;accent-color:#ffd23f;cursor:pointer}
+.mtuse .pxprem{position:static;margin-left:auto}
+.mtuse.lock{opacity:.75}
+.mtuse.lock input{cursor:not-allowed}
+.mtimgs[hidden]{display:none}
+.mtslots{display:grid;grid-template-columns:repeat(5,1fr);gap:calc(10px*var(--pt))}
+.mtslot{display:flex;flex-direction:column;align-items:center;gap:6px;padding:calc(10px*var(--pt)) 0;border:0;border-radius:calc(14px*var(--pt));background:var(--card,#171b26);color:var(--ink);font:inherit;font-weight:700;font-size:calc(13px*var(--pt));cursor:pointer}
+.mtsic{display:block;width:calc(48px*var(--pt));height:calc(48px*var(--pt));border:3px dashed;border-radius:calc(10px*var(--pt));overflow:hidden;background:rgba(255,255,255,.05)}
+.mtslot.set .mtsic{border-style:solid}
+.mtsic img{display:block;width:100%;height:100%;object-fit:cover}
+.mtmenu .cwcard{width:min(560px,94vw);max-width:none;max-height:88dvh;display:flex;flex-direction:column}
+.mtmgrid{display:grid;grid-auto-rows:max-content;flex:1 1 auto;min-height:0;grid-template-columns:repeat(auto-fill,minmax(calc(120px*var(--pt)),1fr));gap:calc(10px*var(--pt));overflow-y:auto;margin:calc(12px*var(--pt)) 0;padding:3px}
+.mtmgrid .pxpbtn img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}
+.mtmgrid.pxloading,.mtmgrid.pxmsgs{flex:0 0 auto;text-align:center;padding:0 12px}
+.mtmenu .pxsearch{margin:calc(12px*var(--pt)) 0 0}

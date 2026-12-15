@@ -22,7 +22,7 @@ const pick = list => list[Math.floor(rnd() * list.length)];
 const shuffle = list => { const a = list.slice(); for (let k = a.length - 1; k > 0; k--) { const j = Math.floor(rnd() * (k + 1)); [a[k], a[j]] = [a[j], a[k]]; } return a; };
 
 // the gallery's picture ids, read from the generated data file (it's an ES module with big data URIs)
-const PICS = [...fs.readFileSync(path.join(ROOT, 'src/js/pictured/pictures-data.js'), 'utf8').matchAll(/"id": "([a-z]+)"/g)].map(m => m[1]);
+const PICS = [...fs.readFileSync(path.join(ROOT, 'src/js/games/pictured/pictures-data.js'), 'utf8').matchAll(/"id": "([a-z]+)"/g)].map(m => m[1]);
 // the same tables as the engines (kept in step by hand: an unknown id would just fall back to the default)
 const PIC_SIZES = ['small', 'medium', 'large'];
 const MATCH_FACES = ['red', 'blue', 'green', 'yellow', 'purple'];
@@ -31,7 +31,7 @@ const WIDTHS = ['narrow', 'medium', 'wide'];
 const PALETTES = ['rainbow', 'sunset', 'ocean', 'candy', 'forest', 'neon', 'mono'];
 const T_SIZES = ['small', 'medium', 'large'];
 const T_COLOURS = ['red', 'blue', 'green', 'yellow', 'purple', 'orange', 'pink', 'teal'];
-// Sling Shot (src/js/sling/engine.js: HEIGHTS, MATS, DISTS, PRESETS; the layouts' cells copied here, 7 x 7 grid)
+// Sling Shot (src/js/games/sling/engine.js: HEIGHTS, MATS, DISTS, PRESETS; the layouts' cells copied here, 7 x 7 grid)
 const S_HEIGHTS = ['low', 'medium', 'high'];
 const S_MATS = ['wood', 'ice', 'stone'];
 const S_DISTS = ['close', 'medium', 'far'];
@@ -41,7 +41,7 @@ const S_LAYOUTS = {
   wall: () => [1, 2].flatMap(c => [0, 1, 2, 3, 4, 5].map(r => [c, r])),
   castle: () => [...[0, 1, 2, 3, 4, 5, 6].flatMap(c => [[c, 0], [c, 1]]), ...[0, 6].flatMap(c => [[c, 2], [c, 3], [c, 4]]), [3, 2], [3, 3]]
 };
-// background music (src/js/creator/sfx.js MUSIC_TRACKS), one picked per game from a hash of its id, so it never uses
+// background music (src/js/games/sfx.js MUSIC_TRACKS), one picked per game from a hash of its id, so it never uses
 // the random numbers above (adding it didn't change any game's name)
 const TRACKS = ['sunny_hop', 'jelly_jam', 'sky_dash', 'puzzle_pop', 'turbo_tap'];
 const trackFor = id => { let h = 2166136261; for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return TRACKS[(h >>> 0) % TRACKS.length]; };
@@ -92,7 +92,7 @@ function sling(k) {
   const level = S_LAYOUTS[layout]().map(([c, r]) => ({ kind: 'block', c, r, m: mix === 'one' ? mat : mix === 'rows' ? rows[Math.min(2, Math.floor(r / 2))] : pick(S_MATS) }));
   return { mode: 'sling', name: nameFor('sling'), shots: int(2, 5), height: pick(S_HEIGHTS), mat, dist: pick(S_DISTS), level };
 }
-// Copy Cat (src/js/copycat/engine.js: PADS 2..8, WAIT, FLASH, GAP_S in seconds); some with a gallery picture on a few pads
+// Copy Cat (src/js/games/copycat/engine.js: PADS 2..8, WAIT, FLASH, GAP_S in seconds); some with a gallery picture on a few pads
 function copycat() {
   const pads = int(3, 6), r = { mode: 'copycat', name: nameFor('copycat'), pads, wait: pick([2, 2.5, 3, 4]), flash: pick([.3, .4, .5, .6, .8]), gap: pick([.15, .2, .25, .3, .4]), useImgs: rnd() < .4 };
   if (r.useImgs) { const ps = shuffle(PICS); const m = int(1, pads); for (let k = 0; k < m; k++) r['img' + int(0, pads - 1)] = ps[k]; }
@@ -116,8 +116,8 @@ const LEVEL_NAMES = {   // per kind of level; names must be new (they're leaderb
   static: ['Three Steps', 'Quick Hop', 'Stairway Skip', 'Little Leaps'],
   maze: ['Lost and Found', 'Twisty Turns', 'Corner Maze', 'Winding Way', 'Labyrinth Lane']
 };
-const SKIN_N = 5;                                   // src/js/creator/data.js SKINS: Kid, Knight, Blob, Kid (medium), Kid (dark)
-const BGS = ['clouds', 'mountains', 'forest'];      // src/js/creator/backgrounds.js BACKDROPS
+const SKIN_N = 5;                                   // src/js/games/data.js SKINS: Kid, Knight, Blob, Kid (medium), Kid (dark)
+const BGS = ['clouds', 'mountains', 'forest'];      // src/js/games/platformer/backgrounds.js BACKDROPS
 const FLOORS = [{ tex: 'dirt', plain: false }, { tex: 'dirt', plain: true }, { tex: 'stone', plain: true }];   // grass, dirt, stone (no sand or ice: they change how it plays)
 const WALLS = ['stone', 'dirt', 'wood', 'brick', 'ice'];                       // free wall materials (data.js MATS.wall)
 const CTYPES = ['coin', 'star', 'gem'];                                        // free collectables
@@ -193,7 +193,7 @@ function maze() {
   return { ...t, name: levelName('maze') };
 }
 
-// Balloon Pop (src/js/balloon/engine.js: SPEEDS, COLOR_N 2..6, the colours of Target), added 2026-12-15 after the
+// Balloon Pop (src/js/games/balloon/engine.js: SPEEDS, COLOR_N 2..6, the colours of Target), added 2026-12-15 after the
 // levels (ids after theirs, their own random numbers after the levels'), so nothing above changed
 const BALLOON_NAMES = ['Pop Party', 'Sky Poppers', 'Balloon Bonanza', 'Float Away', 'Up Up and Pop'];
 function balloons(start) {
@@ -206,7 +206,7 @@ function balloons(start) {
     return { ...r, id, by: makersB[k], updated: Date.UTC(2026, 11, 15, 12) + k * 3600e3, level: [], player: {}, music: trackFor(id) };
   });
 }
-// Note Drop (src/js/notedrop/engine.js: SONGS, SPEEDS, LANES 3..6), added 2026-12-15 after Balloon Pop, the same way.
+// Note Drop (src/js/games/notedrop/engine.js: SONGS, SPEEDS, LANES 3..6), added 2026-12-15 after Balloon Pop, the same way.
 // Each of the 3 plays a different song. No music: the notes are the music.
 const ND_SONGS = ['twinkle', 'ode', 'mary', 'frere', 'jingle'];
 const NOTEDROP_NAMES = ['Piano Rain', 'Falling Tunes', 'Key Catcher', 'Melody Drop', 'Note Shower'];

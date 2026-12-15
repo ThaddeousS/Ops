@@ -1,0 +1,5 @@
+/* Sling Shot creator (sling/creator.js) */
+/* Sling Shot creator: the preview is the block editor */
+.slview .pxprev,.slview .pxplay{background:#5aa9e6}
+.slgrid rect[data-c]{cursor:pointer}
+@media (hover:hover){.slgrid rect[data-c]:hover{stroke:#fff;stroke-dasharray:none}}

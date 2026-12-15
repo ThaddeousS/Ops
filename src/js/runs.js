@@ -1,10 +1,10 @@
 // "Watch runs" (#runs): a swipe feed of recorded runs, like the games feed. It cycles through public recordings and
 // friends' ones (not private ones, and not your own), newest first, a page at a time from GET /api/recordings/feed.
 // A video is fetched when its slide comes into view (and the next one ahead of time); ones far behind are let go.
-import { shared } from './state.js';
+import { shared } from '../store/state.js';
 import { GAMES } from './games/index.js';
 import { ago, gico, mk } from './feed.js';
-import { apiBlob, api, getAccount } from './store.js';
+import { apiBlob, api, getAccount } from '../store/store.js';
 import { reportRun } from './recorder.js';
 import { isOnlineNow } from './social.js';
 import { show } from './view.js';

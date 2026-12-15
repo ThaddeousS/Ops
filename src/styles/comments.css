@@ -1,0 +1,34 @@
+/* The feed card's like / comment rail and the comments sheet (feed.js) */
+/* Social rail + comments */
+.rail{position:absolute;z-index:5;right:10px;bottom:calc(22px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:14px;transition:opacity .15s}
+.act{background:none;border:0;padding:0;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;color:#fff;font-size:12px;font-weight:600;text-shadow:0 1px 3px rgba(0,0,0,.5);min-width:52px}
+.act .ib{width:48px;height:48px;border-radius:50%;background:rgba(0,0,0,.4);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:grid;place-items:center;transition:transform .12s,background .15s}
+.act:hover .ib{background:rgba(0,0,0,.55)}
+.act:active .ib{transform:scale(.9)}
+.act svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.act.dislike svg{transform:rotate(180deg)}
+.act.on .ib{background:#ffd23f;color:#1b1500}
+.act.on svg{fill:currentColor}
+.backdrop{display:none;position:absolute;inset:0;z-index:6;background:rgba(0,0,0,.45)}
+.card.cm-open .backdrop{display:block}
+.card.cm-open .rail{opacity:0;pointer-events:none}
+.sheet{position:absolute;z-index:7;left:0;right:0;bottom:0;height:68%;display:flex;flex-direction:column;background:#161922;border-radius:18px 18px 0 0;
+  transform:translateY(100%);visibility:hidden;transition:transform .25s ease,visibility 0s .25s}
+.card.cm-open .sheet{transform:none;visibility:visible;transition:transform .25s ease}
+.sh-head{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid rgba(255,255,255,.08);font-size:16px;font-weight:700}
+.sh-head .cc{color:var(--mute);font-weight:500;margin-left:6px}
+.x{width:34px;height:34px;border:0;border-radius:50%;background:rgba(255,255,255,.08);font-size:20px;line-height:1;cursor:pointer}
+.clist{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:6px 16px;touch-action:pan-y}
+.cempty{color:var(--mute);text-align:center;padding:40px 10px;font-size:14px}
+.crow{display:flex;gap:12px;padding:10px 0}
+.av{width:34px;height:34px;flex:none;border-radius:50%;background:#ffd23f;color:#1b1500;display:grid;place-items:center;font-weight:800;font-size:14px}
+.cbody{min-width:0;flex:1}
+.cmeta{font-size:12px;color:var(--mute)}
+.ctext{font-size:14px;line-height:1.4;margin-top:2px;overflow-wrap:anywhere;white-space:pre-wrap}
+.cdel{background:none;border:0;color:var(--mute);font-size:12px;padding:4px 0 0;cursor:pointer}
+.cdel:hover{color:#fff}
+.cform{display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid rgba(255,255,255,.08)}
+.cform input{flex:1;min-width:0;font:inherit;font-size:16px;color:var(--ink);background:rgba(255,255,255,.08);border:0;border-radius:999px;padding:10px 16px;outline:none}
+.cform input:focus{box-shadow:0 0 0 2px rgba(255,210,63,.6)}
+.post{border:0;border-radius:999px;padding:0 18px;background:#ffd23f;color:#1b1500;font-weight:800;cursor:pointer}
+.post:disabled{opacity:.35;cursor:default}

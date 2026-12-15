@@ -4,7 +4,7 @@
 // Premium items can be previewed on the Edit profile page but only applied with Premium unlocked. There is no
 // subscription yet: hasPremium() reads a 'premium' flag on the account, which the server doesn't set so far.
 // A premium id saved without Premium is ignored, the same as an unknown one.
-import { store, getAccount, apiUrl } from '../store.js';
+import { store, getAccount, apiUrl } from '../../store/store.js';
 
 const svgUrl = svg => 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
 

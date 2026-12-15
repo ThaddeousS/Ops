@@ -1,0 +1,23 @@
+/* The create pickers (picker.js): kind, puzzle, reflex, direction, template and setup cards */
+.create.picker{background:radial-gradient(1100px 520px at 85% -8%,#2a2150 0,transparent 62%),var(--bg);overflow-y:auto}
+.pk{max-width:980px;margin:0 auto;padding:calc(calc(76px*var(--pt)) + env(safe-area-inset-top)) 18px 40px;color:var(--ink)}
+.pk h1{margin:0 0 6px;font-size:calc(28px*var(--pt))}
+.pk p{margin:0 0 calc(24px*var(--pt));color:var(--mute);font-size:calc(15px*var(--pt))}
+.pkgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(calc(210px*var(--pz)),1fr));gap:calc(16px*var(--pt))}
+.gcard{position:relative;display:flex;flex-direction:column;justify-content:flex-start;width:100%;padding:0;border:0;border-radius:calc(20px*var(--pt));overflow:hidden;text-align:left;cursor:pointer;
+  background:#1a1f33;color:var(--ink);box-shadow:0 8px 24px rgba(0,0,0,.4);transition:transform .15s,box-shadow .15s}
+.gcard:hover:not(:disabled){transform:translateY(-4px);box-shadow:0 14px 34px rgba(0,0,0,.5),0 0 0 2px #ffd23f}
+.gimg{flex:none;aspect-ratio:4/3;width:100%;line-height:0}
+.gimg svg{display:block;width:100%;height:100%}
+.ginfo{padding:calc(12px*var(--pt)) calc(14px*var(--pt)) calc(14px*var(--pt))}
+.ginfo b{display:block;font-size:calc(17px*var(--pt))}
+.ginfo small{display:block;color:var(--mute);font-size:calc(13px*var(--pt));line-height:1.3}
+.pk h2.pkrow{margin:calc(26px*var(--pt)) 0 calc(12px*var(--pt));font-size:calc(15px*var(--pt));letter-spacing:.8px;text-transform:uppercase;color:var(--mute)}
+.pkgrid.pk2{grid-template-columns:repeat(2,minmax(0,calc(300px*var(--pz))))}
+.gcard.sel{box-shadow:0 0 0 3px #ffd23f,0 10px 28px rgba(0,0,0,.45)}
+.pkgo{display:block;margin:calc(30px*var(--pt)) 0 0;height:calc(54px*var(--pt));padding:0 calc(38px*var(--pt));border:0;border-radius:999px;background:#ffd23f;color:#1b1500;font-weight:800;font-size:calc(17px*var(--pt));cursor:pointer;box-shadow:0 8px 24px rgba(255,210,63,.3)}
+.gcard.off{cursor:not-allowed;background:#161a2a}
+.gcard.off .gimg{filter:grayscale(1) brightness(.6)}
+.gcard.off .ginfo{opacity:.5}
+.soon{position:absolute;left:50%;top:calc(50% - calc(22px*var(--pt)));transform:translate(-50%,-50%);padding:calc(7px*var(--pt)) calc(14px*var(--pt));border-radius:999px;white-space:nowrap;
+  background:rgba(11,13,18,.85);border:1px solid rgba(255,255,255,.35);color:#fff;font-size:calc(12px*var(--pt));font-weight:800;letter-spacing:.8px;text-transform:uppercase}

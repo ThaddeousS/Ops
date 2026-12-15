@@ -1,6 +1,6 @@
 // Leaderboards, player search and friends, from the server. Only used in server mode
 // (storeMode() === 'server'); without a server the app keeps its sample leaderboards and friends.
-import { api, storeMode, store } from './store.js';
+import { api, storeMode, store } from '../store/store.js';
 
 /* ---- leaderboards: cached per board key, fetched again after STALE ms */
 const STALE = 30000;

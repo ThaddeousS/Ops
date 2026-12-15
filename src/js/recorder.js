@@ -14,10 +14,10 @@
 //  - games built from page elements (none in the feed since the built-in minigames went), which a browser can't film: the camera,
 //    full size.
 // Both get a banner with the game's name and live score, and the result card at the end.
-import { shared } from './state.js';
+import { shared } from '../store/state.js';
 import { GAMES } from './games/index.js';
 import { ago, gico, mk } from './feed.js';
-import { api, apiBlob, apiUpload, getAccount, store, storeMode } from './store.js';
+import { api, apiBlob, apiUpload, getAccount, store, storeMode } from '../store/store.js';
 import { toast } from './home/helpers.js';
 
 const MAX = 30, W = 540, H = 960, TAIL = 200;         // seconds; output size; ms to let the last frame (the result card) reach the recording

@@ -1,4 +1,4 @@
-// Builds src/js/creator/heroes-data.js from the character art in assets/heroes/<skin>/ (ComfyUI; the Kid's darker
+// Builds src/js/games/heroes-data.js from the character art in assets/heroes/<skin>/ (ComfyUI; the Kid's darker
 // skin tones from scripts/make-skin-tones.py:
 // idle.png is the east-facing still, walk_0..7.png an east-facing walk cycle; optional idle_0..7.png an idle cycle and
 // jump_0 / jump_1.png rising and falling). Each skin becomes one sprite sheet: frame 0 the still, frames 1-8 the walk,
@@ -17,7 +17,7 @@ const puppeteer = require('puppeteer-core');
 const ROOT = path.join(__dirname, '..');
 const SKINS = ['kid', 'knight', 'blob', 'kid_medium', 'kid_dark'];
 const TD_DIRS = ['south', 'east', 'north', 'west'];                 // the maze sheet's direction order (heroes.js TD_DIRS)
-const OUT = path.join(ROOT, 'src', 'js', 'creator', 'heroes-data.js');
+const OUT = path.join(ROOT, 'src', 'js', 'games', 'heroes-data.js');
 const CHROME = process.env.CHROME_PATH || ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium'].find(p => fs.existsSync(p));
 

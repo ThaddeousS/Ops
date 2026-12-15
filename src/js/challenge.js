@@ -3,14 +3,14 @@
 // in the Challenges tab on their profile, and Play opens the game first in the feed in challenge mode (feed.js: the
 // slide shows who to beat, a second leaderboard of friends only, and at the end either a celebration with "Send it
 // back", or "Try again" / "Exit challenge"). Server: /api/challenges (server/src/app.js, db.js).
-import { shared } from './state.js';
-import { getAccount, storeMode } from './store.js';
+import { shared } from '../store/state.js';
+import { getAccount, storeMode } from '../store/store.js';
 import { dropChallenge, getChallenges, getFriends, isOnlineNow, sendChallenge } from './social.js';
 import { lookOf, paintAvatar, paintBadge, paintBg, premiumTag } from './home/looks.js';
 import { avatar, toast } from './home/helpers.js';
-import { challengeGame } from './published.js';
+import { challengeGame } from './games/published.js';
 import { show } from './view.js';
-import { playSfx } from './creator/sfx.js';
+import { playSfx } from './games/sfx.js';
 
 const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (label, cls, fn) => { const b = mk('button', cls, label); b.type = 'button'; if (fn) b.addEventListener('click', e => { e.stopPropagation(); fn(b); }); return b; };

@@ -1,0 +1,8 @@
+/* Match creator (match/creator.js) */
+/* ---- Match creator (match/creator.js; the rest is the Pictured creator's page) */
+.mtview .pxprev{background:#14183a}
+.mtprevsvg,.mtprevsvg svg{display:block;width:100%;height:100%}
+.mtgoals{display:grid;grid-template-columns:repeat(5,1fr);gap:calc(10px*var(--pt))}
+.mtgoal{align-items:center}
+.mtgic{display:block;width:calc(40px*var(--pt));height:calc(40px*var(--pt))}
+.mtgic svg{display:block;width:100%;height:100%}

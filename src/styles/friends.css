@@ -1,0 +1,23 @@
+/* Friends (home/page.js friendsSection): friend cards, search, request buttons */
+.flist{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.fcard{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:16px;background:rgba(255,255,255,.06);min-width:0}
+.fav{position:relative;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:18px;color:#fff;flex:none}
+.fav::after{content:'';position:absolute;right:-1px;bottom:-1px;width:13px;height:13px;border-radius:50%;border:2px solid #1b2033;background:#6b7280}
+.fav.online::after,.fav.playing::after{background:#3ddc84}
+.fname{min-width:0}
+.fname b{display:block;font-size:15px}
+.fname small{display:block;font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fname small.live{color:#3ddc84}
+.thumb .tav{position:absolute;right:8px;bottom:8px;z-index:1;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:14px;font-weight:800;color:#fff;border:2px solid rgba(255,255,255,.9)}
+/* ---- friends: search, requests, actions */
+.fsearch{margin-bottom:12px}
+.fcard .facts{display:flex;gap:6px;margin-left:auto;flex:none}
+.fbtn{height:34px;padding:0 14px;border:0;border-radius:999px;font:inherit;font-weight:800;font-size:13px;cursor:pointer;background:#ffd23f;color:#1b1500;white-space:nowrap}
+.fbtn.ghost{background:rgba(255,255,255,.12);color:var(--ink)}
+.fbtn:disabled{opacity:.6;cursor:default}
+.fprompt p{margin:0 0 12px}
+.fcard.link{position:relative;cursor:pointer;transition:background .15s}
+.fcard.link:hover,.fcard.link:focus-within{background:rgba(255,255,255,.11)}
+.fcard .flink{position:absolute;inset:0;z-index:1;border-radius:inherit;-webkit-tap-highlight-color:transparent}   /* the friend's profile link over the whole card */
+.fcard .flink:focus-visible{outline:2px solid #ffd23f;outline-offset:2px}
+.fcard.link .facts{position:relative;z-index:2}   /* Remove stays tappable above the link */

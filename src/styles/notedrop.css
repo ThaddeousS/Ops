@@ -1,0 +1,4 @@
+/* Note Drop creator (notedrop/creator.js) */
+.ndview .pxprev,.ndview .pxplay{background:#120f2a}
+.ndsongs .pxsbtn{flex:1 1 calc(150px*var(--pt))}
+.ndsw{display:inline-block;width:calc(26px*var(--pt));height:calc(26px*var(--pt))}.ndsw svg{width:100%;height:100%;display:block}

@@ -1,16 +1,16 @@
-import { shared } from './state.js';
+import { shared } from '../store/state.js';
 import { mk } from './feed.js';
 import { createView, show } from './view.js';
-import { SKINS, skinSvg } from './creator/data.js';
-import { matSrc } from './creator/materials.js';
-import { picturedSvg } from './pictured/engine.js';
-import { matchSvg } from './match/engine.js';
-import { stackSvg as stackThumb } from './stack/engine.js';
-import { targetSvg as targetThumb } from './target/engine.js';
-import { balloonSvg } from './balloon/engine.js';
-import { noteDropSvg } from './notedrop/engine.js';
-import { PRESETS, slingSvg } from './sling/engine.js';
-import { copycatSvg } from './copycat/engine.js';
+import { SKINS, skinSvg } from './games/data.js';
+import { matSrc } from './games/materials.js';
+import { picturedSvg } from './games/pictured/engine.js';
+import { matchSvg } from './games/match/engine.js';
+import { stackSvg as stackThumb } from './games/stack/engine.js';
+import { targetSvg as targetThumb } from './games/target/engine.js';
+import { balloonSvg } from './games/balloon/engine.js';
+import { noteDropSvg } from './games/notedrop/engine.js';
+import { PRESETS, slingSvg } from './games/sling/engine.js';
+import { copycatSvg } from './games/copycat/engine.js';
 
 /* -------------------------------------- create page: pick a game type */
 const puzzleSvg = () => {

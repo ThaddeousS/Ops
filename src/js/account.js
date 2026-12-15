@@ -1,6 +1,6 @@
 // Log in / sign up dialog. On success the store reloads the page as the new player.
 import { mk } from './feed.js';
-import { logIn, signUp } from './store.js';
+import { logIn, signUp } from '../store/store.js';
 
 export function openAccount(mode = 'login') {
   const back = mk('div', 'acct-back'), box = mk('div', 'acct');

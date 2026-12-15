@@ -1,0 +1,13 @@
+/* The loading screen over a Phaser game (creator/loading.js) */
+/* ---- loading screen over a Phaser game until it's ready to play (creator/loading.js); the toolbar stays above it */
+.gload{position:absolute;inset:0;z-index:1;display:grid;place-items:center;background:linear-gradient(#6ec3ff,#e3f6ff 72%);color:#18324a;transition:opacity .25s ease}
+.gload.dark{background:#1b2436;color:#fff}
+.gload.out{opacity:0;pointer-events:none}
+.gbox{display:flex;flex-direction:column;align-items:center;gap:14px;width:min(240px,70%)}
+.gspin{width:42px;height:42px;border-radius:50%;border:4px solid rgba(24,50,74,.18);border-top-color:#18324a;animation:gspin .8s linear infinite}
+.gload.dark .gspin{border-color:rgba(255,255,255,.18);border-top-color:#ffd23f}
+@keyframes gspin{to{transform:rotate(360deg)}}
+.glabel{font-weight:800;font-size:15px;text-align:center}
+.gbar{width:100%;height:8px;border-radius:99px;background:rgba(24,50,74,.15);overflow:hidden}
+.gload.dark .gbar{background:rgba(255,255,255,.15)}
+.gbar i{display:block;height:100%;width:0;border-radius:inherit;background:#ffd23f;transition:width .2s ease}

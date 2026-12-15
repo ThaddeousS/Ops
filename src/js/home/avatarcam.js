@@ -5,7 +5,7 @@
 // spinner while it runs, then shows a green tick and turns on, or a red cross with the reason and stays off.
 // Publish (POST /api/avatar) makes it the profile picture. Resolves with the new picture's id, or null.
 import { mk } from '../feed.js';
-import { api, apiUpload } from '../store.js';
+import { api, apiUpload } from '../../store/store.js';
 
 const OUT = 512;                                     // the photo sent: a 512 x 512 JPEG (the server makes it 320)
 const TICK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';

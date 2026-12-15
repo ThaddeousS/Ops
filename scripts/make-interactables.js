@@ -1,4 +1,4 @@
-// Builds src/js/creator/interactables-data.js from the PixelLab art in assets/interactables/:
+// Builds src/js/games/platformer/interactables-data.js from the PixelLab art in assets/interactables/:
 // ball_<type>.png (one per ball type) and spring.png (a still spring: pad on top, coil, base).
 // Every image is cropped to its drawn pixels. The spring is also split into three bands by row:
 // the pad (above the coil), the coil (rows with the yellow/orange spring metal) and the base (below it),
@@ -10,7 +10,7 @@ const puppeteer = require('puppeteer-core');
 
 const ROOT = path.join(__dirname, '..');
 const DIR = path.join(ROOT, 'assets', 'interactables');
-const OUT = path.join(ROOT, 'src', 'js', 'creator', 'interactables-data.js');
+const OUT = path.join(ROOT, 'src', 'js', 'games', 'platformer', 'interactables-data.js');
 const CHROME = process.env.CHROME_PATH || ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium'].find(p => fs.existsSync(p));
 

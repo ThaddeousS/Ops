@@ -1,0 +1,11 @@
+/* The round home button (index.html #homeBtn): in the feed, Watch runs and the creators */
+body.in-create .homebtn{display:grid;left:calc(calc(16px*var(--cz)) + env(safe-area-inset-left));top:calc(calc(16px*var(--cz)) + env(safe-area-inset-top));width:calc(40px*var(--cz));height:calc(40px*var(--cz))}
+body.in-create .homebtn svg{width:calc(20px*var(--cz));height:calc(20px*var(--cz))}
+body.in-create .homebtn.pkback{left:calc(64px*var(--cz))}
+body.verifying #homeBtn{display:none}
+.homebtn{position:fixed;z-index:11;display:none;place-items:center;width:40px;height:40px;border-radius:50%;border:0;cursor:pointer;
+  background:rgba(0,0,0,.42);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+  left:calc(50% - var(--cw) / 2 + 12px);top:calc(var(--pad) / 2 + 12px + env(safe-area-inset-top))}
+body.in-feed .homebtn{display:grid}
+.homebtn svg{width:20px;height:20px;stroke:#fff;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+body.in-runs .homebtn{display:grid}

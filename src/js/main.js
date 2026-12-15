@@ -1,10 +1,10 @@
-import '../styles.css';
-import { shared } from './state.js';
-import { initStore } from './store.js';
+import '../styles/index.css';                       // every stylesheet, in cascade order (src/styles/)
+import { shared } from '../store/state.js';
+import { initStore } from '../store/store.js';
 import { backfillScores } from './social.js';
 import { GAMES } from './games/index.js';
-import { getDrafts, getPubs } from './storage.js';
-import { loadShared, syncPubGames } from './published.js';
+import { getDrafts, getPubs } from '../store/storage.js';
+import { loadShared, syncPubGames } from './games/published.js';
 import { PUZ_VIEWS, curBlank, curScroll, show } from './view.js';
 const viewOf = r => PUZ_VIEWS.includes(r.mode) ? r.mode : 'platformer';   // the creator a record opens in
 import { MODES, setupMode, templateMode } from './picker.js';

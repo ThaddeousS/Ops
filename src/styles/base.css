@@ -1,0 +1,24 @@
+/* Base: colours and fonts, the screen-shape size variables, the page reset, and helpers every screen uses (.hidden, icons, empty notes, toasts) */
+:root{
+  --pad:0px;
+  --ch:calc(100dvh - var(--pad));
+  --cw:min(100vw, calc(var(--ch) * .5625));
+  --bg:#0b0d12; --ink:#f4f5f8; --mute:rgba(244,245,248,.68);
+  font-family: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (min-width:700px) and (hover:hover){ :root{ --pad:32px; } }
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hidden}
+button{font:inherit;color:inherit}
+.gi{width:1em;height:1em;display:block;margin:auto;fill:currentColor}
+.hidden{display:none!important}
+/* sized by screen shape: home start buttons (--sb-*) and the creator's toolbar, menus and dialogs (--cz, a scale factor for every creator size) and the create pickers' cards (--pz for sizes, --pt for text).
+   Wide screens keep the full size; portrait screens and tall phones get smaller ones; short landscape phones put the start buttons side by side */
+:root{--pz:1;--pt:1;--cz:1;--sb-h:68px;--sb-f:22px;--cb-h:54px;--cb-f:17px;--sb-gap:12px;--sb-w:560px;--sb-top:36px;--sb-dir:column;--sb-room:210px}
+@media (max-aspect-ratio:1/1){ :root{--pz:.8;--pt:.92;--cz:.85;--sb-h:56px;--sb-f:19px;--cb-h:46px;--cb-f:15px;--sb-gap:10px;--sb-w:420px;--sb-top:28px;--sb-room:180px} }
+@media (max-aspect-ratio:10/16){ :root{--pz:.6;--pt:.82;--cz:.75;--sb-h:50px;--sb-f:17px;--cb-h:42px;--cb-f:14px;--sb-gap:8px;--sb-w:340px;--sb-top:24px;--sb-room:160px} }
+@media (min-aspect-ratio:3/2) and (max-height:520px){ :root{--pz:.6;--pt:.82;--cz:.72;--sb-h:46px;--sb-f:16px;--cb-h:46px;--cb-f:15px;--sb-gap:12px;--sb-w:260px;--sb-top:18px;--sb-dir:row;--sb-room:110px} }
+.sempty{padding:22px;border-radius:16px;background:rgba(255,255,255,.05);color:var(--mute);font-size:14px;text-align:center}
+.toast{position:fixed;left:50%;bottom:calc(170px + env(safe-area-inset-bottom));transform:translate(-50%,10px);z-index:20;max-width:86vw;text-align:center;
+  padding:12px 18px;border-radius:14px;background:#252b3f;box-shadow:0 10px 30px rgba(0,0,0,.5);font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
+.toast.on{opacity:1;transform:translate(-50%,0)}

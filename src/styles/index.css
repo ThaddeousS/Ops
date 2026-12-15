@@ -1,0 +1,34 @@
+/* Every stylesheet, in cascade order: later files win ties between rules of equal specificity, so keep this order
+   (and add a new object's file after the ones it builds on). One file per object; each says what it styles. */
+@import './base.css';
+@import './feed.css';
+@import './home-button.css';
+@import './home.css';
+@import './account.css';
+@import './looks.css';
+@import './avatar.css';
+@import './friends.css';
+@import './player.css';
+@import './leaderboard.css';
+@import './comments.css';
+@import './dialog.css';
+@import './creator.css';
+@import './picker.css';
+@import './toolbar.css';
+@import './loading.css';
+@import './touchpad.css';
+@import './recorder.css';
+@import './runs.css';
+@import './home-tabs.css';
+@import './puzzle-creator.css';
+@import './pictured.css';
+@import './match.css';
+@import './image-faces.css';
+@import './stack.css';
+@import './target.css';
+@import './balloon.css';
+@import './notedrop.css';
+@import './copycat.css';
+@import './sling.css';
+@import './panel.css';
+@import './challenge.css';

@@ -1,4 +1,4 @@
-// Builds src/js/sling/sling-data.js from assets/sling/slingshot.png: the Sling Shot game's slingshot frame
+// Builds src/js/games/sling/sling-data.js from assets/sling/slingshot.png: the Sling Shot game's slingshot frame
 // (ComfyUI Z-Image Turbo, cartoon, from references/sling_shot.jpg; background removed, no rubber band: the game draws
 // the band so it can stretch). The picture is cropped to its drawn pixels, shrunk to HEIGHT px tall and stored as a
 // WebP data URI. It also finds the two black wraps on the fork tips (where the band is tied): the centre of the dark
@@ -10,7 +10,7 @@ const puppeteer = require('puppeteer-core');
 
 const ROOT = path.join(__dirname, '..');
 const SRC = path.join(ROOT, 'assets', 'sling', 'slingshot.png');
-const OUT = path.join(ROOT, 'src', 'js', 'sling', 'sling-data.js');
+const OUT = path.join(ROOT, 'src', 'js', 'games', 'sling', 'sling-data.js');
 const HEIGHT = 320;
 const CHROME = process.env.CHROME_PATH || ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium'].find(p => fs.existsSync(p));

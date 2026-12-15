@@ -1,0 +1,42 @@
+/* The puzzle and reflex creators' shared page (puzzshell.js): settings page, buttons, sliders, Music section, play layer */
+/* ---- Pictured creator (pictured/creator.js): a scrolling settings page, and a full-screen play layer over it */
+.create.pxview{background:radial-gradient(1100px 520px at 85% -8%,#2a2150 0,transparent 62%),var(--bg);overflow-y:auto}
+.create.pxview.pxplaying{overflow:hidden}
+.pxwrap{max-width:720px;margin:0 auto;padding:calc(calc(76px*var(--pt)) + env(safe-area-inset-top)) 18px 48px;color:var(--ink)}
+.pxwrap h1{margin:0 0 6px;font-size:calc(28px*var(--pt))}
+.pxsub{margin:0 0 calc(20px*var(--pt));color:var(--mute);font-size:calc(15px*var(--pt));line-height:1.4}
+.pxprev{position:relative;aspect-ratio:4/3;border-radius:calc(18px*var(--pt));overflow:hidden;background:linear-gradient(160deg,#1d1640,#3b1f5e);box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.pxpic{position:absolute;transition:all .25s ease;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+.pxpic svg{display:block;width:100%;height:100%}
+.pxnote{display:block;margin-top:8px;color:var(--mute);font-size:calc(13px*var(--pt))}
+.pxh{margin:calc(26px*var(--pt)) 0 calc(12px*var(--pt));font-size:calc(15px*var(--pt));letter-spacing:.8px;text-transform:uppercase;color:var(--mute)}
+.pxh b{margin-left:6px;color:#ffd23f;font-size:calc(18px*var(--pt))}
+.pxpics{display:grid;grid-template-columns:repeat(auto-fill,minmax(calc(130px*var(--pz)),1fr));gap:calc(10px*var(--pt))}
+.pxpbtn,.pxsbtn{position:relative;display:flex;flex-direction:column;gap:6px;padding:0 0 8px;border:0;border-radius:calc(14px*var(--pt));overflow:hidden;background:var(--card,#171b26);color:var(--ink);font:inherit;font-weight:700;font-size:calc(14px*var(--pt));cursor:pointer;text-align:center}
+.pxpbtn img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}
+.pxpbtn.sel,.pxsbtn.sel{box-shadow:0 0 0 3px #ffd23f}
+.pxrange{width:100%;accent-color:#ffd23f;height:28px;margin:0}
+.pxrl{display:flex;justify-content:space-between;color:var(--mute);font-size:calc(12px*var(--pt))}
+.pxsizes{display:grid;grid-template-columns:repeat(3,1fr);gap:calc(10px*var(--pt))}
+.pxsbtn{padding:calc(12px*var(--pt)) 0}
+.pxsic{display:grid;place-items:center;width:calc(64px*var(--pt));aspect-ratio:4/3;margin:0 auto;border:2px dashed rgba(255,255,255,.35);border-radius:6px}
+.pxsic i{display:block;border-radius:3px;background:linear-gradient(135deg,#6ec3ff,#ffd23f)}
+.pxbtns{display:flex;flex-wrap:wrap;gap:12px;margin-top:calc(30px*var(--pt))}
+.pxgo{flex:1;min-width:150px;height:calc(54px*var(--pt));border:1.5px solid rgba(255,255,255,.35);border-radius:999px;background:none;color:#fff;font:inherit;font-weight:800;font-size:calc(17px*var(--pt));cursor:pointer}
+.pxgo.main{background:#ffd23f;border-color:#ffd23f;color:#1b1500;box-shadow:0 8px 24px rgba(255,210,63,.3)}
+.pxplay{position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;background:#1d1640}
+.pxplay[hidden]{display:none}
+.pxbar{display:flex;align-items:center;gap:calc(12px*var(--cz));min-height:calc(72px*var(--cz));padding:env(safe-area-inset-top) calc(16px*var(--cz)) 0 calc(72px*var(--cz));color:#fff}
+.pxtime{font-weight:900;font-size:calc(22px*var(--cz));font-variant-numeric:tabular-nums;min-width:4.2em}
+.pxmsg{flex:1;color:rgba(255,255,255,.75);font-size:calc(14px*var(--cz))}
+.pxclose{height:calc(40px*var(--cz));padding:0 calc(18px*var(--cz));border:1.5px solid rgba(255,255,255,.35);border-radius:999px;background:none;color:#fff;font:inherit;font-weight:800;font-size:calc(14px*var(--cz));cursor:pointer}
+.pxclose[hidden]{display:none}
+.pxstage{position:relative;flex:1;min-height:0}
+.pxview>.cwin,.pxplay{position:fixed}   /* the page scrolls: dialogs and the play layer stay over the screen */
+.pxprem{position:absolute;top:6px;right:6px;display:flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;background:#ffd23f;color:#1b1500;font-style:normal;font-weight:900;font-size:calc(11px*var(--pt));letter-spacing:.3px}
+.pxprem svg{width:11px;height:11px;fill:currentColor}
+.pxpbtn.lock img{filter:saturate(.35) brightness(.6)}
+.pxpbtn.lock{color:var(--mute)}
+/* puzzle creators' Music section: the previewing track's note pulses */
+.pxmusic .pxsbtn.playing .stkic{animation:pxmpulse .9s ease-in-out infinite}
+@keyframes pxmpulse{50%{transform:scale(1.18);opacity:.7}}

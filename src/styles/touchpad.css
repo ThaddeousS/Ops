@@ -1,0 +1,29 @@
+/* On-screen touch controls for platformers and mazes (creator/touchpad.js) */
+/* ---- touch controls for platformers (creator/touchpad.js): left / right pad bottom right, jump button bottom left ---- */
+:root{--tp:92px;--tj:92px;--tm:18px}
+@media (max-height:520px){ :root{--tp:78px;--tj:78px;--tm:12px} }
+.tpad,.tjump{position:absolute;z-index:6;bottom:var(--tm);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.tpad[hidden],.tjump[hidden],.tpad.cross[hidden]{display:none}
+.tpad{right:var(--tm);height:var(--tp);width:calc(var(--tp)*1.9);display:flex;gap:6px}
+.tarm{flex:1;display:flex;align-items:center;justify-content:center;background:rgba(20,32,52,.62);border:2px solid rgba(255,255,255,.55);box-sizing:border-box}
+.tarm svg{width:46%;height:46%;fill:#fff;opacity:.92}
+.tarm.left{border-radius:calc(var(--tp)/2) 12px 12px calc(var(--tp)/2)}
+.tarm.left svg{transform:rotate(-90deg)}
+.tarm.right{border-radius:12px calc(var(--tp)/2) calc(var(--tp)/2) 12px}
+.tarm.right svg{transform:rotate(90deg)}
+.tarm.on{background:rgba(255,209,61,.9)}
+.tarm.on svg{fill:#1b2436}
+.tjump{left:var(--tm);width:var(--tj);height:var(--tj);border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:rgba(20,32,52,.62);border:2px solid rgba(255,255,255,.55);box-sizing:border-box;color:#fff;font-weight:800;font-size:13px;letter-spacing:.04em;text-transform:uppercase}
+.tjump svg{width:42%;height:42%;fill:#fff}
+.tjump.on{background:rgba(255,209,61,.9);color:#1b2436;transform:scale(.95)}
+.tjump.on svg{fill:#1b2436}
+.tpad.cross{width:calc(var(--tp)*1.65);height:calc(var(--tp)*1.65);display:block;border-radius:50%;background:rgba(10,20,35,.22)}   /* maze: four-way d-pad */
+.tpad.cross .tarm{position:absolute;width:34%;height:34%}
+.tpad.cross .tarm.up{left:33%;top:0;border-radius:12px 12px 3px 3px;border-bottom:0}
+.tpad.cross .tarm.down{left:33%;bottom:0;border-radius:3px 3px 12px 12px;border-top:0}
+.tpad.cross .tarm.down svg{transform:rotate(180deg)}
+.tpad.cross .tarm.left{left:0;top:33%;border-radius:12px 3px 3px 12px;border-right:0}
+.tpad.cross .tarm.right{right:0;top:33%;border-radius:3px 12px 12px 3px;border-left:0}
+.tpad.cross .tarm svg{width:58%;height:58%}
+.tmid{position:absolute;left:33%;top:33%;width:34%;height:34%;background:rgba(20,32,52,.62)}
+.card.padplay .rail{opacity:0;pointer-events:none}   /* in the feed the d-pad sits where the like / comment buttons are: hidden during a run */

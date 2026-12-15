@@ -1,0 +1,13 @@
+/* Target creator (target/creator.js); its colour rows are shared with Balloon Pop */
+/* ---- Target creator (target/creator.js; the rest is the Stack creator's): target colours, wrong targets' colour rows */
+.tgview .pxprev,.tgview .pxplay{background:#10223f}
+.tggoods{display:grid;grid-template-columns:repeat(auto-fill,minmax(calc(80px*var(--pz)),1fr));gap:calc(10px*var(--pt))}
+.tgbads{display:flex;flex-direction:column;gap:calc(8px*var(--pt))}
+.tgbad{display:flex;align-items:center;gap:calc(12px*var(--pt));padding:calc(8px*var(--pt)) calc(12px*var(--pt));border-radius:calc(14px*var(--pt));background:var(--card,#171b26)}
+.tgblab{display:flex;align-items:center;gap:8px;min-width:calc(100px*var(--pt));font-weight:800;font-size:calc(14px*var(--pt))}
+.tgbic svg{display:block;width:calc(28px*var(--pt));height:calc(28px*var(--pt))}
+.tgsws{display:flex;flex-wrap:wrap;gap:calc(8px*var(--pt))}
+.tgsw{width:calc(30px*var(--pt));height:calc(30px*var(--pt));border:0;border-radius:50%;cursor:pointer;box-shadow:inset 0 0 0 2px rgba(0,0,0,.25)}
+@media (max-width:480px){.tgbad{gap:8px;padding:8px 10px}.tgblab{min-width:0}.tgblab span:last-child{display:none}.tgsws{gap:5px}.tgsw{width:26px;height:26px}}   /* phones: the row's icon names it */
+.tgsw.sel{box-shadow:0 0 0 3px #10131c,0 0 0 5px #ffd23f}
+.tgsw:disabled{opacity:.18;cursor:not-allowed}

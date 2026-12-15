@@ -1,0 +1,12 @@
+/* Shared dialogs: the dimmed backdrop, the dialog card and its buttons (creator win / name dialogs, recorder, challenges, avatar camera) */
+.cwin{position:absolute;inset:0;z-index:7;display:grid;place-items:center;background:rgba(8,10,18,.55);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.cwin[hidden]{display:none}
+.cwcard{width:min(calc(320px*var(--cz)),86vw);padding:calc(26px*var(--cz)) calc(22px*var(--cz)) calc(20px*var(--cz));border-radius:calc(24px*var(--cz));text-align:center;color:#fff;background:rgba(20,24,38,.96);box-shadow:0 calc(18px*var(--cz)) calc(50px*var(--cz)) rgba(0,0,0,.5)}
+.cwcard h2{margin:0 0 calc(6px*var(--cz));font-size:calc(26px*var(--cz))}
+.cwcard p{margin:0 0 calc(18px*var(--cz));color:var(--mute);font-size:calc(15px*var(--cz))}
+.cwbtns{display:flex;flex-direction:column;gap:calc(10px*var(--cz))}
+.cwb{height:calc(46px*var(--cz));border-radius:calc(23px*var(--cz));border:1.5px solid rgba(255,255,255,.3);background:none;color:#fff;font-weight:800;font-size:calc(15px*var(--cz));cursor:pointer}
+.cwb.main{background:#ffd23f;border-color:#ffd23f;color:#1b1500}
+.cwb.main:disabled{opacity:.45;cursor:default}
+.lkdlg{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:18px;background:rgba(8,10,18,.6);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.cwb.ghost{border-color:transparent;color:var(--mute)}

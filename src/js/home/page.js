@@ -1,27 +1,27 @@
-import { shared } from '../state.js';
+import { shared } from '../../store/state.js';
 import { GAMES } from '../games/index.js';
 import { ago, gico, mk } from '../feed.js';
-import { store, storeMode, getAccount, logOut } from '../store.js';
+import { store, storeMode, getAccount, logOut } from '../../store/store.js';
 import { fetchBoards, getFriends, searchPlayers, addFriend, acceptFriend, removeFriend, isOnlineNow } from '../social.js';
 import { openAccount } from '../account.js';
 import { recordingsSection } from '../recorder.js';
 import { challengesSection } from '../challenge.js';
 import { applyLook, lookOf, myLook, paintAvatar, paintBadge, paintBg, premiumTag } from './looks.js';
 import { FRIENDS, avatar, bestOf, fmtScore, friendTile, grad, hasPlayed, home, madeTile, rankOf, runsOf, section, tile, toast } from './helpers.js';
-import { deleteDraft, deletePub, getDrafts, getPubs } from '../storage.js';
+import { deleteDraft, deletePub, getDrafts, getPubs } from '../../store/storage.js';
 import { show } from '../view.js';
 import { dirOf } from '../picker.js';
-import { PV, SKINS, ballArt, collectArt, enemyArt, enemySkin, skinSvg } from '../creator/data.js';
-import { springSvg } from '../creator/interactables.js';
-import { isMat, matSrc } from '../creator/materials.js';
-import { picOf, piecesOf, picturedSvg } from '../pictured/engine.js';
-import { FACES, matchSvg, tidyMatch } from '../match/engine.js';
-import { paletteOf, speedOf, stackSvg, widthOf } from '../stack/engine.js';
-import { blocksText, slingSvg, tidySling } from '../sling/engine.js';
-import { balloonSvg, speedOf as blSpeed, tidyBalloon } from '../balloon/engine.js';
-import { noteDropSvg, songOf, speedOf as ndSpeed, tidyNoteDrop } from '../notedrop/engine.js';
-import { copycatSvg, secs as ccSecs, tidyCopycat } from '../copycat/engine.js';
-import { colourOf as tgColour, speedOf as tgSpeed, targetSvg, tidyTarget } from '../target/engine.js';
+import { PV, SKINS, ballArt, collectArt, enemyArt, enemySkin, skinSvg } from '../games/data.js';
+import { springSvg } from '../games/platformer/interactables.js';
+import { isMat, matSrc } from '../games/materials.js';
+import { picOf, piecesOf, picturedSvg } from '../games/pictured/engine.js';
+import { FACES, matchSvg, tidyMatch } from '../games/match/engine.js';
+import { paletteOf, speedOf, stackSvg, widthOf } from '../games/stack/engine.js';
+import { blocksText, slingSvg, tidySling } from '../games/sling/engine.js';
+import { balloonSvg, speedOf as blSpeed, tidyBalloon } from '../games/balloon/engine.js';
+import { noteDropSvg, songOf, speedOf as ndSpeed, tidyNoteDrop } from '../games/notedrop/engine.js';
+import { copycatSvg, secs as ccSecs, tidyCopycat } from '../games/copycat/engine.js';
+import { colourOf as tgColour, speedOf as tgSpeed, targetSvg, tidyTarget } from '../games/target/engine.js';
 
 shared.curPub = null;                                                               // set while playing a published game
 shared.curDraft = { id: null };                                                     // id stays null until the first edit, so nothing empty is saved

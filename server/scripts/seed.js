@@ -36,10 +36,10 @@ const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1
 // sample boards.
 const SEEDED = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'js', 'games', 'seeded.json'), 'utf8'));
 const STACK_V0 = { slow: 110, normal: 150, fast: 210, crazy: 280 }, STACK_W = { narrow: .3, medium: .5, wide: .7 };
-const SLING_PTS = { ice: 50, wood: 100, stone: 200 }, SLING_BONUS = 250;   // src/js/sling/engine.js: MATS pts, SHOT_BONUS
-const BALLOON_RISE = { slow: 6500, normal: 5000, fast: 3800, crazy: 2800 };   // src/js/balloon/engine.js SPEEDS rise
-const ND_NOTES = { twinkle: 42, ode: 62, mary: 26, frere: 32, jingle: 51 };   // src/js/notedrop/engine.js SONGS: notes in each
-const ND_FALL = { slow: 2600, normal: 2000, fast: 1500, crazy: 1100 };         // src/js/notedrop/engine.js SPEEDS fall
+const SLING_PTS = { ice: 50, wood: 100, stone: 200 }, SLING_BONUS = 250;   // src/js/games/sling/engine.js: MATS pts, SHOT_BONUS
+const BALLOON_RISE = { slow: 6500, normal: 5000, fast: 3800, crazy: 2800 };   // src/js/games/balloon/engine.js SPEEDS rise
+const ND_NOTES = { twinkle: 42, ode: 62, mary: 26, frere: 32, jingle: 51 };   // src/js/games/notedrop/engine.js SONGS: notes in each
+const ND_FALL = { slow: 2600, normal: 2000, fast: 1500, crazy: 1100 };         // src/js/games/notedrop/engine.js SPEEDS fall
 const TARGET_LIFE = { slow: 2300, normal: 1800, fast: 1400, crazy: 1050 }, TARGET_F = { small: .065, medium: .09, large: .12 };
 // platformer levels and mazes: a time board (not for auto-scroll levels: they have only points) and a points board
 // ("<name>|score": 1000 for finishing plus each collectable's points). Times are estimated from the level: how far it is

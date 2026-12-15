@@ -1,5 +1,5 @@
 // Builds src/ into ONE self-contained file: dist/index.html (CSS and JS inlined).
-// Phaser is bundled from node_modules (prebuilt phaser.min.js, imported in src/js/creator/phaser.js).
+// Phaser is bundled from node_modules (prebuilt phaser.min.js, imported in src/js/games/phaser.js).
 const path = require('path');
 const HtmlWebpackPlugin = require('html-webpack-plugin');
 const MiniCssExtractPlugin = require('mini-css-extract-plugin');
@@ -58,7 +58,7 @@ module.exports = (env, argv) => {
       new MiniCssExtractPlugin({ filename: 'main.css' }),
       new HtmlWebpackPlugin({ template: './src/index.html', inject: 'body', scriptLoading: 'blocking', minify: false }),
       new InlineAssetsPlugin(),
-      // API address baked into the build (src/js/store.js); empty = pick automatically
+      // API address baked into the build (src/store/store.js); empty = pick automatically
       new DefinePlugin({ __MGS_API__: JSON.stringify(process.env.MGS_API || '') }),
     ],
     optimization: {
