@@ -31,8 +31,8 @@ const flag = (name) => args.includes(name);
 const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : null; };
 
 // the feed's starting games (src/js/games/seeded.json, from `npm run seeded`): their leaderboards as [board, lower is
-// better, best possible, typical]. Times (Pictured, Match) are boards named after the game; floors, hits and points
-// (Stack, Target, Sling Shot) are "<name>|score", higher is better (see src/scores.js). Numbers follow the app's
+// better, best possible, typical]. Times (Pictured, Match) are boards named after the game; floors, hits, points and
+// rounds (Stack, Target, Sling Shot, Copy Cat) are "<name>|score", higher is better (see src/scores.js). Numbers follow the app's
 // sample boards.
 const SEEDED = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'js', 'games', 'seeded.json'), 'utf8'));
 const STACK_V0 = { slow: 110, normal: 150, fast: 210, crazy: 280 }, STACK_W = { narrow: .3, medium: .5, wide: .7 };
@@ -41,6 +41,10 @@ const TARGET_LIFE = { slow: 2300, normal: 1800, fast: 1400, crazy: 1050 }, TARGE
 const BOARDS = SEEDED.map((r) => {
   if (r.mode === 'pictured') { const base = 5 + r.pieces * 2.4; return [r.name, true, +(base * .75).toFixed(2), +(base * 1.4).toFixed(2)]; }
   if (r.mode === 'match') { const base = 1.5 + r.cols * r.rows * (r.faces - 1) * .22; return [r.name, true, +(base * .75).toFixed(2), +(base * 1.4).toFixed(2)]; }
+  if (r.mode === 'copycat') {   // rounds; as copycat/game.js's sample board: more colours and less time score lower
+    const base = Math.max(4, Math.round(13 - (r.pads - 4) * .8 - Math.max(0, 2 - r.wait) * 2));
+    return [r.name + '|score', false, Math.round(base * 1.15), Math.max(1, Math.round(base * .45))];
+  }
   if (r.mode === 'sling') {   // best: every block and all shots but one left over; typical: about half the blocks
     const blocks = (r.level || []).reduce((t, o) => t + (SLING_PTS[o.m || r.mat] || 100), 0);
     return [r.name + '|score', false, blocks + (r.shots - 1) * SLING_BONUS, Math.round(blocks * .45 / 50) * 50, 50];   // points come in 50s

@@ -934,5 +934,62 @@
   "by": "LunaByte",
   "updated": 1796187600000,
   "player": {}
+ },
+ {
+  "mode": "copycat",
+  "name": "Repeat Beat",
+  "pads": 3,
+  "wait": 2,
+  "flash": 0.6,
+  "gap": 0.3,
+  "useImgs": false,
+  "id": "seed31",
+  "by": "Ghosty",
+  "updated": 1796191200000,
+  "level": [],
+  "player": {}
+ },
+ {
+  "mode": "copycat",
+  "name": "Copy That",
+  "pads": 3,
+  "wait": 4,
+  "flash": 0.3,
+  "gap": 0.4,
+  "useImgs": false,
+  "id": "seed32",
+  "by": "Marble",
+  "updated": 1796194800000,
+  "level": [],
+  "player": {}
+ },
+ {
+  "mode": "copycat",
+  "name": "Memory Lane",
+  "pads": 5,
+  "wait": 2,
+  "flash": 0.8,
+  "gap": 0.4,
+  "useImgs": false,
+  "id": "seed33",
+  "by": "NovaFox",
+  "updated": 1796198400000,
+  "level": [],
+  "player": {}
+ },
+ {
+  "mode": "copycat",
+  "name": "Pattern Party",
+  "pads": 5,
+  "wait": 2.5,
+  "flash": 0.3,
+  "gap": 0.2,
+  "useImgs": true,
+  "img4": "deepsea",
+  "id": "seed34",
+  "by": "Quark",
+  "updated": 1796202000000,
+  "level": [],
+  "player": {}
  }
 ]

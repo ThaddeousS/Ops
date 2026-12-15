@@ -1,10 +1,10 @@
-// Makes the feed's starting games: 30 creations made with the in-app creators (Pictured, Match, Stack, Target, then
-// Sling Shot) with random settings, credited to the sample players. Writes src/js/games/seeded.json, which the app turns into feed
+// Makes the feed's starting games: 34 creations made with the in-app creators (Pictured, Match, Stack, Target, then
+// Sling Shot and Copy Cat) with random settings, credited to the sample players. Writes src/js/games/seeded.json, which the app turns into feed
 // games (published.js, syncPubGames) and the server's seed script uses for fake leaderboard scores and sample runs.
 //
-//   npm run seeded                 (the same 30 every time: the random numbers come from SEED)
+//   npm run seeded                 (the same 34 every time: the random numbers come from SEED)
 //
-// The Sling Shot games were added later (seed26 on). They're made after the first 25 are shuffled, so those kept their
+// The Sling Shot games (seed26 on) and the Copy Cat games (seed31 on) were added later. They're made after the first 25 are shuffled, so those kept their
 // names, ids and leaderboards.
 //   npm run seeded -- --seed 42    another set
 //
@@ -48,6 +48,7 @@ const NAMES = {
   pictured: ['Shattered Farm', 'Reef Repair', 'Cosmic Crack-Up', 'Sweet Smash', 'Jungle Jigsaw', 'Castle Crumble', 'Town Patch-Up', 'Dino Pieces', 'Galaxy Glue', 'Deep Sea Fix', 'Volcano Rebuild'],
   match: ['Colour Flip', 'Square Dance', 'Flip Frenzy', 'Tile Twister', 'Match Maker', 'Board Bash', 'Face Off', 'Flip Side'],
   stack: ['Sky Tower', 'Tower Time', 'Block Party', 'Stack Attack', 'High Rise', 'Teetering Tower', 'Brick by Brick', 'Up We Go'],
+  copycat: ['Colour Echo', 'Copy That', 'Follow the Glow', 'Pattern Party', 'Light Show', 'Memory Lane', 'Flash Back', 'Repeat Beat'],
   sling: ['Tower Toppler', 'Brick Breaker', 'Knock Out', 'Castle Crasher', 'Rock Launch', 'Pebble Pelt', 'Topple Time', 'Smash Hit'],
   target: ['Bullseye Blitz', 'Quick Draw', 'Pop Shot', 'Sharp Eye', 'Tap Trap', 'Spot On', 'Target Practice', 'Eagle Eye']
 };
@@ -87,8 +88,14 @@ function sling(k) {
   const level = S_LAYOUTS[layout]().map(([c, r]) => ({ kind: 'block', c, r, m: mix === 'one' ? mat : mix === 'rows' ? rows[Math.min(2, Math.floor(r / 2))] : pick(S_MATS) }));
   return { mode: 'sling', name: nameFor('sling'), shots: int(2, 5), height: pick(S_HEIGHTS), mat, dist: pick(S_DISTS), level };
 }
-const MAKE = { pictured, match, stack, target, sling };
-const LATER = { sling: 5 };   // made after the first shuffle, appended (see the top)
+// Copy Cat (src/js/copycat/engine.js: PADS 2..8, WAIT, FLASH, GAP_S in seconds); some with a gallery picture on a few pads
+function copycat() {
+  const pads = int(3, 6), r = { mode: 'copycat', name: nameFor('copycat'), pads, wait: pick([2, 2.5, 3, 4]), flash: pick([.3, .4, .5, .6, .8]), gap: pick([.15, .2, .25, .3, .4]), useImgs: rnd() < .4 };
+  if (r.useImgs) { const ps = shuffle(PICS); const m = int(1, pads); for (let k = 0; k < m; k++) r['img' + int(0, pads - 1)] = ps[k]; }
+  return r;
+}
+const MAKE = { pictured, match, stack, target, sling, copycat };
+const LATER = { sling: 5, copycat: 4 };   // made after the first shuffle, appended (see the top)
 
 const list = [];
 Object.entries(COUNTS).forEach(([kind, n]) => { for (let k = 0; k < n; k++) list.push(MAKE[kind]()); });
