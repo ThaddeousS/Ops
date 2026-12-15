@@ -4,7 +4,7 @@ import { initStore } from './store.js';
 import { backfillScores } from './social.js';
 import { GAMES } from './games/index.js';
 import { getDrafts, getPubs } from './storage.js';
-import { syncPubGames } from './published.js';
+import { loadShared, syncPubGames } from './published.js';
 import { PUZ_VIEWS, curBlank, curScroll, show } from './view.js';
 const viewOf = r => PUZ_VIEWS.includes(r.mode) ? r.mode : 'platformer';   // the creator a record opens in
 import { MODES, setupMode, templateMode } from './picker.js';
@@ -40,7 +40,7 @@ initStore().then(() => {                                  // player data first (
       return;
     }
     const [v, a, id, pid, bl, sc] = fromHash(); if (v !== shared.view || (v === 'player' && a !== shared.playerName) || (v === 'setup' && a !== setupMode) || (v === 'template' && a !== templateMode) || (v === 'platformer' && (a !== shared.scrollMode || (!!bl && !shared.curDraft.id) !== curBlank || (!shared.curDraft.id && !pid && a !== 'static' && a !== 'maze' && sc !== curScroll) || (id || null) !== shared.curDraft.id || (pid || null) !== (shared.curPub && shared.curPub.id || null))) || (PUZ_VIEWS.includes(v) && ((id || null) !== shared.curDraft.id || (pid || null) !== (shared.curPub && shared.curPub.id || null)))) show(v, a, true, id, pid, bl, sc); });
-  syncPubGames();
+  syncPubGames(); loadShared();                          // everyone's published games arrive in the background
   backfillScores(GAMES);                                  // put bests this player already had on the leaderboards
   const [v, a, id, pid, bl, sc] = fromHash(); show(v, a, true, id, pid, bl, sc);
 });

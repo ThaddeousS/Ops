@@ -9,6 +9,11 @@ const { DatabaseSync } = require('node:sqlite');
 
 const LIST_CAP = 30;
 const LISTS = ['drafts', 'published'];
+// the names of the app's seeded games (src/js/games/seeded.json), which no player may publish under
+const SEEDED_NAMES = (() => {
+  try { return new Set(JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'js', 'games', 'seeded.json'), 'utf8')).map((r) => String(r.name).toLowerCase())); }
+  catch (e) { return new Set(); }                                     // deployed without the app's source: only players' names count
+})();
 const SESSION_DAYS = 30;
 const REC_LIMIT = { free: 1, premium: 3 };   // stored recordings per player (rejected ones don't count)
 const STRIKES_TO_BAN = 3;                     // rejected recordings before a player can't record any more
@@ -293,6 +298,20 @@ function createDb(dataDir) {
       for (const l of LISTS) out[l] = q.recList.all(id, l).map((r) => parse(r.data)).filter(Boolean);
       out.empty = q.counts.get(id, id).n === 0;
       return out;
+    },
+    // the shared feed: every account's published games, newest first (guests' stay private: they have no name to
+    // show), each with its maker's username; not the viewer's own (the app has those)
+    sharedFeed(viewerId, limit = 150) {
+      return db.prepare(`SELECT r.data, p.username FROM records r JOIN players p ON p.id = r.player_id
+        WHERE r.list = 'published' AND p.kind = 'user' AND r.player_id <> ?
+        ORDER BY json_extract(r.data, '$.updated') DESC LIMIT ?`).all(viewerId || '', limit)
+        .map((r) => { const rec = parse(r.data); return rec && typeof rec === 'object' ? { ...rec, by: r.username } : null; }).filter(Boolean);
+    },
+    // is this name taken by one of the feed's seeded games or another player's published game? (names are leaderboard keys)
+    nameTaken(name, playerId) {
+      if (SEEDED_NAMES.has(String(name).trim().toLowerCase())) return true;
+      return !!db.prepare(`SELECT 1 FROM records WHERE list = 'published' AND player_id <> ?
+        AND lower(json_extract(data, '$.name')) = lower(?) LIMIT 1`).get(playerId || '', String(name).trim());
     },
     // the player's own level with this name (published first, then drafts), for score checks
     levelByName(id, name) {

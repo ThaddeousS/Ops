@@ -1,6 +1,7 @@
 import { shared } from './state.js';
 import { shuffle } from './util.js';
 import { GAMES } from './games/index.js';
+import { loadShared } from './published.js';
 import { addSlide, closeBoards, feed, io, mk, openSlide, slides } from './feed.js';
 import { home } from './home/helpers.js';
 import { getDrafts, getPubs } from './storage.js';
@@ -60,6 +61,7 @@ export function show(v, def, silent, draftId, pubId, blank, scroll) {
   document.body.classList.toggle('in-feed', f); document.body.classList.toggle('in-create', c);
   feed.classList.toggle('hidden', !f); home.classList.toggle('hidden', !h);
   createView.classList.toggle('hidden', !c); createView.classList.toggle('picker', pk);
+  if (f) loadShared(120000);                                                    // the shared feed, if it's over 2 minutes old: new games come in later batches
   if (f) buildFeed(def); else if (rv) openRuns(); else if (pl) startCreate(); else if (px) (v === 'match' ? startMatch : v === 'stack' ? startStack : v === 'target' ? startTarget : startPictured)(); else if (v === 'direction') renderDirections(); else if (v === 'puzzle') renderPuzzles(); else if (v === 'reflex') renderReflexes(); else if (v === 'template') renderTemplates(def); else if (v === 'setup') renderSetup(def); else if (pk) renderPicker(); else if (pr) { renderPlayer(def); home.scrollTop = 0; } else if (ep) { renderEditProfile(); home.scrollTop = 0; } else { renderHome(); home.scrollTop = 0; }
   if (pk && v !== 'create') {                                                    // a back arrow on every picker screen, to the screen before
     const to = v === 'template' && def !== 'maze' || v === 'setup' ? 'direction' : v === 'template' ? 'puzzle' : 'create';

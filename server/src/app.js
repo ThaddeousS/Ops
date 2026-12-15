@@ -281,8 +281,13 @@ function createApp({ db, staticDir, corsOrigin = '*', bodyLimit = '2mb', videoLi
   app.post('/api/check-name', (req, res) => {
     const name = req.body && req.body.name;
     if (typeof name !== 'string' || name.length > 100) return fail(res, 400, 'name must be a string');
-    res.json({ ok: !hasBadWords(name) });
+    if (hasBadWords(name)) return res.json({ ok: false, reason: 'bad_name' });
+    if (db.nameTaken(name, req.player && req.player.id)) return res.json({ ok: false, reason: 'taken' });   // another player's published game has it
+    res.json({ ok: true });
   });
+
+  /* ---- the shared feed: every account's published games, newest first, with the maker's username */
+  app.get('/api/feed', (req, res) => res.json(db.sharedFeed(req.player && req.player.id)));
 
   /* ---- level records: /api/drafts and /api/published */
   const listOf = (req, res) => {
@@ -299,6 +304,7 @@ function createApp({ db, staticDir, corsOrigin = '*', bodyLimit = '2mb', videoLi
     if (!REC_RE.test(id)) return fail(res, 400, 'invalid id');
     if (!rec || typeof rec !== 'object' || rec.id !== id || !Array.isArray(rec.level)) return fail(res, 400, 'body must be a level record with a matching id');
     if (list === 'published' && hasBadWords(rec.name)) return fail(res, 400, 'That name isn\u2019t allowed', { code: 'bad_name', field: 'name' });
+    if (list === 'published' && typeof rec.name === 'string' && db.nameTaken(rec.name, req.player.id)) return fail(res, 409, 'Another player\u2019s game already has that name', { code: 'name_taken', field: 'name' });
     db.putRecord(req.player.id, list, rec);
     res.sendStatus(204);
   });

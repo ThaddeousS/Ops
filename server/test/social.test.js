@@ -217,3 +217,26 @@ test('profiles: friends and yourself only; stats, ranked scores, published level
   assert.strictEqual((await call('GET', '/api/players/PixelPete', { token: pete })).body.relation, 'self');
   assert.strictEqual((await call('GET', '/api/players/PixelPete', { token: nova })).status, 403);
 });
+
+test('shared feed: every account\u2019s published games, newest first, with the maker; names stay unique', async () => {
+  const ann = await signUp(90, 'FeedAnn'), bo = await signUp(91, 'FeedBo');
+  const pub = (opts, id, name, updated, extra = {}) => call('PUT', '/api/published/' + id, { ...opts, body: { id, name, mode: 'stack', updated, level: [], player: {}, ...extra } });
+  assert.strictEqual((await pub({ token: ann }, 'fa1', 'Ann Tower', 1000)).status, 204);
+  assert.strictEqual((await pub({ token: ann }, 'fa2', 'Ann Targets', 3000, { mode: 'target' })).status, 204);
+  assert.strictEqual((await pub({ token: bo }, 'fb1', 'Bo Blocks', 2000)).status, 204);
+  assert.strictEqual((await pub({ id: G(92) }, 'fg1', 'Guest Game', 4000)).status, 204);            // a guest's: not shared
+  await call('PUT', '/api/drafts/fd1', { token: bo, body: { id: 'fd1', name: 'Bo Draft', level: [] } });   // drafts stay private
+
+  const seen = (await call('GET', '/api/feed', { token: bo })).body.filter((r) => /^f[abg]/.test(r.id));
+  assert.deepStrictEqual(seen.map((r) => [r.name, r.by, r.mode]), [['Ann Targets', 'FeedAnn', 'target'], ['Ann Tower', 'FeedAnn', 'stack']]);   // not Bo's own
+  const asGuest = (await call('GET', '/api/feed', { id: G(93) })).body.filter((r) => /^f[abg]/.test(r.id));
+  assert.deepStrictEqual(asGuest.map((r) => r.name), ['Ann Targets', 'Bo Blocks', 'Ann Tower']);
+
+  // a name another player published is taken (any case); your own can be published again
+  assert.deepStrictEqual((await call('POST', '/api/check-name', { token: bo, body: { name: 'ann tower' } })).body, { ok: false, reason: 'taken' });
+  assert.deepStrictEqual((await call('POST', '/api/check-name', { token: ann, body: { name: 'Ann Tower' } })).body, { ok: true });
+  const clash = await pub({ token: bo }, 'fb2', 'ANN TOWER', 5000);
+  assert.deepStrictEqual([clash.status, clash.body.code], [409, 'name_taken']);
+  assert.strictEqual((await pub({ token: ann }, 'fa1', 'Ann Tower', 6000)).status, 204);
+  assert.strictEqual((await pub({ token: ann }, 'fa3', 'brick by brick', 7000)).status, 409);       // a seeded game's name
+});

@@ -1,5 +1,6 @@
 import { GAMES } from './games/index.js';
-import { getPubs } from './storage.js';
+import { cleanRec, getPubs } from './storage.js';
+import { api, storeMode } from './store.js';
 import { loadPhaser } from './creator/phaser.js';
 import { fitScale } from './creator/hidpi.js';
 import { loadingScreen, warmUp } from './creator/loading.js';
@@ -79,8 +80,35 @@ const seededDefs = () => seeded || (seeded = SEEDED.map(r => {
   d.desc += ' Made by ' + r.by + '.';
   return d;
 }));
-export function syncPubGames() {                                                        // the seeded games, then the player's published ones
+// the shared feed (server mode): every other account's published games, from GET /api/feed. Each goes through
+// cleanRec (thumbnails and texts are built from it), and its def is kept while the record is unchanged.
+let sharedRecs = [], sharedAt = 0, sharedBusy = null;
+const sharedDefs = new Map();                                                     // id -> { updated, def }
+const byName = v => typeof v === 'string' ? v.replace(/[^\w.-]/g, '').slice(0, 30) : '';
+export function loadShared(maxAge = 0) {                                          // fetch it (again if older than maxAge ms); the feed picks it up from its next batch
+  if (storeMode() !== 'server' || sharedBusy || (sharedAt && Date.now() - sharedAt < maxAge)) return sharedBusy || Promise.resolve();
+  sharedBusy = api('GET', '/feed').then(list => {
+    sharedRecs = (Array.isArray(list) ? list : []).map(r => { const by = byName(r && r.by), rec = cleanRec(r); return rec && by ? { rec, by } : null; }).filter(Boolean);
+    sharedAt = Date.now(); syncPubGames();
+  }, () => {}).finally(() => { sharedBusy = null; });
+  return sharedBusy;
+}
+const sharedDef = ({ rec, by }) => {
+  const old = sharedDefs.get(rec.id);
+  if (old && old.updated === rec.updated && old.by === by) return old.def;
+  const d = pubDef(rec); d.shared = true; d.by = by; d.rec = rec;
+  d.desc = d.desc.replace('Made by you. ', '') + ' Made by ' + by + '.';
+  sharedDefs.set(rec.id, { updated: rec.updated, by, def: d });
+  return d;
+};
+export function syncPubGames() {                                                        // the player's published games, the seeded ones, then everyone else's
   GAMES.length = 0;
-  seededDefs().forEach(d => GAMES.push(d));
   getPubs().slice().reverse().forEach(r => GAMES.push(pubDef(r)));
+  seededDefs().forEach(d => GAMES.push(d));
+  const names = new Set(GAMES.map(d => d.name.toLowerCase()));                    // names are leaderboard keys: the first of a name wins
+  sharedRecs.forEach(s => {
+    if (names.has(s.rec.name.toLowerCase())) return;
+    let d; try { d = sharedDef(s); } catch (e) { return; }                         // a record this version can't play
+    names.add(d.name.toLowerCase()); GAMES.push(d);
+  });
 }
