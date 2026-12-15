@@ -103,9 +103,9 @@ export function slingSvg(recIn, uid = '', edit = false) {
   const vb = edit ? `${PX0 - 260} ${top - ROWS * CELL - 30} ${PW + 300} ${ROWS * CELL + (FLOOR - top) + 70}` : `${vl} ${FLOOR + 60 - vh} ${vw} ${vh}`;
   return `<svg viewBox="${vb}" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg"><defs>
     <linearGradient id="${id}s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${BG[0]}"/><stop offset="1" stop-color="${BG[1]}"/></linearGradient>
-    ${[...used].map(m => `<pattern id="${id}${m.id}" patternUnits="userSpaceOnUse" width="${CELL}" height="${CELL}"><rect width="${CELL}" height="${CELL}" fill="${m.c}"/><image href="${matSrc(m.id)}" width="${CELL}" height="${CELL}" opacity=".85"/></pattern>`).join('')}
-    <pattern id="${id}p" patternUnits="userSpaceOnUse" width="48" height="48"><image href="${matSrc('stone')}" width="48" height="48"/></pattern>
-    <pattern id="${id}g" patternUnits="userSpaceOnUse" width="40" height="40"><image href="${matSrc('dirt')}" width="40" height="40"/></pattern></defs>
+    ${[...used].map(m => `<pattern id="${id}${m.id}" patternUnits="userSpaceOnUse" width="${CELL * 2}" height="${CELL * 2}"><rect width="${CELL * 2}" height="${CELL * 2}" fill="${m.c}"/><image href="${matSrc(m.id)}" width="${CELL * 2}" height="${CELL * 2}" opacity=".85"/></pattern>`).join('')}
+    <pattern id="${id}p" patternUnits="userSpaceOnUse" width="96" height="96"><image href="${matSrc('stone')}" width="96" height="96"/></pattern>
+    <pattern id="${id}g" patternUnits="userSpaceOnUse" width="96" height="96"><image href="${matSrc('dirt')}" width="96" height="96"/></pattern></defs>
     <rect x="-1600" y="-1200" width="${W + 3200}" height="${H + 1600}" fill="url(#${id}s)"/>
     <rect x="-1600" y="${FLOOR}" width="${W + 3200}" height="800" fill="url(#${id}g)"/><rect x="-1600" y="${FLOOR - 4}" width="${W + 3200}" height="8" fill="#5cae3d"/>
     <rect x="${PX0}" y="${top}" width="${PW}" height="${FLOOR - top}" fill="url(#${id}p)" stroke="#4d535c" stroke-width="3"/>
@@ -259,13 +259,13 @@ export function playSling(parent, recIn, opts = {}) {
       [[0, 0, 46], [-40, 12, 32], [42, 10, 36], [12, -22, 30]].forEach(([dx, dy, rr]) => { g.moveTo(cx + dx * sz + rr * sz, y + dy * sz); g.arc(cx + dx * sz, y + dy * sz, rr * sz, 0, Math.PI * 2); });
       g.fill();
     });
-    g.fillStyle = pat('dirt', 40) || '#7a5230'; g.fillRect(WORLD_L - W, FLOOR, W * 4, 400 + Hc / k);
+    g.fillStyle = pat('dirt', 160) || '#7a5230'; g.fillRect(WORLD_L - W, FLOOR, W * 4, 400 + Hc / k);
     g.fillStyle = '#5cae3d'; g.fillRect(WORLD_L - W, FLOOR - 4, W * 4, 8);
-    g.fillStyle = pat('stone', 48) || '#8d939c'; g.fillRect(PX0, top, PW, FLOOR - top); g.strokeStyle = '#4d535c'; g.lineWidth = 3; g.strokeRect(PX0, top, PW, FLOOR - top);
+    g.fillStyle = pat('stone', 160) || '#8d939c'; g.fillRect(PX0, top, PW, FLOOR - top); g.strokeStyle = '#4d535c'; g.lineWidth = 3; g.strokeRect(PX0, top, PW, FLOOR - top);
     const pats = {};
     blocks.forEach(b => {
       if (b.gone) return;
-      const m = b.mat, bp = m.id in pats ? pats[m.id] : (pats[m.id] = pat(m.id, CELL));
+      const m = b.mat, bp = m.id in pats ? pats[m.id] : (pats[m.id] = pat(m.id, CELL * 2));   // half a tile per block: the smooth tiles' shapes are big
       g.save(); g.translate(b.position.x, b.position.y); g.rotate(b.angle);
       g.fillStyle = m.c; g.fillRect(-CELL / 2 + 1, -CELL / 2 + 1, CELL - 2, CELL - 2);
       if (bp) { g.globalAlpha = .85; g.fillStyle = bp; g.fillRect(-CELL / 2 + 1, -CELL / 2 + 1, CELL - 2, CELL - 2); g.globalAlpha = 1; }

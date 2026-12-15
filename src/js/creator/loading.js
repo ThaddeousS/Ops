@@ -4,7 +4,7 @@
 // player is already moving made the first seconds stutter:
 //   1. the art (character sheets, material tiles, balls and springs) is decoded (loadPhaser)
 //   2. the scene is built (createScene: textures, bodies, the level's objects)
-//   3. the first frames are drawn: the GPU compiles shaders (the cartoon filter's too) and takes the textures in;
+//   3. the first frames are drawn: the GPU compiles shaders and takes the textures in;
 //      meanwhile the sounds and the level's music track are decoded (sfx.js, the scene's s.audioReady)
 // The screen covers the game until all of that is done. During 3 the scene is paused, so physics, the clock and an
 // auto-scroll don't start, and it's let go once frames come out steadily for long enough (or after WARM_MAX ms).
@@ -39,7 +39,7 @@ export function loadingScreen(parent, dark) {
 
 // Holds a just-created scene paused until its first frames are drawn steadily, then resumes it and resolves.
 // It also sizes the canvas for this device before play starts: the paused frames cost the GPU what play will (the
-// whole level through the cartoon filter), so if they come too slowly (under 48 fps: the middle of the last
+// whole level), so if they come too slowly (under 48 fps: the middle of the last
 // SAMPLE frames over FRAME_OK ms), K is lowered a step (game.hiLower, remembered for later games) and it measures
 // again. Before, a weak GPU played the first seconds of every level at full sharpness, slowly, until the in-game
 // check caught up. onStep(part) reports progress (0..1) along the way.

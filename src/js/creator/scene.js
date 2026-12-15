@@ -7,8 +7,7 @@ import { createView, curBlank, curScroll } from '../view.js';
 import { BALLS, COLLECTS, ENEMY_SKINS, LIQUIDS, LQ, PV, SKINS, ballOf, collectHud, collectOf, drawEnemy } from './data.js';
 import { openObjMenu } from './toolbar.js';
 import { TD_DIRS, heroArt, heroScale, heroTd, heroTdScale, heroTextures } from './heroes.js';
-import { isMat, matImg, matKey, matScale, materialTextures } from './materials.js';
-import { addToon } from './toon.js';
+import { REPEAT, isMat, matImg, matKey, matScale, materialTextures } from './materials.js';
 import { DEFAULT_BG, addBackdrop } from './backgrounds.js';
 import { DEFAULT_MUSIC, playMusic, playSfx, preloadMusic, preloadSfx, skinSfx, stopMusic } from './sfx.js';
 import { addTouchPad, touchScreen } from './touchpad.js';
@@ -34,13 +33,12 @@ export function createScene() {
   materialTextures(s);                                                         // floors, walls, slopes and the ground: repeating PixelLab tiles
   heroTextures(s);                                                             // the character skins: sprite sheets with a walk cycle
   interTextures(s);                                                            // ball sprites (interactables.js); springs are drawn per object by springTex
-  s.toon = addToon(s, s.cameras.main); const spread0 = s.toon ? s.toon.spread : 0;                                // cartoon look: flat colours and soft edges (toon.js; WebGL only)
   // keeping up: the camera's zoom and the filter's sample spacing follow K, and when frames take too long (a weaker
   // GPU drawing a sharp canvas) K is lowered a step at a time, down to 1 (hidpi.js: game.hiLower makes the canvas
   // smaller). The loading screen already sized it for this device (loading.js warmUp); this catches what's left,
   // a busier part of the level for example, judged a second at a time.
   let zoomK = 0; const fps = { t: 0, n: 0, from: 0 };
-  s.syncK = () => { if (zoomK === s.K) return; zoomK = s.K; s.cameras.main.setZoom(zoomK); if (s.toon) s.toon.spread = spread0 * zoomK; };
+  s.syncK = () => { if (zoomK === s.K) return; zoomK = s.K; s.cameras.main.setZoom(zoomK); };
   const watchFps = () => {
     const now = performance.now();
     if (document.hidden || !fps.t || now - fps.t > 250) { fps.t = now; fps.n = 0; fps.from = now; return; }   // first frame, or back from a pause: start over
@@ -402,7 +400,7 @@ export function createScene() {
   if (TD) DEF.finish = { w: 40, h: 40, rot: 0 };                                 // maze: one grid cell
   const isGoal = o => o.kind === 'collectable' || o.kind === 'finish';
   const rotOf = o => ((Math.round(o.ang / 90) % 4) + 4) % 4;                     // nearest 90\u00b0 step: used for spring strength and the old 90\u00b0 layouts; Matter bodies themselves rotate freely
-  const TS = TD ? 1.25 : 1;                                                      // tile scale: a maze cell is exactly one tile
+  const TS = TD ? 40 / REPEAT : 1;                                               // tile scale: a maze cell is exactly one tile
   let triN = 0;
   const triTex = o => {                                                          // a slope's picture: the material clipped to the triangle, redrawn when its size, material or side changes
     const w = Math.max(2, Math.round(o.w)), h = Math.max(2, Math.round(o.h)), sig = [w, h, o.tex, !!o.flip].join();
@@ -794,6 +792,7 @@ export function createScene() {
   s.api = {
     setEditing(on) {
       const was = s.editing; s.editing = on; s.drag = null; resetGoals();
+      if (on && !was && s.start) { calm(); pReset(s.start.x, s.start.y); }       // back to Create: the character returns to its starting spot (in Create mode its position is the start)
       if (!on && (was || !s.start)) s.start = { x: s.player.x, y: s.player.y };                      // "Play again" returns here
       if (on) { s.matter.world.pause(); s.pv(0, 0); s.locked = false; }
       else { s.matter.world.resume(); pReset(s.player.x, s.player.y); s.sel = null; s.view(); }

@@ -3,8 +3,7 @@
 // CSS pixel and the scene's main camera zooms by K (createScene: s.K, s.VW, s.VH), so the level is still laid out in
 // the same logical pixels as before.
 //
-// Every canvas pixel goes through the cartoon filter (toon.js) each frame, so the cost grows with K squared. K is
-// therefore held to a pixel budget (BUDGET, about a 1080p screen's worth), and lowered further when the device can't
+// Every canvas pixel is drawn each frame, so the cost grows with K squared. K is therefore held to a pixel budget (BUDGET, about a 1080p screen's worth), and lowered further when the device can't
 // keep up: first while the loading screen is up (loading.js warmUp), then while playing (createScene: watchFps); both
 // call game.hiLower. K is never below 1: the canvas is never smaller than its box on the page.
 
