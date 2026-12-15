@@ -863,3 +863,30 @@ button.runwho:hover{background:rgba(0,0,0,.6)}
 .htabs .fcard.chc .facts{gap:6px}
 .chtag{position:absolute;top:8px;left:8px;z-index:1;padding:2px 8px;border-radius:999px;background:rgba(0,0,0,.4);color:#fff;font-size:10px;font-weight:800;letter-spacing:.02em}
 .chtag.new{background:#ffd23f;color:#1b1500}
+
+/* ---- Your games / Your videos / Your scores: every tab a sideways row of cards, all three panels the same height */
+.tabs-own{--trow:206px}
+.tabs-own .tabpanel{min-height:calc(var(--trow) + 60px);display:flex;flex-direction:column;justify-content:center}
+.tabs-own .tabpanel > .sempty,.tabs-own .slist > .sempty{min-height:var(--trow);display:grid;place-content:center}
+.tabs-own .hrow{min-height:var(--trow)}
+.tabs-own .slist{flex-direction:row;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding-bottom:4px}
+.tabs-own .slist::-webkit-scrollbar{display:none}
+.tabs-own .slist > .sempty{flex:1}
+/* Your scores: a card per game */
+.tabs-own .srow{flex:0 0 158px;width:auto;height:var(--trow);flex-direction:column;justify-content:center;gap:8px;padding:14px 10px;text-align:center;scroll-snap-align:start;color:var(--ink)}
+.tabs-own .srow .sth{width:64px;height:64px;font-size:34px;border-radius:16px}
+.tabs-own .srow .sth .gi{width:34px;height:34px}
+.tabs-own .sname{flex:none;width:100%}
+.tabs-own .sname b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tabs-own .sscore{text-align:center}
+/* Your videos: a card per recorded run (status chip on top, the run in the middle, who can watch / delete at the bottom) */
+.tabs-own .rlist .rrow{flex:0 0 200px;height:var(--trow);display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr auto;gap:6px;padding:10px;scroll-snap-align:start;position:relative}
+.tabs-own .rlist .rrow .rmain{grid-column:1 / -1;flex-direction:column;justify-content:center;gap:6px;min-height:0;padding:22px 4px 0;text-align:center}
+.tabs-own .rlist .rrow .rth{width:64px;height:64px;border-radius:16px}
+.tabs-own .rlist .rtext{width:100%;min-width:0}
+.tabs-own .rlist .rtext b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tabs-own .rlist .rtext small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tabs-own .rlist .rrow .fbtn{margin:0;width:100%;min-width:0;padding:0 6px;overflow:hidden;text-overflow:ellipsis}
+.tabs-own .rlist .rrow.gone .fbtn{grid-column:1 / -1}
+.tabs-own .rlist .rrow.own > .rstatus{top:10px;left:10px;bottom:auto}
+.tabs-own .rlist .rrow:not(.own) .rmain{padding-top:0}

@@ -271,7 +271,18 @@ function friendsSection(onFriends) {
   return fs;
 }
 
-const homeTabs = {};                               // the tab last open in each of the home page's tabbed sections
+const homeTabs = {};
+// scroll arrows in a section's header for its sideways row (Your scores and Your videos are rows of cards under their tabs)
+function withArrows(sec, rowSel) {
+  const head = sec.querySelector('.hrowhead'), row = sec.querySelector(rowSel);
+  if (!head || !row) return sec;
+  const arrows = mk('div', 'arrows'), l = mk('button', null, '\u2039'), r = mk('button', null, '\u203a');
+  l.type = r.type = 'button'; l.setAttribute('aria-label', 'Scroll left'); r.setAttribute('aria-label', 'Scroll right');
+  l.addEventListener('click', () => row.scrollBy({ left: -row.clientWidth * .8, behavior: 'smooth' }));
+  r.addEventListener('click', () => row.scrollBy({ left: row.clientWidth * .8, behavior: 'smooth' }));
+  arrows.append(l, r); head.appendChild(arrows);
+  return sec;
+}                               // the tab last open in each of the home page's tabbed sections
 
 // a section under a tab: its title goes (the tab names it), its note (such as "1 of 3") and scroll arrows stay
 function bare(sec) {
@@ -334,11 +345,11 @@ export function renderHome() {
   const games = mine.length ? bare(section('Your games', mine.map(m => m.el)))
     : mk('div', 'sempty', 'Nothing here yet. Hit Start creating and your levels are saved here as you build.');
   const sc = mk('div');                            // redrawn once the server's ranks arrive
-  sc.appendChild(bare(scoresSection(played)));
+  sc.appendChild(withArrows(bare(scoresSection(played)), '.slist'));
   const ownTabs = [{ id: 'games', label: 'Your games', el: games }];
   if (online) {                                    // recorded runs need the server; friends see them on your profile
     let runs;
-    if (acct) runs = bare(recordingsSection());
+    if (acct) runs = withArrows(bare(recordingsSection()), '.rlist');
     else {
       runs = mk('div', 'sempty fprompt');
       const b = mk('button', 'pbtn main', 'Log in or sign up'); b.type = 'button';
@@ -413,6 +424,6 @@ export function renderHome() {
   if (online) fetchBoards(GAMES.map(d => d.key || d.name)).then(changed => {
     if (!changed || !wrap.isConnected) return;
     prof.replaceWith(profileCard(played, online, acct));
-    sc.replaceChildren(bare(scoresSection(played)));
+    sc.replaceChildren(withArrows(bare(scoresSection(played)), '.slist'));
   });
 }
