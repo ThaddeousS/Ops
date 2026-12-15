@@ -5,6 +5,7 @@ import { store, storeMode, getAccount, logOut } from '../store.js';
 import { fetchBoards, getFriends, searchPlayers, addFriend, acceptFriend, removeFriend, isOnlineNow } from '../social.js';
 import { openAccount } from '../account.js';
 import { recordingsSection } from '../recorder.js';
+import { challengesSection } from '../challenge.js';
 import { applyLook, lookOf, myLook, paintAvatar, paintBadge, paintBg, premiumTag } from './looks.js';
 import { FRIENDS, avatar, bestOf, fmtScore, friendTile, grad, hasPlayed, home, madeTile, rankOf, runsOf, section, tile, toast } from './helpers.js';
 import { deleteDraft, deletePub, getDrafts, getPubs } from '../storage.js';
@@ -375,8 +376,19 @@ export function renderHome() {
       tabs.count('friends', incoming.length, incoming.length === 1 ? 'friend request' : 'friend requests');      // requests wait in the Friends tab: show how many
     });
   }
+  // Challenges (challenge.js): friends' scores to beat and the ones you sent. Accounts in server mode
+  let chEl = null;
+  if (online && acct) chEl = bare(challengesSection(n => tabs.count('challenges', n, n === 1 ? 'challenge to play' : 'challenges to play')));
+  else if (online) {
+    chEl = mk('div', 'sempty fprompt');
+    const b = mk('button', 'pbtn main', 'Log in or sign up'); b.type = 'button';
+    b.addEventListener('click', () => openAccount('signup'));
+    chEl.append(mk('p', null, 'Log in or sign up to challenge your friends to beat your scores.'), b);
+  }
+  if (shared.homeTab) { homeTabs.social = shared.homeTab; shared.homeTab = null; }   // a tab asked for (challenge.js openTab)
   tabs = tabbedSection('social', 'Friends and games', [
     { id: 'friends', label: 'Friends', el: bare(friendsEl) },
+    ...(chEl ? [{ id: 'challenges', label: 'Challenges', el: chEl }] : []),
     { id: 'recent', label: 'Recently played', el: recent },
     { id: 'theirs', label: 'Friends played', el: friendGames },
   ]);

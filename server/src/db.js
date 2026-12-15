@@ -93,6 +93,22 @@ CREATE TABLE IF NOT EXISTS reports (       -- players reporting a recorded run
   created      INTEGER NOT NULL,
   PRIMARY KEY (recording_id, reporter_id)
 );
+CREATE TABLE IF NOT EXISTS challenges (    -- a friend challenged to beat a score on one feed game
+  id        TEXT PRIMARY KEY,
+  from_id   TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  to_id     TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  game      TEXT NOT NULL,                 -- the game's name (names are unique: they're leaderboard keys)
+  board     TEXT NOT NULL,                 -- the board the score is on: the name, or "<name>|score"
+  lower     INTEGER NOT NULL,              -- 1: lower is better (a time)
+  score     REAL NOT NULL,                 -- the score to beat
+  status    TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'beaten')),
+  best      REAL,                          -- the challenged player's best try so far
+  tries     INTEGER NOT NULL DEFAULT 0,
+  created   INTEGER NOT NULL,
+  played    INTEGER                        -- the last try
+);
+CREATE INDEX IF NOT EXISTS challenges_to ON challenges (to_id, created);
+CREATE INDEX IF NOT EXISTS challenges_from ON challenges (from_id, created);
 `;
 
 const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
@@ -480,6 +496,57 @@ function createDb(dataDir) {
     },
     acceptFriend: (me, otherId) => q.friendAccept.run(otherId, me).changes > 0,
     removeFriend: (me, otherId) => q.friendDel.run(me, otherId, otherId, me).changes > 0,
+
+    /* ---- challenges between friends: beat my score on this game. One open challenge per sender, receiver and board
+       (sending another replaces it). Replying (sending one back) removes the one being answered. */
+    challenge: tx((fromId, toId, { game, board, lower, score, reply = null }) => {
+      if (relation(fromId, toId) !== 'friends') throw new DbError(403, 'You can only challenge friends', { code: 'not_friends' });
+      if (reply) db.prepare('DELETE FROM challenges WHERE id = ? AND to_id = ?').run(reply, fromId);
+      db.prepare("DELETE FROM challenges WHERE from_id = ? AND to_id = ? AND board = ?").run(fromId, toId, board);
+      const id = 'c_' + crypto.randomBytes(9).toString('base64url');
+      db.prepare('INSERT INTO challenges (id, from_id, to_id, game, board, lower, score, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+        .run(id, fromId, toId, game, board, lower ? 1 : 0, score, Date.now());
+      const extra = db.prepare('SELECT id FROM challenges WHERE to_id = ? ORDER BY created DESC LIMIT -1 OFFSET 50').all(toId);   // a player keeps the newest 50
+      extra.forEach((r) => db.prepare('DELETE FROM challenges WHERE id = ?').run(r.id));
+      return id;
+    }),
+    // the player's challenges: incoming (to beat) and outgoing (sent), newest first. A game that isn't seeded comes with
+    // its published record (and maker), so the app can play it even when it isn't in the player's feed
+    challenges(me) {
+      const rows = db.prepare(`SELECT c.*, f.username AS f_name, f.color AS f_color, f.last_seen AS f_seen, f.premium AS f_premium, f.avatar AS f_avatar,
+          t.username AS t_name, t.color AS t_color, t.last_seen AS t_seen, t.premium AS t_premium, t.avatar AS t_avatar
+        FROM challenges c JOIN players f ON f.id = c.from_id JOIN players t ON t.id = c.to_id
+        WHERE (c.to_id = ? OR c.from_id = ?) ORDER BY c.created DESC LIMIT 100`).all(me, me);
+      const recs = new Map();
+      const recOf = (game) => {
+        if (SEEDED_NAMES.has(game.toLowerCase())) return null;
+        if (!recs.has(game)) {
+          const r = db.prepare(`SELECT r.data, p.username FROM records r JOIN players p ON p.id = r.player_id
+            WHERE r.list = 'published' AND p.kind = 'user' AND lower(json_extract(r.data, '$.name')) = lower(?) LIMIT 1`).get(game);
+          recs.set(game, r ? { rec: parse(r.data), by: r.username } : null);
+        }
+        return recs.get(game);
+      };
+      const who = (r, k) => publicOf({ id: r[k + '_id'], username: r[k[0] + '_name'], color: r[k[0] + '_color'], last_seen: r[k[0] + '_seen'], premium: r[k[0] + '_premium'], avatar: r[k[0] + '_avatar'] });
+      const out = { incoming: [], outgoing: [] };
+      for (const r of rows) {
+        const c = { id: r.id, game: r.game, board: r.board, lower: r.lower === 1, score: r.score, status: r.status, best: r.best, tries: r.tries, created: r.created, played: r.played };
+        if (r.to_id === me) { const g = recOf(r.game); out.incoming.push({ ...c, from: who(r, 'from'), ...(g ? { rec: g.rec, by: g.by } : {}) }); }
+        else out.outgoing.push({ ...c, to: who(r, 'to') });
+      }
+      return out;
+    },
+    // the challenged player finished a try: keep their best, and mark it beaten once they beat the score
+    challengeTry(me, id, value) {
+      const c = db.prepare('SELECT * FROM challenges WHERE id = ? AND to_id = ?').get(id, me);
+      if (!c) return null;
+      const better = (a, b) => b == null || (c.lower ? a < b : a > b);
+      const best = better(value, c.best) ? value : c.best, beaten = c.status === 'beaten' || (c.lower ? value < c.score : value > c.score);
+      db.prepare('UPDATE challenges SET best = ?, tries = tries + 1, played = ?, status = ? WHERE id = ?').run(best, Date.now(), beaten ? 'beaten' : 'open', id);
+      return { beaten, best };
+    },
+    // the sender takes it back, or the challenged player drops it
+    removeChallenge: (me, id) => db.prepare('DELETE FROM challenges WHERE id = ? AND (to_id = ? OR from_id = ?)').run(id, me, me).changes > 0,
     relation,
   };
 }

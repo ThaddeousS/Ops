@@ -191,6 +191,31 @@ function createApp({ db, staticDir, corsOrigin = '*', bodyLimit = '2mb', videoLi
     res.sendStatus(db.removeFriend(req.player.id, u.id) ? 204 : 404);
   });
 
+  /* ---- challenges (accounts only): beat a friend's score on one game */
+  app.get('/api/challenges', needUser, (req, res) => res.json(db.challenges(req.player.id)));
+  // {to: username, game, board, lower, score, reply?}: board is the game's name (a time) or "<name>|score"
+  app.post('/api/challenges', needUser, (req, res) => {
+    const b = req.body || {};
+    const game = typeof b.game === 'string' ? b.game.trim() : '', board = typeof b.board === 'string' ? b.board : '';
+    if (!game || game.length > 40 || /[<>&"`]/.test(game)) return fail(res, 400, 'game must be a game\'s name');
+    if (board !== game && board !== game + '|score') return fail(res, 400, 'board must be the game\'s name or "<name>|score"');
+    if (typeof b.score !== 'number' || !Number.isFinite(b.score) || b.score < 0 || b.score > 1e7) return fail(res, 400, 'score must be a number');
+    if (b.reply != null && (typeof b.reply !== 'string' || !REC_RE.test(b.reply))) return fail(res, 400, 'bad reply id');
+    const u = db.userByUsername(String(b.to || ''));
+    if (!u || u.kind !== 'user') return fail(res, 404, 'No player with that name');
+    if (u.id === req.player.id) return fail(res, 400, 'You can\'t challenge yourself');
+    res.status(201).json({ id: db.challenge(req.player.id, u.id, { game, board, lower: !!b.lower, score: b.score, reply: b.reply || null }) });
+  });
+  // the challenged player finished a try: {score}
+  app.post('/api/challenges/:id/try', needUser, (req, res) => {
+    const v = (req.body || {}).score;
+    if (typeof v !== 'number' || !Number.isFinite(v)) return fail(res, 400, 'score must be a number');
+    const r = db.challengeTry(req.player.id, req.params.id, v);
+    if (!r) return fail(res, 404, 'No such challenge');
+    res.json(r);
+  });
+  app.delete('/api/challenges/:id', needUser, (req, res) => res.sendStatus(db.removeChallenge(req.player.id, req.params.id) ? 204 : 404));
+
   /* ---- recorded runs (accounts only): a video of at most 30 s, kept on the player's profile for friends to watch */
   const VIDEO_TYPES = ['video/webm', 'video/mp4'];
   const VISIBILITY = ['private', 'friends', 'public'];   // who may watch: only you, your friends, anyone

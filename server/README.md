@@ -101,6 +101,15 @@ Every route except `/api/health` and `/api/auth/login` needs either `X-Player-Id
 | `POST /api/friends/:username/accept` | `{relation: 'friends'}`, or 404 if there's no request |
 | `DELETE /api/friends/:username` | 204: declines a request, cancels your own, or unfriends |
 
+**Challenges** (accounts only). A player challenges a friend to beat a score on one feed game. The app sends one from the feed's end card after a run with a score (a failed platformer or maze run has none), and lists them in the Challenges tab on the profile.
+
+| Method and path | Result |
+|---|---|
+| `GET /api/challenges` | `{incoming: [...], outgoing: [...]}`, newest first. Each is `{id, game, board, lower, score, status, best, tries, created, played}` plus `from` (incoming) or `to` (outgoing) as a player (`{username, color, lastSeen, look, premium, avatar}`). `status` is `open` or `beaten`; `best` and `tries` are the challenged player's. An incoming challenge on a game that isn't seeded also has `rec` (the published record) and `by` (its maker), so the app can play it when it isn't in that player's feed |
+| `POST /api/challenges` | body `{to, game, board, lower, score, reply?}`: `board` is the game's name (a time) or `<name>\|score`, `score` the number to beat. `201 {id}`. Friends only (`403 not_friends`). A newer challenge to the same friend on the same board replaces the older one; `reply` (the id of a challenge you got) removes that one, for sending it back. A player keeps their newest 50 incoming |
+| `POST /api/challenges/:id/try` | body `{score}`, the challenged player's finished try: `{beaten, best}`. Keeps their best, and marks it `beaten` once a try beats the score. 404 if it isn't a challenge to you |
+| `DELETE /api/challenges/:id` | 204: the sender takes it back or the challenged player drops it; 404 otherwise |
+
 **Recorded runs.** A video of the player playing a game, filmed in the browser (camera bubble plus game, or camera only), at most 30 seconds. Free players keep 1, Premium players 3. Each has a `visibility`: `private` (only its owner), `friends` (the owner's friends too) or `public` (anyone, guests included). Recording, listing your own and changing them need an account; the feed and public videos don't.
 
 | Method and path | Result |
@@ -128,6 +137,7 @@ Every route except `/api/health` and `/api/auth/login` needs either `X-Player-Id
 | `friendships` | requester, addressee, `pending` or `accepted` |
 | `recordings` | recorded runs: owner, game, score text, duration, file type and size, visibility (`private`, `friends`, `public`), moderation `status`, `reason`, `mod_score` and `mod_heard` (the speech check's transcript, only for runs it held or rejected). The videos themselves are files in `DATA_DIR/videos/<id>.webm` (or `.mp4`), not in the database; deleting a recording or a player deletes the files |
 | `reports` | one row per player per reported recording, with the reason |
+| `challenges` | a friend challenged to beat a score: sender, receiver, game, board, direction, score, `open` / `beaten`, the receiver's best try and number of tries |
 
 `players` also has `strikes` (recordings rejected by moderation) and `rec_banned` (set at 3 strikes; the account can't record any more).
 

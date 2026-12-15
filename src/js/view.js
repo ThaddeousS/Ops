@@ -31,7 +31,8 @@ function teardownFeed() {
 function buildFeed(start) {
   teardownFeed(); feed.scrollTop = 0;
   startTypes(start);                                                             // the game types take turns (feed.js)
-  if (start) addSlide(start);                                                    // a game asked for comes first
+  const ch = shared.challenge; shared.challenge = null;                          // a challenge being played (challenge.js) goes with it
+  if (start) addSlide(start, ch);                                                // a game asked for comes first
   addGames(Math.max(12, GAMES.length));
 }
 export let curScroll = null;                                                            // 'auto' | 'manual' for scrolling levels, null for static

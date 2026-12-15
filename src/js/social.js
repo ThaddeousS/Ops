@@ -51,3 +51,11 @@ export const addFriend = (username) => api('POST', '/friends/' + encodeURICompon
 export const acceptFriend = (username) => api('POST', '/friends/' + encodeURIComponent(username) + '/accept');
 export const removeFriend = (username) => api('DELETE', '/friends/' + encodeURIComponent(username));
 export const isOnlineNow = (lastSeen) => Date.now() - lastSeen < 3 * 60e3;
+
+/* ---- challenges (accounts only): beat a friend's score on one game */
+export const getChallenges = () => api('GET', '/challenges');
+export const sendChallenge = (to, c) => api('POST', '/challenges', { to, game: c.game, board: c.board, lower: !!c.lower, score: c.score, ...(c.reply ? { reply: c.reply } : {}) });
+export const challengeTry = (id, score) => api('POST', '/challenges/' + encodeURIComponent(id) + '/try', { score });
+export const dropChallenge = (id) => api('DELETE', '/challenges/' + encodeURIComponent(id));
+// a board with only friends' scores (and yours), fetched fresh each time
+export const fetchFriendsBoard = (key) => api('GET', '/leaderboard/' + encodeURIComponent(key) + '?scope=friends&limit=10');

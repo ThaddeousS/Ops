@@ -832,3 +832,34 @@ button.runwho:hover{background:rgba(0,0,0,.6)}
 .cpcard .pxprem{top:6px;right:6px}
 .cpcard.added{animation:cpadd .45s ease}
 @keyframes cpadd{0%{box-shadow:0 0 0 0 #ffd23f}40%{box-shadow:0 0 0 5px #ffd23f;transform:scale(.96)}100%{box-shadow:0 0 0 0 transparent}}
+
+/* ---- challenges (challenge.js): end-card buttons, the friends-only board, the celebration, the friends dialog, the Challenges tab */
+.chbtns{display:flex;flex-direction:column;gap:8px;width:min(260px,78%);margin-top:14px}
+.chbtns:empty{display:none}
+.chbtns .cwb{height:44px;padding:0 20px;font-size:15px}
+.chbtns .cwb:not(.main){background:rgba(0,0,0,.28)}
+.chbtns .cwb.chsend{border-color:#ffd23f;color:#ffd23f}
+.chbtns .cwb:disabled{opacity:.7;cursor:default}
+.cta[hidden]{display:none}
+.lb.lbf{top:calc(58px + env(safe-area-inset-top))}
+.lb.lbf .lbchip svg{stroke:#7be0a8}
+.lb.open,.lb:hover{z-index:7}
+.lbr.chto{background:rgba(255,79,123,.16);margin-bottom:4px}
+.lbr.chto .rk{color:#ff7d9c}
+.lbr.chto .nm,.lbr.chto .sc{color:#fff;font-weight:800}
+.overlay.chwon h2{animation:chpop .9s cubic-bezier(.2,1.6,.4,1) both;color:#ffd23f;text-shadow:0 0 18px rgba(255,210,63,.7)}
+.overlay.chwon .ico{animation:chspin 1s ease-out both}
+@keyframes chpop{0%{transform:scale(.3);opacity:0}60%{transform:scale(1.18);opacity:1}100%{transform:none}}
+@keyframes chspin{0%{transform:scale(.2) rotate(-200deg)}70%{transform:scale(1.25) rotate(10deg)}100%{transform:none}}
+.confetti{position:absolute;inset:0;width:100%;height:100%;z-index:6;pointer-events:none}
+.chcard{position:relative;width:min(calc(380px*var(--cz)),92vw);max-height:88dvh;display:flex;flex-direction:column}
+.chcard .chx{position:absolute;top:10px;right:12px;width:34px;height:34px;border:0;border-radius:50%;background:rgba(255,255,255,.1);color:#fff;font-size:20px;line-height:1;cursor:pointer}
+.chlist{display:flex;flex-direction:column;gap:8px;overflow:auto;text-align:left;margin:0 -4px;padding:0 4px}
+.chlist .sempty p{margin:0 0 12px}
+.chf .facts{display:flex;margin-left:auto;flex:none}
+.htabs .fcard.chc{position:relative;gap:5px}
+.htabs .fcard.chc .fav{width:52px;height:52px;font-size:20px}
+.htabs .fcard.chc .fname small.chg{color:var(--ink);font-weight:700}
+.htabs .fcard.chc .facts{gap:6px}
+.chtag{position:absolute;top:8px;left:8px;z-index:1;padding:2px 8px;border-radius:999px;background:rgba(0,0,0,.4);color:#fff;font-size:10px;font-weight:800;letter-spacing:.02em}
+.chtag.new{background:#ffd23f;color:#1b1500}

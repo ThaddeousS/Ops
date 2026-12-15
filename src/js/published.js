@@ -122,6 +122,15 @@ const sharedDef = ({ rec, by }) => {
   sharedDefs.set(rec.id, { updated: rec.updated, by, def: d });
   return d;
 };
+// the feed game a challenge is about (challenge.js): found by name, or made from the record the server sent with it
+// (another player's game that isn't in this player's feed). null when it can't be played here.
+export function challengeGame(c) {
+  const n = String(c.game || '').toLowerCase(), d = GAMES.find(g => g.name.toLowerCase() === n);
+  if (d) return d;
+  const rec = c.rec && cleanRec(c.rec), by = byName(c.by);
+  if (!rec || !by || rec.name.toLowerCase() !== n) return null;
+  try { return sharedDef({ rec, by }); } catch (e) { return null; }
+}
 export function syncPubGames() {                                                        // the player's published games, the seeded ones, then everyone else's
   GAMES.length = 0;
   getPubs().slice().reverse().forEach(r => GAMES.push(pubDef(r)));

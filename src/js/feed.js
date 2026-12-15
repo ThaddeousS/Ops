@@ -2,7 +2,9 @@ import { shared } from './state.js';
 import { shuffle } from './util.js';
 import { GAMES } from './games/index.js';
 import { store, storeMode, getAccount, submitScore } from './store.js';
-import { cachedBoard, fetchBoard } from './social.js';
+import { cachedBoard, challengeTry, fetchBoard, fetchFriendsBoard, sendChallenge } from './social.js';
+import { canChallenge, celebrate, challengeFriends, openTab } from './challenge.js';
+import { toast } from './home/helpers.js';
 import { recAvailable, recButtonHtml, recFinish, recHalt, recStart, recordedPlay } from './recorder.js';
 
 /* ------------------------------------------------------------------- feed */
@@ -51,19 +53,23 @@ export const io = new IntersectionObserver(entries => {
   });
 }, { root: feed, threshold: [.6] });
 
-export function addSlide(def) {
+export function addSlide(def, ch = null) {                                   // ch: a challenge to play (challenge.js), for the first slide
   const n = ++shared.created; shared.lastDef = def;
   const el = document.createElement('section'); el.className = 'slide';
   el.innerHTML = `<div class="card" style="--g1:${def.c1};--g2:${def.c2}">
     <div class="hud"><div class="ttl"><b>${def.name}</b><small>#${n}</small></div>
       <div class="stat"><span class="score"></span><span class="meta"><span class="info"></span><span class="best"></span></span></div></div>
     <div class="stage"></div>
-    <div class="overlay"><div class="ico"></div><h2></h2><p></p><div class="cta"></div>${recAvailable() ? recButtonHtml : ''}
+    <div class="overlay"><div class="ico"></div><h2></h2><p></p><div class="cta"></div><div class="chbtns"></div>${recAvailable() ? recButtonHtml : ''}
       <div class="tip"><span class="t-touch">Swipe up for the next game</span><span class="t-key">Scroll or use the arrow buttons for the next game \u00b7 Space to play</span></div></div>
     <div class="lb">
       <button class="lbchip" aria-label="Leaderboard" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg><span class="top1"></span></button>
       <div class="lbp" role="dialog" aria-label="Leaderboard"></div>
     </div>
+    ${ch ? `<div class="lb lbf">
+      <button class="lbchip" aria-label="Friends leaderboard" aria-expanded="false"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.6 6.5-5.6s5.9 2 6.5 5.6"/><circle cx="17" cy="9" r="2.8"/><path d="M16.5 14.4c2.6.2 4.4 2 4.9 4.8"/></svg><span class="top1">Friends</span></button>
+      <div class="lbp" role="dialog" aria-label="Friends leaderboard"></div>
+    </div>` : ''}
     <div class="rail">
       <button class="act like" aria-label="Like" aria-pressed="false"><span class="ib"><svg viewBox="0 0 24 24"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/></svg></span><span class="lbl">Like</span></button>
       <button class="act dislike" aria-label="Dislike" aria-pressed="false"><span class="ib"><svg viewBox="0 0 24 24"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/></svg></span><span class="lbl">Dislike</span></button>
@@ -80,7 +86,7 @@ export function addSlide(def) {
   const q = s => el.querySelector(s);
   const scoreEl = q('.score'), infoEl = q('.info'), bestEl = q('.best'), ov = q('.overlay');
   const recLabel = t => { const b = q('.recplay span'); if (b) b.textContent = t; };   // the recording button under Tap to play: "Recorded play", "Record again" after a run
-  const icoEl = q('.ico'), h2 = q('h2'), pEl = q('.overlay p'), cta = q('.cta'), stage = q('.stage');
+  const icoEl = q('.ico'), h2 = q('h2'), pEl = q('.overlay p'), cta = q('.cta'), stage = q('.stage'), chBtns = q('.chbtns');
   const metrics = def.metrics || [{ lower: def.lower, fmt: def.fmt, board: def.board, key: def.key }];   // some games keep more than one leaderboard (time and score)
   const keyOf = m => m.key || def.name;
   const fmt = (v, m = metrics[0]) => m.fmt ? m.fmt(v) : String(v);
@@ -115,6 +121,7 @@ export function addSlide(def) {
       icoEl.innerHTML = gico(nb ? 'trophy' : def.icon); h2.textContent = r.title;
       pEl.textContent = [nb ? 'New best!' : '', place, r.detail || ''].filter(Boolean).join(' '); cta.textContent = 'Tap to play again'; recLabel('Record again');
       ov.classList.remove('hide');      recFinish(S, r, def.pubId && r.score != null ? fmt(r.score) : r.title);   // a recording of this run ends with the result (built-in titles name the score: "12 pipes")
+      endButtons(r);
     }
   };
   S.inst = def.make(ctx);
@@ -128,8 +135,45 @@ export function addSlide(def) {
     S.halt(); stage.innerHTML = ''; S.doneAt = 0;
     ctx.setScore(metrics[0].lower ? '\u2014' : 0); ctx.setInfo(''); showBest(); if (S.refreshRail) S.refreshRail();
     icoEl.innerHTML = gico(def.icon); h2.textContent = def.name; pEl.textContent = def.desc; cta.textContent = 'Tap to play'; recLabel('Recorded play');
+    chBtns.textContent = ''; cta.hidden = false;
+    if (S.ch) { icoEl.innerHTML = gico('trophy'); pEl.textContent = S.ch.from.username + ' challenged you to beat ' + chFmt(S.ch.score) + '.'; cta.textContent = 'Tap to take it on'; }
     ov.classList.remove('hide');
   };
+
+  /* challenges (challenge.js): a finished run with a score can be sent to friends; a challenge slide (S.ch) says who
+     to beat, has a friends-only leaderboard, and ends with a celebration and "Send it back", or Try again / Exit */
+  S.ch = ch && ch.game === def.name ? ch : null;
+  const chM = () => metrics.find(m => S.ch && keyOf(m) === S.ch.board) || metrics[0];
+  const chFmt = v => fmt(v, chM());
+  const chBtn = (label, cls, fn) => { const b = mk('button', 'cwb' + (cls ? ' ' + cls : ''), label); b.type = 'button'; b.addEventListener('click', e => { e.stopPropagation(); fn(b); }); chBtns.appendChild(b); return b; };
+  const exitChallenge = () => { S.ch = null; card.classList.remove('chmode'); const f = q('.lbf'); if (f) f.remove(); openTab('challenges'); };
+  function endButtons(r) {
+    chBtns.textContent = ''; cta.hidden = false;
+    const m = metrics[0], v = r.score;                                           // the challenge is on the first board (time, or points / floors / hits)
+    if (!S.ch) {
+      if (canChallenge() && v != null) chBtn('Challenge a friend', 'chsend', () => challengeFriends({ game: def.name, board: keyOf(m), lower: !!m.lower, score: v, label: fmt(v, m) }));
+      return;
+    }
+    const c = S.ch, won = v != null && (c.lower ? v < c.score : v > c.score), from = c.from.username;
+    if (v != null) challengeTry(c.id, v).catch(() => {});                       // the sender sees tries and when it's beaten
+    if (v != null && S.loadF) setTimeout(S.loadF, 1500);                         // the friends board, once the new score has reached the server
+    cta.hidden = true;
+    if (won) {
+      icoEl.innerHTML = gico('trophy'); h2.textContent = 'You beat ' + from + '!';
+      pEl.textContent = chFmt(v) + ' beats their ' + chFmt(c.score) + '. Send it back and see if they can beat yours.';
+      ov.classList.add('chwon'); setTimeout(() => ov.classList.remove('chwon'), 1600);
+      celebrate(card);
+      chBtn('Send it back', 'main', async b => {
+        b.disabled = true; b.textContent = 'Sending\u2026';
+        try { await sendChallenge(from, { game: c.game, board: c.board, lower: c.lower, score: v, reply: c.id }); b.textContent = 'Sent!'; toast(from + ' has your challenge now'); }
+        catch (e) { b.disabled = false; b.textContent = 'Send it back'; toast(e.status ? e.message : 'Can\u2019t reach the server'); }
+      });
+    } else {
+      pEl.textContent = [from + '\u2019s ' + chFmt(c.score) + ' still stands.', r.detail || ''].filter(Boolean).join(' ');
+      chBtn('Try again', 'main', () => { S.doneAt = 0; S.start(); });
+    }
+    chBtn('Exit challenge', '', exitChallenge);
+  }
   /* social: like / dislike / comments (kept in this browser only) */
   const card = q('.card'), likeBtn = q('.like'), dislikeBtn = q('.dislike'), cmtBtn = q('.cmt');
   const clist = q('.clist'), cform = q('.cform'), cinput = q('.cform input'), post = q('.post');
@@ -188,6 +232,34 @@ export function addSlide(def) {
     if (S.liveScore != null && !liveRank && tab === 0) lbPanel.appendChild(mk('div', 'lbme', `This run: ${fmt(S.liveScore)}`));
     lbPanel.appendChild(mk('div', 'lbn', !online() ? 'Sample scores. Your best is saved on this device.'
       : getAccount() ? 'Everyone with an account. Friends are highlighted.' : 'Guests aren\u2019t listed. Log in or sign up on your profile to join the leaderboard.'));
+  }
+  const lbf = q('.lbf');
+  if (lbf) {                                                                     // the challenge's second board: friends only (and you)
+    const fChip = lbf.querySelector('.lbchip'), fPanel = lbf.querySelector('.lbp'), fTop = lbf.querySelector('.top1');
+    const drawF = data => {
+      const m = chM(), c = S.ch; fPanel.textContent = '';
+      fPanel.appendChild(mk('div', 'lbh', 'Friends \u00b7 ' + def.name));
+      if (c) { const t = mk('div', 'lbr chto'); t.append(mk('span', 'rk', '\u2691'), mk('span', 'nm', c.from.username + '\u2019s challenge'), mk('span', 'sc', chFmt(c.score))); fPanel.appendChild(t); }
+      const rows = data ? data.top : null;
+      if (!rows) fPanel.appendChild(mk('div', 'lbn', 'Loading\u2026'));
+      else if (!rows.length) fPanel.appendChild(mk('div', 'lbme', 'No friend has a score here yet.'));
+      else rows.forEach((x, i) => {
+        const row = mk('div', 'lbr r' + (i + 1) + (x.you ? ' you' : '') + (c && x.username === c.from.username ? ' fr' : ''));
+        row.append(mk('span', 'rk', x.rank), mk('span', 'nm', x.you ? 'You' : x.username), mk('span', 'sc', fmt(x.value, m)));
+        fPanel.appendChild(row);
+      });
+      fPanel.appendChild(mk('div', 'lbn', 'Only you and your friends.'));
+      if (rows && rows[0]) fTop.textContent = (rows[0].you ? 'You' : rows[0].username) + ' \u00b7 ' + fmt(rows[0].value, m);
+    };
+    const loadF = () => { drawF(null); if (S.ch) fetchFriendsBoard(S.ch.board).then(drawF, () => drawF({ top: [] })); };
+    S.loadF = loadF;
+    fChip.addEventListener('click', () => {
+      const open = !lbf.classList.contains('open'); closeBoards();
+      if (open) { lbf.classList.add('open'); fChip.setAttribute('aria-expanded', 'true'); loadF(); }
+    });
+    lbf.addEventListener('pointerenter', () => { if (matchMedia('(hover:hover)').matches) loadF(); });
+    if (S.ch) card.classList.add('chmode');
+    loadF();
   }
   lbChip.addEventListener('click', () => {
     const open = !lb.classList.contains('open'); closeBoards();

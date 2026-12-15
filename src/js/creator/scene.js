@@ -187,7 +187,7 @@ export function createScene() {
     } else {
       s.scrollBy(v[0] * SPD * dt, v[1] * SPD * dt);
       if (MODE === 'bottom' && cam.scrollY < b.y + b.h - H - .5 && p.y + 24 >= cam.scrollY + H) { s.lose('You hit the bottom of the screen before the end of the level.'); return; }   // fell off the bottom while the screen is still scrolling
-      if (v[1] > 0 ? p.y + 24 < cam.scrollY : p.y - 24 > cam.scrollY + H) { toast('The screen left you behind. Try again!'); s.api.restart(); }
+      if (v[1] > 0 ? p.y + 24 < cam.scrollY : p.y - 24 > cam.scrollY + H) { s.lose(v[1] > 0 ? 'The top of the screen caught up with you.' : 'The bottom of the screen caught up with you.'); return; }   // left behind: the run ends (Play again), like the other ways to lose
     }
   };
   s.view = () => { if (s.auto) s.autoReset(); else s.follow(); };
