@@ -5,6 +5,7 @@
 import { PICTURES } from './pictures-data.js';
 import { playSfx } from '../sfx.js';
 import { apiUrl } from '../../store/store.js';
+import { canvasDensity } from '../density.js';
 
 export const PW = 960, PH = 720;                                                 // picture space (the art is 960 x 720)
 export const PIECES = { min: 4, max: 30, def: 8 };
@@ -157,9 +158,10 @@ export function playPictured(parent, rec, opts = {}) {
   });
   const maxD = Math.max(1, ...cracks.map(c => c.d));
   let board = null;                                                                // the pieces already in place, drawn once
+  const dens = canvasDensity();                                                  // device px per CSS px, lowered when frames run slow (density.js)
   const layout = () => {
     const w = parent.clientWidth, h = parent.clientHeight; if (!w || !h) return false;
-    const k = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(2.2e6 / (w * h)));
+    const k = dens.k(w, h);
     if (w === W && h === H && k === dpr && L) return false;
     const old = L && { W, H };
     W = w; H = h; dpr = k; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
@@ -241,7 +243,7 @@ export function playPictured(parent, rec, opts = {}) {
   const frame = now => {
     if (stopped) return;
     raf = requestAnimationFrame(frame);
-    if (layout()) dirty = true;
+    dens.frame(now); if (layout()) dirty = true;
     if (!L || !img) return;
     const t = now - t0, dt = Math.min(100, now - (lastNow || now)); lastNow = now;
     const peek = !!peekAt && now - peekAt < PEEK_SHOW_MS, pa = Math.max(0, Math.min(1, peekA + (peek ? 1 : -1) * dt / 200)), peeking = pa !== peekA; peekA = pa;   // fades in and out

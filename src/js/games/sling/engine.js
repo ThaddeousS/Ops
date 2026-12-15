@@ -10,6 +10,7 @@ import PhaserLib from 'phaser-prebuilt';
 import { matSrc } from '../materials.js';
 import { SLING_ART } from './sling-data.js';
 import { playSfx } from '../sfx.js';
+import { canvasDensity } from '../density.js';
 
 export const COLS = 7, ROWS = 7;
 export const SHOTS = { min: 1, max: 8, def: 3 };
@@ -169,9 +170,10 @@ export function playSling(parent, recIn, opts = {}) {
   let cam = VIEW_X, introAt = performance.now(), aimed = false;                    // cam: the world x at the view's left edge
   let stopped = false, raf = 0, last = performance.now(), acc = 0, Wc = 0, Hc = 0, dpr = 1, k = 1, ox = 0, oy = 0;
   const fx = [];
+  const dens = canvasDensity();                                                  // device px per CSS px, lowered when frames run slow (density.js)
   const layout = () => {
     const w = parent.clientWidth, h = parent.clientHeight; if (!w || !h) return;
-    const d = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(2.2e6 / (w * h)));
+    const d = dens.k(w, h);
     if (w !== Wc || h !== Hc || d !== dpr) { Wc = w; Hc = h; dpr = d; cv.width = Math.round(w * d); cv.height = Math.round(h * d); }
     const t = Math.max(0, opts.top || 0) + 40;                                     // room for the score bar and the shots row
     k = Math.min(w / VIEW_W, (h - t) / H); ox = (w - VIEW_W * k) / 2 - cam * k;   // the side margins may go off screen
@@ -346,7 +348,7 @@ export function playSling(parent, recIn, opts = {}) {
   const frame = now => {
     if (stopped) return;
     const dt = Math.min(100, now - last);
-    camStep(now, dt); layout();
+    camStep(now, dt); dens.frame(now); layout();
     acc += dt; last = now;
     while (acc >= 1000 / 60) { step(now); acc -= 1000 / 60; }
     if (Wc) draw(now);

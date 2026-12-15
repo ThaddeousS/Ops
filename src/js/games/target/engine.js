@@ -9,6 +9,7 @@
 import { PICTURES, isWebPic, picImg, picOf } from '../pictured/engine.js';
 import { playSfx } from '../sfx.js';
 import { rampAt } from '../ramp.js';
+import { canvasDensity } from '../density.js';
 
 export const COLOURS = [
   { id: 'red', name: 'Red', c: '#ef4444', d: '#991b1b' },
@@ -99,9 +100,10 @@ export function playTarget(parent, recIn, opts = {}) {
   const g = cv.getContext('2d');
   let W = 0, H = 0, dpr = 1, stopped = false, raf = 0, phase = 'load', t0 = 0, playAt = 0, overAt = 0, nextAt = 0, hits = 0, strikes = 0, life = sp.life, every = sp.every, flash = 0, missText = null;
   const targets = [], fx = [], pics = [];
+  const dens = canvasDensity();                                                  // device px per CSS px, lowered when frames run slow (density.js)
   const layout = () => {
     const w = parent.clientWidth, h = parent.clientHeight; if (!w || !h) return;
-    const k = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(2.2e6 / (w * h)));
+    const k = dens.k(w, h);
     if (w === W && h === H && k === dpr) return;
     W = w; H = h; dpr = k; cv.width = Math.round(w * k); cv.height = Math.round(h * k);
   };
@@ -156,7 +158,7 @@ export function playTarget(parent, recIn, opts = {}) {
   };
   const frame = now => {
     if (stopped) return;
-    layout();
+    dens.frame(now); layout();
     if (W && H) {
       if (phase === 'intro' && now - t0 >= INTRO_MS) { phase = 'play'; nextAt = playAt = now; if (opts.onStart) opts.onStart(); }
       if (phase === 'play') {

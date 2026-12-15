@@ -9,6 +9,7 @@
 // Record: { id, mode: 'copycat', pads, wait, flash, gap, useImgs, img0..img7, imgBy0..7, updated, name, level: [], player: {} }. tidyCopycat(rec) clamps one.
 import { playSfx, playTone } from '../sfx.js';
 import { PICTURES, isWebPic, picImg, picOf } from '../pictured/engine.js';
+import { canvasDensity } from '../density.js';
 
 // clockwise from the top left; tones a pentatonic scale, low to high
 export const COLOURS = [
@@ -125,10 +126,11 @@ export function playCopycat(parent, recIn, opts = {}) {
   parent.textContent = '';
   const cv = document.createElement('canvas'); cv.style.cssText = 'display:block;width:100%;height:100%;touch-action:none';
   parent.appendChild(cv);
-  const W = parent.clientWidth, H = parent.clientHeight, dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(2.2e6 / Math.max(1, W * H)));
-  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const layer = document.createElement('canvas'); layer.width = cv.width; layer.height = cv.height; const pg = layer.getContext('2d');   // the pads, glossed
+  const W = parent.clientWidth, H = parent.clientHeight, dens = canvasDensity();   // dens: device px per CSS px, lowered when frames run slow (density.js)
+  const g = cv.getContext('2d'), layer = document.createElement('canvas'), pg = layer.getContext('2d');   // layer: the pads, glossed
+  let dpr = 1;
+  const size = () => { dpr = dens.k(W, H); cv.width = layer.width = Math.round(W * dpr); cv.height = layer.height = Math.round(H * dpr); g.setTransform(dpr, 0, 0, dpr, 0, 0); };
+  size();
   const top = opts.top || 0, chipY = top + 26, avail = H - chipY - 30;
   const R = Math.max(60, Math.min(W * .44, avail * .46) / RIM), cx = W / 2, cy = chipY + 22 + (avail - 22) / 2;
   const angles = padAngles(n), shapes = angles.map(([a0, a1]) => { const p = new Path2D(); padPts(a0, a1, R).forEach(([x, y], i) => i ? p.lineTo(cx + x, cy + y) : p.moveTo(cx + x, cy + y)); p.closePath(); return p; });
@@ -218,6 +220,7 @@ export function playCopycat(parent, recIn, opts = {}) {
   function loop(now) {
     if (!alive) return;
     if (tick(now) === false) return;
+    if (dens.frame(now)) size();
     draw(now); raf = requestAnimationFrame(loop);
   }
   const padAt = (x, y) => {                                                      // the pad under a point (by angle; the hub is no pad)

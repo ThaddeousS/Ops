@@ -7,6 +7,7 @@
 // gallery id or a searched web picture's id (then imgBy<k> is its credit, as Pictured's picBy).
 import { PICTURES, isWebPic, picImg, picOf } from '../pictured/engine.js';
 import { playSfx } from '../sfx.js';
+import { canvasDensity } from '../density.js';
 export const FACES = [                                                           // colour and a shape, so the faces differ without colour too
   { id: 'red', name: 'Red', c: '#ef4444', d: '#b91c1c', sym: 'circle' },
   { id: 'blue', name: 'Blue', c: '#3b82f6', d: '#1d4ed8', sym: 'square' },
@@ -116,9 +117,10 @@ export function playMatch(parent, recIn, opts = {}) {
   Promise.all(FACES.map((f, k) => { const id = k < F && faceImg(rec, k); return id ? picImg(id).then(im => { pics[k] = im; }, () => {}) : null; }))
     .then(() => { ready = true; t0 = performance.now(); dirty = true; });
   const slice = (im, c, r, n = 1, m = 1) => { const kx = im.naturalWidth / 960, ky = im.naturalHeight / 720; return [(cr.x + c * cr.w / C) * kx, (cr.y + r * cr.h / Rw) * ky, cr.w / C * n * kx, cr.h / Rw * m * ky]; };
+  const dens = canvasDensity();                                                  // device px per CSS px, lowered when frames run slow (density.js)
   const layout = () => {
     const w = parent.clientWidth, h = parent.clientHeight; if (!w || !h) return false;
-    const k = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(2.2e6 / (w * h)));
+    const k = dens.k(w, h);
     if (w === W && h === H && k === dpr && L) return false;
     W = w; H = h; dpr = k; cv.width = Math.round(w * k); cv.height = Math.round(h * k);
     const top = Math.max(0, opts.top || 0) + 12, chip = Math.max(34, Math.min(46, h * .06)), pad = Math.max(10, Math.min(w, h) * .04);
@@ -178,7 +180,7 @@ export function playMatch(parent, recIn, opts = {}) {
   const frame = now => {
     if (stopped) return;
     raf = requestAnimationFrame(frame);
-    if (layout()) dirty = true;
+    dens.frame(now); if (layout()) dirty = true;
     if (!L) return;
     if (!ready) { if (dirty) { draw(now); dirty = false; } return; }
     if (!playAt) {                                                                // the intro's flips, then the timer starts

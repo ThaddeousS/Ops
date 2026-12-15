@@ -16,6 +16,9 @@ export const dpr = () => Math.max(1, Math.min(MAXK, window.devicePixelRatio || 1
 const CAP_KEY = 'mgs:pxcap';
 let cap = BUDGET;
 try { cap = Math.min(BUDGET, +sessionStorage.getItem(CAP_KEY) || BUDGET); } catch (e) { /* storage off: the budget alone */ }
+// the canvas games (density.js) share the cap: pxCap() is it, rememberPx(px) lowers it
+export const pxCap = () => cap;
+export function rememberPx(px) { remember(px); }
 function remember(px) { cap = Math.min(cap, Math.max(1, Math.round(px))); try { sessionStorage.setItem(CAP_KEY, String(cap)); } catch (e) { /* fine */ } }
 
 // K for a canvas showing w x h logical pixels: the screen's density, within the budget, the cap and the size limits

@@ -11,6 +11,7 @@
 import { PICTURES, isWebPic, picImg, picOf } from '../pictured/engine.js';
 import { COLOURS, colourOf } from '../target/engine.js';
 import { playPiano, playSfx } from '../sfx.js';
+import { canvasDensity } from '../density.js';
 
 // a song: note names with octave, ':beats' when not one beat, 'R' a rest
 const NOTE_NUM = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -133,9 +134,10 @@ export function playNoteDrop(parent, recIn, opts = {}) {
   const notes = song.notes.map(x => ({ ...x, k: lane(x.midi), res: null, at: 0 })), pics = [], fx = [], held = new Map(), pressAt = new Array(n).fill(-1e9);
   const st = { points: 0, hit: 0, perfect: 0, good: 0, miss: 0, total: notes.length, streak: 0, best: 0 };
   let W = 0, H = 0, dpr = 1, stopped = false, raf = 0, phase = 'load', t0 = 0, songAt = 0, overAt = 0;
+  const dens = canvasDensity();                                                  // device px per CSS px, lowered when frames run slow (density.js)
   const layout = () => {
     const w = parent.clientWidth, h = parent.clientHeight; if (!w || !h) return;
-    const k = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(2.2e6 / (w * h)));
+    const k = dens.k(w, h);
     if (w === W && h === H && k === dpr) return;
     W = w; H = h; dpr = k; cv.width = Math.round(w * k); cv.height = Math.round(h * k);
   };
@@ -180,7 +182,7 @@ export function playNoteDrop(parent, recIn, opts = {}) {
 
   const frame = now => {
     if (stopped) return;
-    layout();
+    dens.frame(now); layout();
     if (W && H) {
       if (phase === 'intro' && now - t0 >= INTRO_MS) { phase = 'play'; songAt = now + fall + LEAD_MS; if (opts.onStart) opts.onStart(); }
       if (phase === 'play') {

@@ -10,6 +10,7 @@
 import { PICTURES, isWebPic, picImg, picOf } from '../pictured/engine.js';
 import { playSfx } from '../sfx.js';
 import { rampAt } from '../ramp.js';
+import { canvasDensity } from '../density.js';
 export const SPEEDS = [
   { id: 'slow', name: 'Slow', v0: 110, dv: 8, max: 320 },
   { id: 'normal', name: 'Normal', v0: 150, dv: 12, max: 430 },                    // the built-in game's speeds
@@ -80,9 +81,9 @@ export function playStack(parent, recIn, opts = {}) {
   parent.textContent = '';
   const cv = document.createElement('canvas'); cv.style.cssText = 'display:block;width:100%;height:100%;touch-action:none';
   parent.appendChild(cv);
-  const dpr = Math.min(window.devicePixelRatio || 1, 2), W = parent.clientWidth, H = parent.clientHeight;
-  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const W = parent.clientWidth, H = parent.clientHeight, g = cv.getContext('2d'), dens = canvasDensity();   // dens: device px per CSS px, lowered when frames run slow (density.js)
+  const size = () => { const dpr = dens.k(W, H); cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); g.setTransform(dpr, 0, 0, dpr, 0, 0); };
+  size();
   const col = i => blockColour(pal, i, rec.count);
   // the colours' pictures: drawn once decoded (a block shows its colour until then, or if one fails)
   const pics = [], crops = [];
@@ -125,6 +126,7 @@ export function playStack(parent, recIn, opts = {}) {
   function onKey(e) { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); drop(); } }
   function loop(now) {
     if (!alive) return;
+    if (dens.frame(now)) size();
     const dt = Math.min(.05, (now - last) / 1000); last = now;
     speed = base * rampAt(now - t0);                                             // and 10% faster every 5 s on top (ramp.js)
     cur.x += cur.dir * speed * dt;
