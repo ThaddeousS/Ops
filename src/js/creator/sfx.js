@@ -16,8 +16,8 @@ export const MUSIC_TRACKS = [
 ];
 export const DEFAULT_MUSIC = MUSIC_TRACKS[0].id;
 // the track a puzzle or reflex game plays: its own choice, else by kind (reflex games the fast one, puzzles the gentle one)
-export const defaultMusic = mode => mode === 'stack' || mode === 'target' || mode === 'balloon' ? 'turbo_tap' : 'puzzle_pop';
-export const musicOf = rec => rec.music === 'none' || MUSIC_TRACKS.some(t => t.id === rec.music) ? rec.music : defaultMusic(rec.mode);
+export const defaultMusic = mode => mode === 'notedrop' ? 'none' : mode === 'stack' || mode === 'target' || mode === 'balloon' ? 'turbo_tap' : 'puzzle_pop';
+export const musicOf = rec => rec.mode === 'notedrop' ? 'none' : rec.music === 'none' || MUSIC_TRACKS.some(t => t.id === rec.music) ? rec.music : defaultMusic(rec.mode);
 const MUSIC_VOL = .32;
 
 const SKIN_SFX = {                                                  // skin id -> its sounds (step: one of these at random)
@@ -58,6 +58,22 @@ export function playTone(freq, dur, type = 'triangle', vol = .35) {
   gn.gain.setValueAtTime(0, t); gn.gain.linearRampToValueAtTime(vol, t + .015);
   gn.gain.setValueAtTime(vol, t + d - .05); gn.gain.linearRampToValueAtTime(0, t + d);
   o.connect(gn); gn.connect(out); o.start(t); o.stop(t + d + .02);
+}
+// a piano note (Note Drop): a few slightly stretched harmonics through a low-pass that closes as the note dies away,
+// a quick hammer attack and a long decay. dur: how long the note is held (s); it rings a little past that.
+export function playPiano(freq, dur = .5, vol = .3) {
+  if (window.__pxTest) (window.__sfxLog = window.__sfxLog || []).push('piano:' + Math.round(freq));
+  const c = audio(); if (!c || document.hidden) return;
+  const t = c.currentTime, len = Math.min(2.4, Math.max(.5, dur + .6)), g = c.createGain(), lp = c.createBiquadFilter();
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .005);
+  g.gain.exponentialRampToValueAtTime(vol * .4, t + .18); g.gain.exponentialRampToValueAtTime(vol * .18, t + Math.max(.25, dur)); g.gain.exponentialRampToValueAtTime(.0005, t + len);
+  lp.type = 'lowpass'; lp.Q.value = .5; lp.frequency.setValueAtTime(Math.min(12000, freq * 10), t); lp.frequency.exponentialRampToValueAtTime(Math.max(500, freq * 2.2), t + len);
+  lp.connect(g); g.connect(out);
+  [[1, 1, 0], [1, .5, 4], [2, .42, 0], [3, .2, 0], [4, .1, 0], [5, .05, 0], [6, .03, 0]].forEach(([h, a, cents]) => {
+    const o = c.createOscillator(), og = c.createGain();
+    o.type = h === 1 && cents ? 'triangle' : 'sine'; o.frequency.value = freq * h * (1 + .0003 * h * h); o.detune.value = cents;   // piano strings: overtones a touch sharp
+    og.gain.value = a * .5; o.connect(og); og.connect(lp); o.start(t); o.stop(t + len + .05);
+  });
 }
 export function playSfx(name, vol = 1, rate = 1) {
   if (window.__pxTest) (window.__sfxLog = window.__sfxLog || []).push(name);   // tests: which sounds played, in order

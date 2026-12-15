@@ -10,6 +10,7 @@
 import { PICTURES, isWebPic, picImg, picOf } from '../pictured/engine.js';
 import { COLOURS, colourOf } from '../target/engine.js';
 import { playSfx } from '../creator/sfx.js';
+import { rampAt } from '../ramp.js';
 
 export { COLOURS };
 // rise: ms to float up the whole screen at the start, every: ms between balloons, min: the quickest rise it gets to
@@ -90,7 +91,7 @@ export function playBalloon(parent, recIn, opts = {}) {
   const cv = document.createElement('canvas'); cv.style.cssText = 'display:block;width:100%;height:100%;touch-action:none';
   parent.appendChild(cv);
   const g = cv.getContext('2d');
-  let W = 0, H = 0, dpr = 1, stopped = false, raf = 0, phase = 'load', t0 = 0, overAt = 0, nextAt = 0, hits = 0, strikes = 0, rise = sp.rise, every = sp.every, flash = 0, last = 0, sinceGood = 0;
+  let W = 0, H = 0, dpr = 1, stopped = false, raf = 0, phase = 'load', t0 = 0, playAt = 0, overAt = 0, nextAt = 0, hits = 0, strikes = 0, rise = sp.rise, every = sp.every, flash = 0, last = 0, sinceGood = 0;
   const balloons = [], fx = [], pics = [];
   const layout = () => {
     const w = parent.clientWidth, h = parent.clientHeight; if (!w || !h) return;
@@ -112,7 +113,7 @@ export function playBalloon(parent, recIn, opts = {}) {
     for (let tries = 0; tries < 20; tries++) {
       const x = rx * 1.3 + Math.random() * Math.max(0, W - rx * 2.6);
       if (low.every(b => Math.abs(b.x0 - x) > b.rx + rx + 6) || tries === 19) {
-        balloons.push({ k, x0: x, x, y: H + ry * 1.1, rx, ry, vy: (H + ry * 3) / rise, ph: Math.random() * 6.3, amp: rx * (.2 + Math.random() * .3), born: now, out: 0 });
+        balloons.push({ k, x0: x, x, y: H + ry * 1.1, rx, ry, vy: (H + ry * 3) / rise * rampAt(now - playAt), ph: Math.random() * 6.3, amp: rx * (.2 + Math.random() * .3), born: now, out: 0 });
         if (Math.random() < .35) playSfx('balloon_inflate', .18);
         return;
       }
@@ -152,8 +153,8 @@ export function playBalloon(parent, recIn, opts = {}) {
     layout();
     const dt = Math.min(50, last ? now - last : 16); last = now;
     if (W && H) {
-      if (phase === 'intro' && now - t0 >= INTRO_MS) { phase = 'play'; nextAt = now; if (opts.onStart) opts.onStart(); }
-      if (phase === 'play' && now >= nextAt) { spawn(now); nextAt = now + every * (.7 + Math.random() * .6); }
+      if (phase === 'intro' && now - t0 >= INTRO_MS) { phase = 'play'; nextAt = playAt = now; if (opts.onStart) opts.onStart(); }
+      if (phase === 'play' && now >= nextAt) { spawn(now); nextAt = now + every / rampAt(now - playAt) * (.7 + Math.random() * .6); }   // 10% faster every 5 s (ramp.js)
       balloons.forEach(b => {                                                     // rise and sway; after the run they keep floating up
         if (b.popped) return;
         b.y -= b.vy * dt * (phase === 'over' || phase === 'done' ? 2.5 : 1); b.x = b.x0 + Math.sin((now - b.born) / 700 + b.ph) * b.amp;
@@ -229,6 +230,6 @@ export function playBalloon(parent, recIn, opts = {}) {
     }
   };
   raf = requestAnimationFrame(frame);
-  if (window.__pxTest) cv.blState = () => { const b = cv.getBoundingClientRect(); return { phase, hits, strikes, rise, topLine: topLine(), balloons: balloons.filter(x => !x.out).map(x => ({ k: x.k, x: b.left + x.x, y: b.top + x.y, rx: x.rx, ry: x.ry })) }; };
+  if (window.__pxTest) cv.blState = () => { const b = cv.getBoundingClientRect(); return { phase, hits, strikes, rise, ramp: rampAt(performance.now() - playAt), topLine: topLine(), balloons: balloons.filter(x => !x.out).map(x => ({ k: x.k, x: b.left + x.x, y: b.top + x.y, rx: x.rx, ry: x.ry })) }; };
   return { stop: () => { stopped = true; cancelAnimationFrame(raf); cv.removeEventListener('pointerdown', down); } };
 }

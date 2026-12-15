@@ -23,6 +23,7 @@ const fromHash = () => {                                  // -> [view, argument]
   if (h === '#build-sling') return ['sling', 'sling'];
   if (h === '#build-copycat') return ['copycat', 'copycat'];
   if (h === '#build-balloon') return ['balloon', 'balloon'];
+  if (h === '#build-notedrop') return ['notedrop', 'notedrop'];
   if (h === '#play') return ['feed']; if (h === '#create') return ['create']; if (h === '#create-style') return ['direction']; /* the art style screen is gone: old links go to the scroll direction */ if (h === '#create-platformer') return ['direction']; if (h === '#create-puzzle') return ['puzzle']; if (h === '#create-reflex') return ['reflex']; if (h === '#create-tiles') return ['puzzle']; /* Tiles was removed: old links go to the puzzle types */ if (h === '#create-static') return ['template', 'static']; if (h === '#create-maze') return ['template', 'maze']; if (su && MODES.includes(su[1]) && su[1] !== 'static') return ['setup', su[1]];
   if (m && MODES.includes(m[1])) return ['platformer', m[1], null, null, !!m[2], m[3] ? 'auto' : 'manual'];
   return ['home'];

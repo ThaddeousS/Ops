@@ -38,6 +38,8 @@ const SEEDED = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'src'
 const STACK_V0 = { slow: 110, normal: 150, fast: 210, crazy: 280 }, STACK_W = { narrow: .3, medium: .5, wide: .7 };
 const SLING_PTS = { ice: 50, wood: 100, stone: 200 }, SLING_BONUS = 250;   // src/js/sling/engine.js: MATS pts, SHOT_BONUS
 const BALLOON_RISE = { slow: 6500, normal: 5000, fast: 3800, crazy: 2800 };   // src/js/balloon/engine.js SPEEDS rise
+const ND_NOTES = { twinkle: 42, ode: 62, mary: 26, frere: 32, jingle: 51 };   // src/js/notedrop/engine.js SONGS: notes in each
+const ND_FALL = { slow: 2600, normal: 2000, fast: 1500, crazy: 1100 };         // src/js/notedrop/engine.js SPEEDS fall
 const TARGET_LIFE = { slow: 2300, normal: 1800, fast: 1400, crazy: 1050 }, TARGET_F = { small: .065, medium: .09, large: .12 };
 // platformer levels and mazes: a time board (not for auto-scroll levels: they have only points) and a points board
 // ("<name>|score": 1000 for finishing plus each collectable's points). Times are estimated from the level: how far it is
@@ -82,6 +84,11 @@ function gameBoard(r) {
   if (r.mode === 'balloon') {   // pops; as balloon/game.js's sample board: quicker balloons and more colours score lower
     const base = 36 * Math.pow(5000 / (BALLOON_RISE[r.speed] || 5000), .6) * (1 - (r.colors - 4) * .06);
     return [r.name + '|score', false, Math.round(base * 1.15), Math.max(1, Math.round(base * .5))];
+  }
+  if (r.mode === 'notedrop') {   // points; as notedrop/game.js's sample board: a whole song perfect (100 a note plus a streak bonus up to 50), less with more lanes and faster notes
+    const n = ND_NOTES[r.song] || 40, top = 100 * n + Math.min(n, 11) * Math.max(0, Math.min(n, 11) - 1) / 2 * 5 + 50 * Math.max(0, n - 11);
+    const hard = 1 - (r.lanes - 3) * .04 - (2000 / (ND_FALL[r.speed] || 2000) - 1) * .1;
+    return [r.name + '|score', false, Math.round(top * .95 * hard / 10) * 10, Math.round(top * .45 * hard / 10) * 10, 10];
   }
   if (r.mode === 'sling') {   // best: every block and all shots but one left over; typical: about half the blocks
     const blocks = (r.level || []).reduce((t, o) => t + (SLING_PTS[o.m || r.mat] || 100), 0);

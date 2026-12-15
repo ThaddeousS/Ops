@@ -11100,5 +11100,53 @@
   "level": [],
   "player": {},
   "music": "turbo_tap"
+ },
+ {
+  "mode": "notedrop",
+  "name": "Melody Drop",
+  "song": "ode",
+  "speed": "crazy",
+  "lanes": 3,
+  "useImgs": false,
+  "id": "seed68",
+  "by": "Quark",
+  "updated": 1797357600000,
+  "level": [],
+  "player": {},
+  "music": "none"
+ },
+ {
+  "mode": "notedrop",
+  "name": "Key Catcher",
+  "song": "jingle",
+  "speed": "slow",
+  "lanes": 6,
+  "useImgs": true,
+  "img0": "reef",
+  "img1": "galaxy",
+  "img2": "jungle",
+  "img3": "town",
+  "img4": "deepsea",
+  "img5": "volcano",
+  "id": "seed69",
+  "by": "Kiwi",
+  "updated": 1797361200000,
+  "level": [],
+  "player": {},
+  "music": "none"
+ },
+ {
+  "mode": "notedrop",
+  "name": "Falling Tunes",
+  "song": "mary",
+  "speed": "crazy",
+  "lanes": 3,
+  "useImgs": false,
+  "id": "seed70",
+  "by": "Nimbus",
+  "updated": 1797364800000,
+  "level": [],
+  "player": {},
+  "music": "none"
  }
 ]

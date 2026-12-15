@@ -8,6 +8,7 @@ import { matchSvg } from './match/engine.js';
 import { stackSvg as stackThumb } from './stack/engine.js';
 import { targetSvg as targetThumb } from './target/engine.js';
 import { balloonSvg } from './balloon/engine.js';
+import { noteDropSvg } from './notedrop/engine.js';
 import { PRESETS, slingSvg } from './sling/engine.js';
 import { copycatSvg } from './copycat/engine.js';
 
@@ -63,7 +64,8 @@ const PUZZLES = [
 const REFLEXES = [
   { id: 'stack', name: 'Stack', desc: 'Drop each block right on top of the last.', on: true, svg: () => stackThumb({}, 'pk') },
   { id: 'target', name: 'Target', desc: 'Tap the right targets before they vanish. Wrong ones are a strike.', on: true, svg: () => targetThumb({}, 'pk') },
-  { id: 'balloon', name: 'Balloon Pop', desc: 'Pop the right balloons before they float away. Wrong ones are a strike.', on: true, svg: () => balloonSvg({}, 'pk') }
+  { id: 'balloon', name: 'Balloon Pop', desc: 'Pop the right balloons before they float away. Wrong ones are a strike.', on: true, svg: () => balloonSvg({}, 'pk') },
+  { id: 'notedrop', name: 'Note Drop', desc: 'Tap the falling notes on their coloured keys to play a song.', on: true, svg: () => noteDropSvg({}, 'pk') }
 ];
 export function renderReflexes() {
   createView.textContent = ''; createView.scrollTop = 0;

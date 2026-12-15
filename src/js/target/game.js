@@ -1,5 +1,6 @@
 // A published Target game as a feed minigame (published.js calls this for records with mode 'target').
 // Scored in hits, higher is better. def.canvas: a recorded run films the canvas (recorder.js).
+import { RAMP_TEXT } from '../ramp.js';
 import { BG, STRIKES, aimText, imgCredits, playTarget, sizeOf, speedOf, tidyTarget } from './engine.js';
 
 export function targetDef(recIn) {
@@ -10,7 +11,7 @@ export function targetDef(recIn) {
   return {
     name: rec.name, pubId: rec.id, canvas: true, icon: 'target', c1: BG[0], c2: BG[1],
     metrics: [{ label: 'Hits', key: rec.name + '|score', lower: false, fmt, board }], lower: false, fmt, board, key: rec.name + '|score',   // '|score': the server's higher-is-better boards (scores.js)
-    desc: 'Tap only ' + aim + '. Tapping a wrong one, or letting a right one get away, is a strike; ' + STRIKES + ' strikes and you\u2019re out. ' + sp.name + ' speed, ' + sz.name.toLowerCase() + ' targets.'
+    desc: 'Tap only ' + aim + '. Tapping a wrong one, or letting a right one get away, is a strike; ' + STRIKES + ' strikes and you\u2019re out. ' + sp.name + ' starting speed, ' + RAMP_TEXT.replace('It gets', 'getting').replace(/\.$/, '') + ', ' + sz.name.toLowerCase() + ' targets.'
       + (imgCredits(rec).length ? ' Pictures: ' + imgCredits(rec).join('; ') + '.' : ''),   // searched pictures' credits (author, license)
     make(ctx) {
       let run = null;

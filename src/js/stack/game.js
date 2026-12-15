@@ -1,5 +1,6 @@
 // A published Stack game as a feed minigame (published.js calls this for records with mode 'stack').
 // Scored in floors, higher is better, like the built-in Stack. def.canvas: a recorded run films the canvas.
+import { RAMP_TEXT } from '../ramp.js';
 import { BG, imgCredits, paletteOf, playStack, speedOf, tidyStack, widthOf } from './engine.js';
 
 export function stackDef(recIn) {
@@ -10,7 +11,7 @@ export function stackDef(recIn) {
   return {
     name: rec.name, pubId: rec.id, canvas: true, icon: 'blocks', c1: BG[0], c2: BG[1],
     metrics: [{ label: 'Floors', key: rec.name + '|score', lower: false, fmt, board }], lower: false, fmt, board, key: rec.name + '|score',   // '|score': the server's higher-is-better boards (scores.js)
-    desc: 'Tap to drop the sliding block. Overhang gets sliced off. ' + sp.name + ' speed, ' + wd.name.toLowerCase() + ' blocks, ' + paletteOf(rec.colors).name.toLowerCase() + ' colours.'
+    desc: 'Tap to drop the sliding block. Overhang gets sliced off. ' + sp.name + ' starting speed, ' + RAMP_TEXT.replace('It gets', 'getting').replace(/\.$/, '') + ', ' + wd.name.toLowerCase() + ' blocks, ' + paletteOf(rec.colors).name.toLowerCase() + ' colours.'
       + (imgCredits(rec).length ? ' Pictures: ' + imgCredits(rec).join('; ') + '.' : ''),   // searched pictures' credits (author, license)
     make(ctx) {
       let run = null;

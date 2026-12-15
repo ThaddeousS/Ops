@@ -4,6 +4,7 @@
 // colour (pictured/faces.js, as in Match). Test play; Publish after one run, however it ends (anyRun). Saved as a draft
 // on every change.
 import { shared } from '../state.js';
+import { RAMP_TEXT } from '../ramp.js';
 import { mk } from '../feed.js';
 import { getDrafts } from '../storage.js';
 import { puzzleShell, stopShell, pbtn } from '../puzzshell.js';
@@ -30,7 +31,7 @@ export function startStack() {
   if (!sh) return;
   const { wrap, prev, save, sec } = sh, view = mk('div', 'mtprevsvg'); prev.appendChild(view);
   const drawPrev = () => { view.innerHTML = stackSvg(rec, 'cr'); };               // built from the record's ids, looked up in the tables
-  wrap.append(prev, mk('small', 'pxnote', 'Preview of the tower. The game speeds up a little with every floor.'));
+  wrap.append(prev, mk('small', 'pxnote', 'Preview of the tower. The block speeds up a little with every floor, and ' + RAMP_TEXT.replace('It gets', 'the game gets')));
 
   // a row of choice buttons: list of {id, name}, the record's key, and an icon per choice
   const choices = (title, cls, list, key, icon) => {
@@ -46,7 +47,8 @@ export function startStack() {
     mark(); wrap.appendChild(row);
   };
   const chev = n => '<svg viewBox="0 0 48 24">' + Array.from({ length: n }, (_, i) => `<path d="M${24 - n * 5 + i * 10} 6l6 6-6 6"/>`).join('') + '</svg>';
-  choices('Block speed', 'stk4', SPEEDS, 'speed', c => chev(SPEEDS.indexOf(c) + 1));
+  choices('Starting block speed', 'stk4', SPEEDS, 'speed', c => chev(SPEEDS.indexOf(c) + 1));
+  wrap.appendChild(mk('small', 'pxnote', RAMP_TEXT + ' This sets how fast it starts.'));   // the speed-up over time (ramp.js)
   choices('Starting size', '', WIDTHS, 'width', c => `<svg viewBox="0 0 48 24"><rect x="${24 - c.f * 30}" y="8" width="${c.f * 60}" height="9" rx="2"/></svg>`);
   choices('Block colours', 'stkpal', PALETTES, 'colors', c => '<svg viewBox="0 0 48 24">' + c.c.map((col, i) => `<rect x="${1 + i * 6.7}" y="${18 - i * 2.4}" width="5.6" height="${6 + i * 2.4}" rx="1.2" fill="${col}"/>`).join('') + '</svg>');
 

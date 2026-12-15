@@ -8,6 +8,7 @@
 // Record: { id, mode: 'target', speed, size, good, bad, bad0..bad4, useImgs, img0..img5, imgBy0..5, updated, name, level: [], player: {} }.
 import { PICTURES, isWebPic, picImg, picOf } from '../pictured/engine.js';
 import { playSfx } from '../creator/sfx.js';
+import { rampAt } from '../ramp.js';
 
 export const COLOURS = [
   { id: 'red', name: 'Red', c: '#ef4444', d: '#991b1b' },
@@ -96,7 +97,7 @@ export function playTarget(parent, recIn, opts = {}) {
   const cv = document.createElement('canvas'); cv.style.cssText = 'display:block;width:100%;height:100%;touch-action:none';
   parent.appendChild(cv);
   const g = cv.getContext('2d');
-  let W = 0, H = 0, dpr = 1, stopped = false, raf = 0, phase = 'load', t0 = 0, overAt = 0, nextAt = 0, hits = 0, strikes = 0, life = sp.life, every = sp.every, flash = 0, missText = null;
+  let W = 0, H = 0, dpr = 1, stopped = false, raf = 0, phase = 'load', t0 = 0, playAt = 0, overAt = 0, nextAt = 0, hits = 0, strikes = 0, life = sp.life, every = sp.every, flash = 0, missText = null;
   const targets = [], fx = [], pics = [];
   const layout = () => {
     const w = parent.clientWidth, h = parent.clientHeight; if (!w || !h) return;
@@ -118,7 +119,7 @@ export function playTarget(parent, recIn, opts = {}) {
     const a = area(), r = radius() * (.9 + Math.random() * .2);
     for (let tries = 0; tries < 24; tries++) {
       const x = a.x0 + r + Math.random() * Math.max(0, a.x1 - a.x0 - 2 * r), y = a.y0 + r + Math.random() * Math.max(0, a.y1 - a.y0 - 2 * r);
-      if (live.every(t => Math.hypot(t.x - x, t.y - y) > t.r + r + 10)) { targets.push({ k, x, y, r, born: now, life, out: 0 }); return; }
+      if (live.every(t => Math.hypot(t.x - x, t.y - y) > t.r + r + 10)) { targets.push({ k, x, y, r, born: now, life: life / rampAt(now - playAt), out: 0 }); return; }
     }
   };
   const strike = (x, y, now, text) => {
@@ -157,9 +158,9 @@ export function playTarget(parent, recIn, opts = {}) {
     if (stopped) return;
     layout();
     if (W && H) {
-      if (phase === 'intro' && now - t0 >= INTRO_MS) { phase = 'play'; nextAt = now; if (opts.onStart) opts.onStart(); }
+      if (phase === 'intro' && now - t0 >= INTRO_MS) { phase = 'play'; nextAt = playAt = now; if (opts.onStart) opts.onStart(); }
       if (phase === 'play') {
-        if (now >= nextAt) { spawn(now); nextAt = now + every * (.75 + Math.random() * .5); }
+        if (now >= nextAt) { spawn(now); nextAt = now + every / rampAt(now - playAt) * (.75 + Math.random() * .5); }   // 10% faster every 5 s (ramp.js)
         targets.forEach(t => { if (!t.out && now - t.born > t.life) { t.out = now; if (t.k === 0 && phase === 'play') strike(t.x, t.y, now, 'Missed!'); } });
       }
       for (let i = targets.length - 1; i >= 0; i--) if (targets[i].out && now - targets[i].out > OUT_MS) targets.splice(i, 1);
@@ -211,6 +212,6 @@ export function playTarget(parent, recIn, opts = {}) {
     });
   };
   raf = requestAnimationFrame(frame);
-  if (window.__pxTest) cv.tgState = () => { const b = cv.getBoundingClientRect(); return { phase, hits, strikes, life, targets: targets.filter(t => !t.out).map(t => ({ k: t.k, x: b.left + t.x, y: b.top + t.y, r: t.r })) }; };
+  if (window.__pxTest) cv.tgState = () => { const b = cv.getBoundingClientRect(); return { phase, hits, strikes, life, ramp: rampAt(performance.now() - playAt), targets: targets.filter(t => !t.out).map(t => ({ k: t.k, x: b.left + t.x, y: b.top + t.y, r: t.r })) }; };
   return { stop: () => { stopped = true; cancelAnimationFrame(raf); cv.removeEventListener('pointerdown', down); } };
 }

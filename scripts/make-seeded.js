@@ -206,6 +206,19 @@ function balloons(start) {
     return { ...r, id, by: makersB[k], updated: Date.UTC(2026, 11, 15, 12) + k * 3600e3, level: [], player: {}, music: trackFor(id) };
   });
 }
+// Note Drop (src/js/notedrop/engine.js: SONGS, SPEEDS, LANES 3..6), added 2026-12-15 after Balloon Pop, the same way.
+// Each of the 3 plays a different song. No music: the notes are the music.
+const ND_SONGS = ['twinkle', 'ode', 'mary', 'frere', 'jingle'];
+const NOTEDROP_NAMES = ['Piano Rain', 'Falling Tunes', 'Key Catcher', 'Melody Drop', 'Note Shower'];
+function noteDrops(start) {
+  const makersN = lshuffle(MAKERS), names = lshuffle(NOTEDROP_NAMES), songs = lshuffle(ND_SONGS);
+  return Array.from({ length: PER_KIND }, (_, k) => {
+    const lanes = lint(3, 6), id = 'seed' + String(start + k + 1).padStart(2, '0');
+    const r = { mode: 'notedrop', name: names[k], song: songs[k], speed: lpick(SPEEDS), lanes, useImgs: k === 1 };
+    if (r.useImgs) { const ps = lshuffle(PICS); for (let j = 0; j < lanes; j++) r['img' + j] = ps[j]; }   // every lane, so every note has one
+    return { ...r, id, by: makersN[k], updated: Date.UTC(2026, 11, 15, 18) + k * 3600e3, level: [], player: {}, music: 'none' };
+  });
+}
 function levels(start) {
   const list = [];
   VARIANTS.forEach(v => { for (let k = 0; k < PER_KIND; k++) list.push(v === 'maze' ? maze() : platformer(v)); });
@@ -241,6 +254,7 @@ const keep = new Set();
 const out = all.filter(r => keep.has(r));
 out.push(...levels(all.length));
 out.push(...balloons(all.length + VARIANTS.length * PER_KIND));
+out.push(...noteDrops(all.length + VARIANTS.length * PER_KIND + PER_KIND));
 fs.writeFileSync(OUT, JSON.stringify(out, null, 1) + '\n');
 console.log(out.length + ' games written to ' + path.relative(ROOT, OUT));
 out.forEach(r => console.log('  ' + r.id + '  ' + (r.mode + (r.scroll === 'auto' ? '-auto' : '')).padEnd(12) + r.name.padEnd(18) + 'by ' + r.by.padEnd(10) + r.music.padEnd(11) + (r.useImgs ? '  (pictures)' : '')));

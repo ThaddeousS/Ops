@@ -162,7 +162,7 @@ export function puzzleShell(o) {
   };
 
   const finish = () => {
-    musicSec();
+    if (!o.noMusic) musicSec();                                                  // noMusic: Note Drop, whose notes are the music
     const btns = mk('div', 'pxbtns'), test = pbtn('pxgo', 'Test play'), pubBtn = pbtn('pxgo main', 'Publish');
     btns.append(test, pubBtn); wrap.appendChild(btns);
     test.addEventListener('click', () => { verifying = false; openPlay(); });

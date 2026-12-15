@@ -4,6 +4,7 @@
 // slot 0 is the target to tap, 1.. the wrong ones). Test play; Publish after one run, however it ends (anyRun). Saved as a
 // draft on every change.
 import { shared } from '../state.js';
+import { RAMP_TEXT } from '../ramp.js';
 import { mk } from '../feed.js';
 import { getDrafts } from '../storage.js';
 import { puzzleShell, stopShell, pbtn } from '../puzzshell.js';
@@ -30,7 +31,7 @@ export function startTarget() {
   if (!sh) return;
   const { wrap, prev, save, sec } = sh, view = mk('div', 'mtprevsvg'); prev.appendChild(view);
   const drawPrev = () => { view.innerHTML = targetSvg(rec, 'cr'); };              // built from the record's ids, looked up in the tables
-  wrap.append(prev, mk('small', 'pxnote', 'Preview. Targets pop up in random places and come faster with every hit.'));
+  wrap.append(prev, mk('small', 'pxnote', 'Preview. Targets pop up in random places and come faster with every hit, and ' + RAMP_TEXT.replace('It gets', 'the game gets')));
   const changed = () => { tidyTarget(rec); goods(); bads(); faces.refresh(); drawPrev(); save(); };
 
   // a row of choice buttons, as in the Stack creator
@@ -47,7 +48,8 @@ export function startTarget() {
     mark(); wrap.appendChild(row);
   };
   const chev = n => '<svg viewBox="0 0 48 24">' + Array.from({ length: n }, (_, i) => `<path d="M${24 - n * 5 + i * 10} 6l6 6-6 6"/>`).join('') + '</svg>';
-  choices('Target speed', 'stk4', SPEEDS, 'speed', c => chev(SPEEDS.indexOf(c) + 1));
+  choices('Starting target speed', 'stk4', SPEEDS, 'speed', c => chev(SPEEDS.indexOf(c) + 1));
+  wrap.appendChild(mk('small', 'pxnote', RAMP_TEXT + ' This sets how fast it starts.'));   // the speed-up over time (ramp.js)
   choices('Target size', '', SIZES, 'size', c => `<svg viewBox="0 0 48 24"><circle cx="24" cy="12" r="${(c.f * 90).toFixed(1)}" fill="#ffd23f" stroke="none"/></svg>`);
 
   // the target to tap: one button per colour (its picture when it has one)

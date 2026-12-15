@@ -4,6 +4,7 @@
 // the balloon to pop, 1.. the wrong ones). Publishing needs a run that pops at least PUB_POPS (3) right balloons; the
 // check run goes on until it ends, then the name dialog opens (as in Copy Cat). Saved as a draft on every change.
 import { shared } from '../state.js';
+import { RAMP_TEXT } from '../ramp.js';
 import { mk } from '../feed.js';
 import { getDrafts } from '../storage.js';
 import { puzzleShell, stopShell, pbtn } from '../puzzshell.js';
@@ -43,11 +44,11 @@ export function startBalloon() {
   if (!sh) return;
   const { wrap, prev, save, sec } = sh, view = mk('div', 'mtprevsvg'); prev.appendChild(view);
   const drawPrev = () => { view.innerHTML = balloonSvg(rec, 'cr'); };             // built from the record's ids, looked up in the tables
-  wrap.append(prev, mk('small', 'pxnote', 'Preview. Balloons rise from the bottom and come faster with every pop.'));
+  wrap.append(prev, mk('small', 'pxnote', 'Preview. Balloons rise from the bottom and come faster with every pop, and ' + RAMP_TEXT.replace('It gets', 'the game gets')));
   const changed = () => { tidyBalloon(rec); goods(); bads(); faces.refresh(); drawPrev(); save(); };
 
-  // balloon speed: a row of choice buttons, as in the Target creator
-  sec('Balloon speed');
+  // the starting balloon speed: a row of choice buttons, as in the Target creator
+  sec('Starting balloon speed');
   const srow = mk('div', 'pxsizes stk4'), sbtns = [];
   SPEEDS.forEach((c, i) => {
     const b = pbtn('pxsbtn'), ic = mk('span', 'stkic');
@@ -58,6 +59,7 @@ export function startBalloon() {
   });
   const smark = () => sbtns.forEach(([id, b]) => { b.classList.toggle('sel', id === rec.speed); b.setAttribute('aria-pressed', String(id === rec.speed)); });
   smark(); wrap.appendChild(srow);
+  wrap.appendChild(mk('small', 'pxnote', RAMP_TEXT + ' This sets how fast it starts.'));   // the speed-up over time (ramp.js)
 
   // the balloon to pop: one button per colour (its picture when it has one)
   sec('Balloon to pop');

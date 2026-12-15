@@ -9,6 +9,7 @@
 // tidyStack(rec) clamps a record.
 import { PICTURES, isWebPic, picImg, picOf } from '../pictured/engine.js';
 import { playSfx } from '../creator/sfx.js';
+import { rampAt } from '../ramp.js';
 export const SPEEDS = [
   { id: 'slow', name: 'Slow', v0: 110, dv: 8, max: 320 },
   { id: 'normal', name: 'Normal', v0: 150, dv: 12, max: 430 },                    // the built-in game's speeds
@@ -86,7 +87,8 @@ export function playStack(parent, recIn, opts = {}) {
   // the colours' pictures: drawn once decoded (a block shows its colour until then, or if one fails)
   const pics = [], crops = [];
   for (let k = 0; k < rec.count; k++) { const id = blockImg(rec, k); if (id) picImg(id).then(im => { pics[k] = im; }, () => {}); }
-  let raf = 0, alive = true, blocks, cur, chips = [], cam = 0, last = performance.now(), speed, level = 0;
+  let raf = 0, alive = true, blocks, cur, chips = [], cam = 0, last = performance.now(), speed, base, level = 0;
+  const t0 = performance.now();                                                  // the run's start: it speeds up with time (ramp.js)
   const bw = Math.min(W * wd.f, wd.max);
   blocks = [{ x: (W - bw) / 2, w: bw, o: 0 }];                                    // o: how far into its picture strip the block's left edge is
   const crop = im => {                                                           // the picture cover-cropped to the starting block's shape
@@ -101,7 +103,8 @@ export function playStack(parent, recIn, opts = {}) {
   };
   function spawn() {
     const b = blocks[blocks.length - 1];
-    speed = Math.min(sp.v0 + level * sp.dv, sp.max);
+    base = Math.min(sp.v0 + level * sp.dv, sp.max);                              // the floor's speed (faster each floor, up to the top speed)
+    speed = base * rampAt(performance.now() - t0);
     cur = level % 2 ? { x: W - b.w, w: b.w, dir: -1, o: b.o } : { x: 0, w: b.w, dir: 1, o: b.o };
   }
   const stop = () => { alive = false; cancelAnimationFrame(raf); cv.removeEventListener('pointerdown', drop); if (opts.keys) removeEventListener('keydown', onKey); };
@@ -123,6 +126,7 @@ export function playStack(parent, recIn, opts = {}) {
   function loop(now) {
     if (!alive) return;
     const dt = Math.min(.05, (now - last) / 1000); last = now;
+    speed = base * rampAt(now - t0);                                             // and 10% faster every 5 s on top (ramp.js)
     cur.x += cur.dir * speed * dt;
     if (cur.x + cur.w > W) { cur.x = W - cur.w; cur.dir = -1; }
     if (cur.x < 0) { cur.x = 0; cur.dir = 1; }

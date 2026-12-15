@@ -1,5 +1,6 @@
 // A published Balloon Pop game as a feed minigame (published.js calls this for records with mode 'balloon').
 // Scored in pops, higher is better. def.canvas: a recorded run films the canvas (recorder.js).
+import { RAMP_TEXT } from '../ramp.js';
 import { BG, STRIKES, aimText, imgCredits, playBalloon, speedOf, tidyBalloon } from './engine.js';
 
 export function balloonDef(recIn) {
@@ -10,7 +11,7 @@ export function balloonDef(recIn) {
   return {
     name: rec.name, pubId: rec.id, canvas: true, icon: 'balloon', c1: BG[0], c2: BG[1],
     metrics: [{ label: 'Pops', key: rec.name + '|score', lower: false, fmt, board }], lower: false, fmt, board, key: rec.name + '|score',   // '|score': the server's higher-is-better boards (scores.js)
-    desc: 'Pop only ' + aim + '. Popping a wrong one, or letting a right one float away, is a strike; ' + STRIKES + ' strikes and you\u2019re out. ' + sp.name + ' speed, ' + rec.colors + ' colours.'
+    desc: 'Pop only ' + aim + '. Popping a wrong one, or letting a right one float away, is a strike; ' + STRIKES + ' strikes and you\u2019re out. ' + sp.name + ' starting speed, ' + RAMP_TEXT.replace('It gets', 'getting').replace(/\.$/, '') + ', ' + rec.colors + ' colours.'
       + (imgCredits(rec).length ? ' Pictures: ' + imgCredits(rec).join('; ') + '.' : ''),   // searched pictures' credits (author, license)
     make(ctx) {
       let run = null;
