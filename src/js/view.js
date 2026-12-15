@@ -1,8 +1,7 @@
 import { shared } from './state.js';
-import { shuffle } from './util.js';
 import { GAMES } from './games/index.js';
 import { loadShared } from './published.js';
-import { addSlide, closeBoards, feed, io, mk, openSlide, slides } from './feed.js';
+import { addGames, addSlide, closeBoards, startTypes, feed, io, mk, openSlide, slides } from './feed.js';
 import { home } from './home/helpers.js';
 import { getDrafts, getPubs } from './storage.js';
 import { renderHome } from './home/page.js';
@@ -13,10 +12,11 @@ import { startPictured, stopPictured } from './pictured/creator.js';
 import { startMatch, stopMatch } from './match/creator.js';
 import { startStack, stopStack } from './stack/creator.js';
 import { startTarget, stopTarget } from './target/creator.js';
+import { startBalloon, stopBalloon } from './balloon/creator.js';
 import { startSling, stopSling } from './sling/creator.js';
 import { startCopycat, stopCopycat } from './copycat/creator.js';
 // the puzzle kinds with their own creator view (a record's mode is its view)
-export const PUZ_VIEWS = ['pictured', 'match', 'stack', 'target', 'sling', 'copycat'];   // creators with their own view, named like the record's mode
+export const PUZ_VIEWS = ['pictured', 'match', 'stack', 'target', 'sling', 'copycat', 'balloon'];   // creators with their own view, named like the record's mode
 import { startCreate, stopCreate } from './creator/phaser.js';
 import { closeRuns, openRuns, runsEl } from './runs.js';
 
@@ -25,13 +25,13 @@ function teardownFeed() {
   if (shared.cur) shared.cur.halt();
   if (openSlide) openSlide.closeComments();
   closeBoards(); io.disconnect();
-  feed.textContent = ''; slides.length = 0; shared.cur = null; shared.idx = 0; shared.created = 0; shared.lastDef = null;
+  feed.textContent = ''; slides.length = 0; shared.cur = null; shared.idx = 0; shared.created = 0; shared.lastDef = null; shared.typesSeen = []; shared.typeQueue = {};
 }
 function buildFeed(start) {
   teardownFeed(); feed.scrollTop = 0;
-  const order = shuffle(GAMES.slice());
-  if (start) { order.splice(order.indexOf(start), 1); order.unshift(start); }
-  order.forEach(addSlide);
+  startTypes(start);                                                             // the game types take turns (feed.js)
+  if (start) addSlide(start);                                                    // a game asked for comes first
+  addGames(Math.max(12, GAMES.length));
 }
 export let curScroll = null;                                                            // 'auto' | 'manual' for scrolling levels, null for static
 export let curBlank = false;                                                            // start the new level empty instead of from the template
@@ -49,6 +49,7 @@ export function show(v, def, silent, draftId, pubId, blank, scroll) {
   if (shared.view === 'match' && v !== 'match') stopMatch();
   if (shared.view === 'stack' && v !== 'stack') stopStack();
   if (shared.view === 'target' && v !== 'target') stopTarget();
+  if (shared.view === 'balloon' && v !== 'balloon') stopBalloon();
   if (shared.view === 'sling' && v !== 'sling') stopSling();
   if (shared.view === 'copycat' && v !== 'copycat') stopCopycat();
   shared.view = v;
@@ -66,7 +67,7 @@ export function show(v, def, silent, draftId, pubId, blank, scroll) {
   feed.classList.toggle('hidden', !f); home.classList.toggle('hidden', !h);
   createView.classList.toggle('hidden', !c); createView.classList.toggle('picker', pk);
   if (f) loadShared(120000);                                                    // the shared feed, if it's over 2 minutes old: new games come in later batches
-  if (f) buildFeed(def); else if (rv) openRuns(); else if (pl) startCreate(); else if (px) (v === 'match' ? startMatch : v === 'stack' ? startStack : v === 'target' ? startTarget : v === 'sling' ? startSling : v === 'copycat' ? startCopycat : startPictured)(); else if (v === 'direction') renderDirections(); else if (v === 'puzzle') renderPuzzles(); else if (v === 'reflex') renderReflexes(); else if (v === 'template') renderTemplates(def); else if (v === 'setup') renderSetup(def); else if (pk) renderPicker(); else if (pr) { renderPlayer(def); home.scrollTop = 0; } else if (ep) { renderEditProfile(); home.scrollTop = 0; } else { renderHome(); home.scrollTop = 0; }
+  if (f) buildFeed(def); else if (rv) openRuns(); else if (pl) startCreate(); else if (px) (v === 'match' ? startMatch : v === 'stack' ? startStack : v === 'target' ? startTarget : v === 'sling' ? startSling : v === 'copycat' ? startCopycat : v === 'balloon' ? startBalloon : startPictured)(); else if (v === 'direction') renderDirections(); else if (v === 'puzzle') renderPuzzles(); else if (v === 'reflex') renderReflexes(); else if (v === 'template') renderTemplates(def); else if (v === 'setup') renderSetup(def); else if (pk) renderPicker(); else if (pr) { renderPlayer(def); home.scrollTop = 0; } else if (ep) { renderEditProfile(); home.scrollTop = 0; } else { renderHome(); home.scrollTop = 0; }
   if (pk && v !== 'create') {                                                    // a back arrow on every picker screen, to the screen before
     const to = v === 'template' && def !== 'maze' || v === 'setup' ? 'direction' : v === 'template' ? 'puzzle' : 'create';
     const bb = mk('button', 'homebtn pkback'); bb.type = 'button'; bb.setAttribute('aria-label', 'Back');

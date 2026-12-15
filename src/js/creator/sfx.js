@@ -5,13 +5,19 @@
 // is resumed on the first one.
 import { MUSIC, MUSIC_LEN, SFX } from './sfx-data.js';
 
-// background music for platformers: a level saves one of these ids, or 'none' (old levels without one get the first)
+// background music for every game: a level or puzzle saves one of these ids, or 'none' (old platformer levels without
+// one get the first; old puzzle and reflex games get defaultMusic(mode))
 export const MUSIC_TRACKS = [
   { id: 'sunny_hop', label: 'Sunny Hop', desc: 'Ukulele, xylophone and whistling' },
   { id: 'jelly_jam', label: 'Jelly Jam', desc: 'Marimba, plucked strings and tuba' },
-  { id: 'sky_dash', label: 'Sky Dash', desc: 'Brass, banjo and drums, fast' }
+  { id: 'sky_dash', label: 'Sky Dash', desc: 'Brass, banjo and drums, fast' },
+  { id: 'puzzle_pop', label: 'Puzzle Pop', desc: 'Pizzicato strings, celesta and music box' },
+  { id: 'turbo_tap', label: 'Turbo Tap', desc: 'Slap bass, synth and claps, fast' }
 ];
 export const DEFAULT_MUSIC = MUSIC_TRACKS[0].id;
+// the track a puzzle or reflex game plays: its own choice, else by kind (reflex games the fast one, puzzles the gentle one)
+export const defaultMusic = mode => mode === 'stack' || mode === 'target' || mode === 'balloon' ? 'turbo_tap' : 'puzzle_pop';
+export const musicOf = rec => rec.music === 'none' || MUSIC_TRACKS.some(t => t.id === rec.music) ? rec.music : defaultMusic(rec.mode);
 const MUSIC_VOL = .32;
 
 const SKIN_SFX = {                                                  // skin id -> its sounds (step: one of these at random)
@@ -54,6 +60,7 @@ export function playTone(freq, dur, type = 'triangle', vol = .35) {
   o.connect(gn); gn.connect(out); o.start(t); o.stop(t + d + .02);
 }
 export function playSfx(name, vol = 1, rate = 1) {
+  if (window.__pxTest) (window.__sfxLog = window.__sfxLog || []).push(name);   // tests: which sounds played, in order
   const c = audio();
   if (!c || document.hidden) return;
   buffer(name).then(b => {
@@ -87,6 +94,7 @@ export function stopMusic(owner) {
   if (src && ctx) { const t = ctx.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + .4); src.stop(t + .45); }
 }
 export const musicPlaying = () => cur && cur.id;
+if (typeof window !== 'undefined' && window.__pxTest) window.__music = () => cur && cur.id;   // tests: the track playing now
 export function preloadMusic(id) {                                 // decode a track ahead of time (the loading screen waits for it)
   return audio() && MUSIC[id] ? buffer('music:' + id, { ['music:' + id]: MUSIC[id] }) : Promise.resolve(null);
 }

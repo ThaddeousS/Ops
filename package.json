@@ -23,7 +23,8 @@
     "sfx": "node scripts/make-sfx.js",
     "backgrounds": "node scripts/make-backgrounds.js",
     "pictures": "node scripts/make-pictures.js",
-    "seeded": "node scripts/make-seeded.js"
+    "seeded": "node scripts/make-seeded.js",
+    "seeded:templates": "node scripts/capture-seed-templates.js"
   },
   "devDependencies": {
     "css-loader": "^7.1.5",

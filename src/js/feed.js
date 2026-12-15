@@ -8,7 +8,7 @@ import { recAvailable, recButtonHtml, recFinish, recHalt, recStart, recordedPlay
 /* ------------------------------------------------------------------- feed */
 export const feed = document.getElementById('feed');
 const upBtn = document.getElementById('up'), downBtn = document.getElementById('down');
-export const slides = []; export let openSlide = null; shared.cur = null; shared.idx = 0; shared.created = 0; shared.lastDef = null;
+export const slides = []; export let openSlide = null; shared.cur = null; shared.idx = 0; shared.created = 0; shared.lastDef = null; shared.typesSeen = []; shared.typeQueue = {};
 const GI = {                                                                     // game icons as SVG, so no device has to have the right emoji font
   target: '<circle cx="12" cy="12" r="10" opacity=".35"/><circle cx="12" cy="12" r="6.5" opacity=".6"/><circle cx="12" cy="12" r="3"/>',
   bolt: '<path d="M13.5 2 4.5 13.5H11L9.5 22 19.5 9.5H13z"/>',
@@ -23,6 +23,7 @@ const GI = {                                                                    
   fish: '<ellipse cx="10.5" cy="12" rx="8" ry="5.5"/><path d="M17 12l6-5v10z" opacity=".75"/><circle cx="7" cy="10.5" r="1.4" fill="#0b0d12"/>',
   ghost: '<path d="M12 2.5a8 8 0 0 0-8 8v11l2.7-2.2L9.3 21.5 12 19.3l2.7 2.2 2.6-2.2L20 21.5v-11a8 8 0 0 0-8-8z"/><circle cx="9" cy="10.5" r="1.7" fill="#0b0d12"/><circle cx="15" cy="10.5" r="1.7" fill="#0b0d12"/>',
   target: '<circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="12" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="12" cy="12" r="1.8"/>',
+  balloon: '<path d="M12 2.5c4.2 0 7 3.2 7 7.2 0 4.6-3.6 8.3-7 8.3s-7-3.7-7-8.3c0-4 2.8-7.2 7-7.2z"/><path d="M12 18l1.4 1.6h-2.8z"/><path d="M12 19.6q-2 1.6 0 3.4" fill="none" stroke="currentColor" stroke-width="1.4"/><ellipse cx="9.3" cy="7.5" rx="1.3" ry="2" fill="#fff" opacity=".45"/>',
   copycat: '<path d="M12 2.5A9.5 9.5 0 0 0 2.5 12H8a4 4 0 0 1 4-4z"/><path d="M21.5 12A9.5 9.5 0 0 0 12 2.5V8a4 4 0 0 1 4 4z" opacity=".75"/><path d="M12 21.5A9.5 9.5 0 0 0 21.5 12H16a4 4 0 0 1-4 4z"/><path d="M2.5 12A9.5 9.5 0 0 0 12 21.5V16a4 4 0 0 1-4-4z" opacity=".75"/>',
   sling: '<path d="M7 22V13l-4-8M7 13l4-8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><rect x="14" y="15" width="7" height="7" rx="1.2"/><rect x="15" y="8" width="5.5" height="6" rx="1.2" opacity=".7"/><circle cx="10" cy="4.5" r="2.4"/>',
   match: '<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2" opacity=".7"/><rect x="3" y="13" width="8" height="8" rx="2" opacity=".7"/><rect x="13" y="13" width="8" height="8" rx="2"/>',
@@ -248,11 +249,32 @@ export function addSlide(def) {
   io.observe(el);
 }
 
-function addBatch() {
-  const order = GAMES.slice();
-  if (shared.created > 0) { shuffle(order); if (order[0] === shared.lastDef) order.push(order.shift()); }
-  order.forEach(addSlide);
+// Game types take turns (def.type from published.js: platformer, puzzle, reflex): the feed doesn't show a type again
+// until the others have been seen. shared.typesSeen lists the types seen since the last reset; the next game is of a
+// type not in it (picked at random among those), and when there's none (every type seen, or no games of the others) the
+// list starts over. Each type has its own queue of games (shared.typeQueue), shuffled, refilled from GAMES when it runs
+// out, so a type never runs dry while it has games, and a game comes back only after the rest of its type.
+const typeOf = d => d.type || 'other';
+function nextGame() {
+  const types = [...new Set(GAMES.map(typeOf))];
+  if (!types.length) return null;
+  let open = types.filter(t => !shared.typesSeen.includes(t));
+  if (!open.length) { shared.typesSeen = []; open = types; }
+  const t = open[Math.floor(Math.random() * open.length)], q = shared.typeQueue;
+  q[t] = (q[t] || []).filter(d => GAMES.includes(d));                           // games that left the feed drop out
+  if (!q[t].length) {                                                            // refill: the type's games in a new order, not starting with the last one shown
+    q[t] = shuffle(GAMES.filter(d => typeOf(d) === t));
+    if (q[t].length > 1 && q[t][0] === shared.lastDef) q[t].push(q[t].shift());
+  }
+  shared.typesSeen.push(t);
+  return q[t].shift();
 }
+export function addGames(n) { for (let k = 0; k < n; k++) { const d = nextGame(); if (!d) return; addSlide(d); } }
+export function startTypes(first) {                                              // a new feed: the queues start over (first: a game shown first)
+  shared.typesSeen = first ? [typeOf(first)] : []; shared.typeQueue = {};
+  if (first) shared.typeQueue[typeOf(first)] = shuffle(GAMES.filter(d => typeOf(d) === typeOf(first) && d !== first));
+}
+function addBatch() { addGames(Math.max(12, GAMES.length)); }
 
 function activate(s) {
   if (!s || shared.cur === s) return;

@@ -1,8 +1,8 @@
-// Makes the feed's starting games: 34 creations made with the in-app creators (Pictured, Match, Stack, Target, then
+// Makes the feed's starting games: 3 of every kind (puzzles, reflex games, platformers in each direction, mazes), first 34 creations from the in-app creators (Pictured, Match, Stack, Target, then
 // Sling Shot and Copy Cat) with random settings, credited to the sample players. Writes src/js/games/seeded.json, which the app turns into feed
 // games (published.js, syncPubGames) and the server's seed script uses for fake leaderboard scores and sample runs.
 //
-//   npm run seeded                 (the same 34 every time: the random numbers come from SEED)
+//   npm run seeded                 (the same 48 every time: the random numbers come from fixed seeds; of the first 34, 3 per kind are kept)
 //
 // The Sling Shot games (seed26 on) and the Copy Cat games (seed31 on) were added later. They're made after the first 25 are shuffled, so those kept their
 // names, ids and leaderboards.
@@ -41,6 +41,10 @@ const S_LAYOUTS = {
   wall: () => [1, 2].flatMap(c => [0, 1, 2, 3, 4, 5].map(r => [c, r])),
   castle: () => [...[0, 1, 2, 3, 4, 5, 6].flatMap(c => [[c, 0], [c, 1]]), ...[0, 6].flatMap(c => [[c, 2], [c, 3], [c, 4]]), [3, 2], [3, 3]]
 };
+// background music (src/js/creator/sfx.js MUSIC_TRACKS), one picked per game from a hash of its id, so it never uses
+// the random numbers above (adding it didn't change any game's name)
+const TRACKS = ['sunny_hop', 'jelly_jam', 'sky_dash', 'puzzle_pop', 'turbo_tap'];
+const trackFor = id => { let h = 2166136261; for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return TRACKS[(h >>> 0) % TRACKS.length]; };
 // the sample players (server/scripts/seed.js makes accounts with these names)
 const MAKERS = ['NovaFox', 'Mochi', 'LunaByte', 'Zed', 'Ghosty', 'PixelPete', 'Quark', 'Turbo', 'Sprout', 'Comet', 'Kiwi', 'Marble', 'Nimbus', 'Jinx', 'Waffles'];
 
@@ -94,6 +98,124 @@ function copycat() {
   if (r.useImgs) { const ps = shuffle(PICS); const m = int(1, pads); for (let k = 0; k < m; k++) r['img' + int(0, pads - 1)] = ps[k]; }
   return r;
 }
+// ---- platformer levels and mazes (added 2026-12-15) ----------------------------------------------------------------
+// 3 of each: sideways right and left, up and down (each manual and auto-scroll), one screen (static), and mazes. They
+// start from the creator's own templates (scripts/seed-templates.json, from scripts/capture-seed-templates.js), then get a
+// random character, backdrop, floor or wall material, collectables and run speed; a static level may be mirrored. Mazes
+// are new random mazes. Their own random numbers (lrnd), so the games above never change.
+const TEMPLATES = JSON.parse(fs.readFileSync(path.join(__dirname, 'seed-templates.json'), 'utf8'));
+let lseed = 7071;
+const lrnd = () => { lseed = (lseed * 1103515245 + 12345) % 2147483648; return lseed / 2147483648; };
+const lint = (lo, hi) => lo + Math.floor(lrnd() * (hi - lo + 1)), lpick = list => list[Math.floor(lrnd() * list.length)];
+const lshuffle = list => { const a = list.slice(); for (let k = a.length - 1; k > 0; k--) { const j = Math.floor(lrnd() * (k + 1)); [a[k], a[j]] = [a[j], a[k]]; } return a; };
+const VARIANTS = ['right', 'right-auto', 'left', 'left-auto', 'top', 'top-auto', 'bottom', 'bottom-auto', 'static', 'maze'];
+const LEVEL_NAMES = {   // per kind of level; names must be new (they're leaderboard keys)
+  side: ['Sunny Sprint', 'Hop Along', 'Ledge Leap', 'Meadow Dash', 'Breezy Run', 'Skyline Skip', 'Bounce Path', 'Pebble Path', 'Cliff Hopper', 'Runaway Ridge', 'Leap Frog Lane', 'Dash Away'],
+  top: ['Up and Away', 'Sky Climb', 'Cloud Ladder', 'Rooftop Rise', 'Treetop Trek', 'Beanstalk Bound'],
+  bottom: ['Down We Go', 'Deep Drop', 'Tumble Town', 'Falling Leaves', 'Cave Descent', 'Step Down'],
+  static: ['Three Steps', 'Quick Hop', 'Stairway Skip', 'Little Leaps'],
+  maze: ['Lost and Found', 'Twisty Turns', 'Corner Maze', 'Winding Way', 'Labyrinth Lane']
+};
+const SKIN_N = 5;                                   // src/js/creator/data.js SKINS: Kid, Knight, Blob, Kid (medium), Kid (dark)
+const BGS = ['clouds', 'mountains', 'forest'];      // src/js/creator/backgrounds.js BACKDROPS
+const FLOORS = [{ tex: 'dirt', plain: false }, { tex: 'dirt', plain: true }, { tex: 'stone', plain: true }];   // grass, dirt, stone (no sand or ice: they change how it plays)
+const WALLS = ['stone', 'dirt', 'wood', 'brick', 'ice'];                       // free wall materials (data.js MATS.wall)
+const CTYPES = ['coin', 'star', 'gem'];                                        // free collectables
+const PTS = [50, 100, 100, 100, 150, 200];
+const usedL = new Set();
+const levelName = kind => { const n = lshuffle(LEVEL_NAMES[kind]).find(x => !usedL.has(x)); usedL.add(n); return n; };
+const coin = (fx, fy, ctype, pts, size = 28) => ({ kind: 'collectable', fx, fy, w: size, h: size, rot: 0, tex: 'dirt', plain: false, solid: true, stat: true, ang: 0, ctype, pts });
+
+function platformer(variant) {
+  const t = JSON.parse(JSON.stringify(TEMPLATES[variant])), dir = variant.replace('-auto', ''), W = t.W, H = t.H;
+  const kind = dir === 'right' || dir === 'left' ? 'side' : dir;
+  const floor = lpick(FLOORS), ctype = lpick(CTYPES), pts = lpick(PTS), dense = lrnd();
+  if (dir === 'static' && lrnd() < .5) { t.level.forEach(o => { o.fx = 1 - o.fx; }); t.player.fx = 1 - t.player.fx; }   // rising to the left instead
+  const plats = t.level.filter(o => o.kind === 'floor' && o.w < W * .9);       // not the downward level's ceiling
+  plats.forEach(o => { o.tex = floor.tex; o.plain = floor.plain; });
+  const under = o => Math.abs(o.fx - t.player.fx) * W < o.w / 2 + 20 && Math.abs(o.fy - t.player.fy) * H < 60;   // the one the character starts on
+  plats.forEach(o => {                                                          // collectables resting on platforms (not the start one: they'd be picked up at once)
+    if (lrnd() > .25 + dense * .6 || under(o)) return;
+    const n = o.w > 150 ? 1 : lint(1, 2), top = o.fy * H - o.h / 2 - 22;
+    for (let j = 0; j < n; j++) t.level.push(coin(o.fx + (n === 1 ? 0 : (j ? .22 : -.22) * o.w / W), top / H, ctype, pts));
+  });
+  if (!t.level.some(o => o.kind === 'collectable')) { const o = plats[Math.floor(plats.length / 2)]; t.level.push(coin(o.fx, (o.fy * H - o.h / 2 - 22) / H, ctype, pts)); }
+  t.player.skin = lint(0, SKIN_N - 1);
+  t.player.jump = lint(172, 190);
+  t.player.speed = lint(205, 250);
+  t.bg = lpick(BGS);
+  return { ...t, name: levelName(kind) };
+}
+
+// a random maze on the 16 x 16 grid: rooms on the even cells (8 x 8), carved by a random depth-first walk from the
+// character's corner; the odd cells between two rooms are wall unless the walk went through. The last row and column are
+// pockets off the rooms beside them. The finish goes in the room farthest from the start; a few dead ends get collectables.
+function maze() {
+  const t = JSON.parse(JSON.stringify(TEMPLATES.maze)), N = 16, R = 8;
+  const open = Array.from({ length: N }, () => Array(N).fill(false));
+  const seen = Array.from({ length: R }, () => Array(R).fill(false)), stack = [[0, 0]];
+  seen[0][0] = true; open[0][0] = true;
+  while (stack.length) {
+    const [c, r] = stack[stack.length - 1];
+    const next = lshuffle([[1, 0], [-1, 0], [0, 1], [0, -1]]).map(([dc, dr]) => [c + dc, r + dr, dc, dr]).find(([a, b]) => a >= 0 && b >= 0 && a < R && b < R && !seen[b][a]);
+    if (!next) { stack.pop(); continue; }
+    const [a, b, dc, dr] = next;
+    seen[b][a] = true; open[b * 2][a * 2] = true; open[r * 2 + dr][c * 2 + dc] = true; stack.push([a, b]);
+  }
+  for (let k = 0; k < R; k++) { if (lrnd() < .6) open[k * 2][15] = true; if (lrnd() < .6) open[15][k * 2] = true; }   // pockets off the last row and column
+  for (let k = 0; k < 3; k++) {                                                 // a few extra openings, so there's more than one way round
+    const r = lint(0, 7) * 2, c = lint(0, 6) * 2 + 1; if (open[r][c - 1] && open[r][c + 1]) open[r][c] = true;
+  }
+  const dist = Array.from({ length: N }, () => Array(N).fill(-1)), q = [[0, 0]]; dist[0][0] = 0;   // distances from the start
+  while (q.length) { const [c, r] = q.shift(); [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dc, dr]) => { const a = c + dc, b = r + dr; if (a >= 0 && b >= 0 && a < N && b < N && open[b][a] && dist[b][a] < 0) { dist[b][a] = dist[r][c] + 1; q.push([a, b]); } }); }
+  let far = [0, 0];
+  for (let r = 0; r < N; r += 2) for (let c = 0; c < N; c += 2) if (dist[r][c] > dist[far[1]][far[0]]) far = [c, r];
+  const tex = lpick(WALLS), at = (c, n) => (40 + (c + n / 2) * 40) / 720, level = [];
+  for (let r = 0; r < N; r++) {                                                 // walls: each row's runs of closed cells as one wall (single cells joined up and down when they line up)
+    for (let c = 0; c < N;) {
+      if (open[r][c]) { c++; continue; }
+      let n = 1; while (c + n < N && !open[r][c + n]) n++;
+      level.push({ kind: 'wall', fx: at(c, n), fy: at(r, 1), w: n * 40, h: 40, rot: 0, tex, plain: false, solid: true, stat: true, ang: 0 });
+      c += n;
+    }
+  }
+  const ends = [];                                                              // dead ends (one way out), not the start or finish
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    if (!open[r][c] || (!c && !r) || (c === far[0] && r === far[1])) continue;
+    const ways = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dc, dr]) => open[r + dr] && open[r + dr][c + dc]).length;
+    if (ways === 1) ends.push([c, r]);
+  }
+  const ctype = lpick(CTYPES), pts = lpick(PTS);
+  lshuffle(ends).slice(0, lint(2, 5)).forEach(([c, r]) => level.push(coin(at(c, 1), at(r, 1), ctype, pts, 40)));
+  level.push({ ...t.level.find(o => o.kind === 'finish'), fx: at(far[0], 1), fy: at(far[1], 1) });
+  t.level = level;
+  t.player.skin = lint(0, SKIN_N - 1);
+  return { ...t, name: levelName('maze') };
+}
+
+// Balloon Pop (src/js/balloon/engine.js: SPEEDS, COLOR_N 2..6, the colours of Target), added 2026-12-15 after the
+// levels (ids after theirs, their own random numbers after the levels'), so nothing above changed
+const BALLOON_NAMES = ['Pop Party', 'Sky Poppers', 'Balloon Bonanza', 'Float Away', 'Up Up and Pop'];
+function balloons(start) {
+  const makersB = lshuffle(MAKERS), names = lshuffle(BALLOON_NAMES);
+  return Array.from({ length: PER_KIND }, (_, k) => {
+    const colors = lint(2, 6), good = lpick(T_COLOURS), others = lshuffle(T_COLOURS.filter(c => c !== good)), id = 'seed' + String(start + k + 1).padStart(2, '0');
+    const r = { mode: 'balloon', name: names[k], speed: lpick(SPEEDS), good, colors, useImgs: k === 2 };
+    for (let j = 0; j < 5; j++) r['bad' + j] = others[j];
+    if (r.useImgs) { const ps = lshuffle(PICS); r.img0 = ps[0]; for (let j = 1; j < colors; j++) if (lrnd() < .5) r['img' + j] = ps[j]; }
+    return { ...r, id, by: makersB[k], updated: Date.UTC(2026, 11, 15, 12) + k * 3600e3, level: [], player: {}, music: trackFor(id) };
+  });
+}
+function levels(start) {
+  const list = [];
+  VARIANTS.forEach(v => { for (let k = 0; k < PER_KIND; k++) list.push(v === 'maze' ? maze() : platformer(v)); });
+  const makersL = lshuffle(MAKERS);
+  return list.map((r, k) => {
+    const id = 'seed' + String(start + k + 1).padStart(2, '0');
+    return { ...r, id, by: makersL[k % makersL.length], updated: Date.UTC(2026, 11, 15) + k * 3600e3, music: trackFor(id) };
+  });
+}
+
 const MAKE = { pictured, match, stack, target, sling, copycat };
 const LATER = { sling: 5, copycat: 4 };   // made after the first shuffle, appended (see the top)
 
@@ -102,10 +224,23 @@ Object.entries(COUNTS).forEach(([kind, n]) => { for (let k = 0; k < n; k++) list
 const makers = shuffle(MAKERS);
 const first = shuffle(list), later = [];
 Object.entries(LATER).forEach(([kind, n]) => { for (let k = 0; k < n; k++) later.push(MAKE[kind](k)); });
-const out = [...first, ...later].map((r, k) => ({
+const all = [...first, ...later].map((r, k) => ({
   ...r, id: 'seed' + String(k + 1).padStart(2, '0'), by: makers[k % makers.length],
   updated: Date.UTC(2026, 11, 1) + k * 3600e3, level: r.level || [], player: {}
 }));
+all.forEach(r => { r.music = trackFor(r.id); });
+// 3 of each kind: the games with a sample recorded run first (server/scripts/sample-runs/samples.json), then the lowest
+// ids. The rest of those 34 were dropped on 2026-12-15; the kept ones keep their ids, names and boards.
+const SAMPLES = JSON.parse(fs.readFileSync(path.join(ROOT, 'server/scripts/sample-runs/samples.json'), 'utf8')).map(x => x.game);
+const PER_KIND = 3;
+const keep = new Set();
+[...new Set(all.map(r => r.mode))].forEach(kind => {
+  const of = all.filter(r => r.mode === kind);
+  [...of.filter(r => SAMPLES.includes(r.name)), ...of].forEach(r => { if ([...keep].filter(x => x.mode === kind).length < PER_KIND) keep.add(r); });
+});
+const out = all.filter(r => keep.has(r));
+out.push(...levels(all.length));
+out.push(...balloons(all.length + VARIANTS.length * PER_KIND));
 fs.writeFileSync(OUT, JSON.stringify(out, null, 1) + '\n');
 console.log(out.length + ' games written to ' + path.relative(ROOT, OUT));
-out.forEach(r => console.log('  ' + r.id + '  ' + r.mode.padEnd(9) + r.name.padEnd(18) + 'by ' + r.by + (r.useImgs ? '  (pictures)' : '')));
+out.forEach(r => console.log('  ' + r.id + '  ' + (r.mode + (r.scroll === 'auto' ? '-auto' : '')).padEnd(12) + r.name.padEnd(18) + 'by ' + r.by.padEnd(10) + r.music.padEnd(11) + (r.useImgs ? '  (pictures)' : '')));

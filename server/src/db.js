@@ -353,6 +353,8 @@ function createDb(dataDir) {
       }
       return improved;
     }),
+    scoreBoards(id) { return q.scoresOf.all(id).map((r) => r.board); },             // the boards a player has a score on
+    dropScore(id, board) { db.prepare('DELETE FROM scores WHERE board = ? AND player_id = ?').run(board, id); },   // (the seed script, for games no longer seeded)
     leaderboard(board, viewerId, { limit = 10, friendsOnly = false } = {}) {
       const b = q.boardGet.get(board);
       if (!b) return { board, lower: null, top: [], you: null };

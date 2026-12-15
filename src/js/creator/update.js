@@ -1,3 +1,6 @@
+import { LQ } from './data.js';
+import { playSfx } from './sfx.js';
+
 export function updateScene() {
   const s = this;
   if (s.scrollUi) s.scrollUi();
@@ -12,6 +15,7 @@ export function updateScene() {
   if (s.t0 == null) s.t0 = s.time.now;                                           // the clock starts on the first frame
   if (s.onTick) { const all = s.level.filter(o => o.kind === 'collectable'); s.onTick(s.time.now - s.t0, all.filter(o => o.got).length, all.length, s.collectCounts(), all.reduce((n, x) => n + (x.got ? x.pts : 0), 0)); }
   const p = s.player, ptr = s.input.activePointer, now = s.time.now;
+  const lq = s.inLiquid(); if (lq && !s.wasWet) playSfx(lq === LQ.water ? 'splash' : 'slime', .6); s.wasWet = lq;   // a splash or squelch on getting into a liquid
   if (s.topdown) {                                                               // maze: four directions only, one axis at a time
     if (s.sinkT) { s.pv(0, 0); return; }
     const k = s.cursors, w = s.keys;

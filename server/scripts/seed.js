@@ -37,13 +37,51 @@ const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1
 const SEEDED = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'js', 'games', 'seeded.json'), 'utf8'));
 const STACK_V0 = { slow: 110, normal: 150, fast: 210, crazy: 280 }, STACK_W = { narrow: .3, medium: .5, wide: .7 };
 const SLING_PTS = { ice: 50, wood: 100, stone: 200 }, SLING_BONUS = 250;   // src/js/sling/engine.js: MATS pts, SHOT_BONUS
+const BALLOON_RISE = { slow: 6500, normal: 5000, fast: 3800, crazy: 2800 };   // src/js/balloon/engine.js SPEEDS rise
 const TARGET_LIFE = { slow: 2300, normal: 1800, fast: 1400, crazy: 1050 }, TARGET_F = { small: .065, medium: .09, large: .12 };
-const BOARDS = SEEDED.map((r) => {
+// platformer levels and mazes: a time board (not for auto-scroll levels: they have only points) and a points board
+// ("<name>|score": 1000 for finishing plus each collectable's points). Times are estimated from the level: how far it is
+// to the flag (sideways), how many platforms (up or down), or the shortest way through the maze (40 px cells, 170 px/s).
+const LEVEL_PTS = (r) => 1000 + r.level.reduce((n, o) => n + (o.kind === 'collectable' ? (o.pts ?? 100) : 0), 0);
+function mazeSteps(r) {                                                         // the shortest path in cells, start to finish
+  const N = 16, wall = Array.from({ length: N }, () => Array(N).fill(false)), cell = (f) => Math.floor((f * 720 - 40) / 40);
+  r.level.filter((o) => o.kind === 'wall').forEach((o) => {
+    const c0 = Math.round((o.fx * 720 - o.w / 2 - 40) / 40), r0 = Math.round((o.fy * 720 - o.h / 2 - 40) / 40);
+    for (let y = 0; y < o.h / 40; y++) for (let x = 0; x < o.w / 40; x++) if (wall[r0 + y]) wall[r0 + y][c0 + x] = true;
+  });
+  const fin = r.level.find((o) => o.kind === 'finish'), goal = [cell(fin.fx), cell(fin.fy)], start = [cell(r.player.fx), cell(r.player.fy)];
+  const dist = { [start]: 0 }, queue = [start];
+  while (queue.length) {
+    const [c, w] = queue.shift();
+    if (c === goal[0] && w === goal[1]) return dist[[c, w]];
+    for (const [dc, dw] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const a = c + dc, b = w + dw;
+      if (a >= 0 && b >= 0 && a < N && b < N && !wall[b][a] && dist[[a, b]] === undefined) { dist[[a, b]] = dist[[c, w]] + 1; queue.push([a, b]); }
+    }
+  }
+  return 40;
+}
+function levelBoards(r) {
+  const pts = LEVEL_PTS(r), coins = pts - 1000, auto = r.scroll === 'auto';
+  const boards = [[r.name + '|score', false, pts, 1000 + Math.round(coins * .4 / 50) * 50 - (auto ? 400 : 0), 50]];
+  if (auto) return boards;
+  const floors = r.level.filter((o) => o.kind === 'floor' && o.w < r.W * .9).length, fin = r.level.find((o) => o.kind === 'finish');
+  const best = r.mode === 'maze' ? mazeSteps(r) * 40 / 170 + .4
+    : r.mode === 'right' || r.mode === 'left' ? Math.abs(fin.fx - r.player.fx) * r.W / (r.player.speed || 221) * 1.15 + .8
+      : r.mode === 'static' ? 2.4 : floors * .55 + 1;
+  boards.push([r.name, true, +best.toFixed(2), +(best * 1.8).toFixed(2)]);
+  return boards;
+}
+function gameBoard(r) {
   if (r.mode === 'pictured') { const base = 5 + r.pieces * 2.4; return [r.name, true, +(base * .75).toFixed(2), +(base * 1.4).toFixed(2)]; }
   if (r.mode === 'match') { const base = 1.5 + r.cols * r.rows * (r.faces - 1) * .22; return [r.name, true, +(base * .75).toFixed(2), +(base * 1.4).toFixed(2)]; }
   if (r.mode === 'copycat') {   // rounds; as copycat/game.js's sample board: more colours and less time score lower
     const base = Math.max(4, Math.round(13 - (r.pads - 4) * .8 - Math.max(0, 2 - r.wait) * 2));
     return [r.name + '|score', false, Math.round(base * 1.15), Math.max(1, Math.round(base * .45))];
+  }
+  if (r.mode === 'balloon') {   // pops; as balloon/game.js's sample board: quicker balloons and more colours score lower
+    const base = 36 * Math.pow(5000 / (BALLOON_RISE[r.speed] || 5000), .6) * (1 - (r.colors - 4) * .06);
+    return [r.name + '|score', false, Math.round(base * 1.15), Math.max(1, Math.round(base * .5))];
   }
   if (r.mode === 'sling') {   // best: every block and all shots but one left over; typical: about half the blocks
     const blocks = (r.level || []).reduce((t, o) => t + (SLING_PTS[o.m || r.mat] || 100), 0);
@@ -51,7 +89,8 @@ const BOARDS = SEEDED.map((r) => {
   }
   const base = r.mode === 'stack' ? 34 * (150 / STACK_V0[r.speed]) * ((STACK_W[r.width] || .5) / .5) : 40 * (1800 / TARGET_LIFE[r.speed]) * Math.sqrt((TARGET_F[r.size] || .09) / .09);
   return [r.name + '|score', false, Math.round(base * 1.15), Math.max(1, Math.round(base * .5))];
-});
+}
+const BOARDS = SEEDED.flatMap((r) => (r.level.length && r.mode !== 'sling' ? levelBoards(r) : [gameBoard(r)]));
 const NAMES = ['NovaFox', 'Mochi', 'LunaByte', 'Zed', 'Ghosty', 'PixelPete', 'Quark', 'Turbo', 'Sprout', 'Comet',
   'Biscuit', 'Waffles', 'Jinx', 'Pebble', 'Rocket_Rae', 'Kiwi', 'Echo_Eli', 'Marble', 'Nimbus', 'Tofu_Tim'];
 // how recently each one was around: most online now or today, a few gone for days
@@ -121,6 +160,19 @@ async function main() {
     // played a game and how good they are come from a hash of their id, so running this again adds nothing.
     const frac = (text) => crypto.createHash('sha1').update(text).digest().readUInt32BE(0) / 2 ** 32;
     let newScores = 0;
+    // fake players' scores on games that are no longer seeded (the feed went from 34 to 3 of each kind on 2026-12-15),
+    // unless a player has published a game by that name since: the score, the saved best and the run count go
+    const boards = new Set(BOARDS.map(([board]) => board));
+    let dropped = 0;
+    Object.values(ids).forEach((id) => {
+      db.scoreBoards(id).forEach((board) => {
+        const game = board.replace(/\|score$/, '');
+        if (boards.has(board) || db.nameTaken(game, '')) return;
+        db.dropScore(id, board); db.setKv(id, board, null); db.setKv(id, 'runs:' + game, null); db.setKv(id, 'last:' + game, null);
+        dropped++;
+      });
+    });
+    if (dropped) console.log(`Removed ${dropped} fake scores on games that are no longer seeded.`);
     Object.values(ids).forEach((id) => {
       const kv = db.getAll(id).kv, skill = 0.15 + frac(id + ':skill') * 0.85;
       const played = BOARDS.filter(([board]) => kv[board] === undefined && frac(id + ':' + board) < 0.85);

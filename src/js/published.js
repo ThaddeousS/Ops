@@ -13,17 +13,32 @@ import { stackDef } from './stack/game.js';
 import { targetDef } from './target/game.js';
 import { slingDef } from './sling/game.js';
 import { copycatDef } from './copycat/game.js';
+import { balloonDef } from './balloon/game.js';
 import SEEDED from './games/seeded.json';
+import { musicOf, playMusic, stopMusic } from './creator/sfx.js';
 
-function pubDef(rec) {                                                           // a published level as a feed minigame
-  if (rec.mode === 'pictured') return picturedDef(rec);
-  if (rec.mode === 'copycat') return copycatDef(rec);                            // a Copy Cat memory game (copycat/game.js)
-  if (rec.mode === 'sling') return slingDef(rec);                                // a Sling Shot puzzle (sling/game.js)
-  if (rec.mode === 'target') return targetDef(rec);                              // a Target game (target/game.js)
-  if (rec.mode === 'stack') return stackDef(rec);                                // a Stack game (stack/game.js)
-  if (rec.mode === 'match') return matchDef(rec);                                // a Match puzzle (match/game.js)                          // a Pictured puzzle (pictured/game.js)
+// a puzzle or reflex game's background music in the feed: it starts with a run and stops when the run ends or the
+// slide is left (platformer levels play theirs from the scene)
+function withMusic(def, rec) {
+  const make = def.make, id = musicOf(rec);
+  def.make = ctx => {
+    const owner = {}, fin = ctx.finish;
+    ctx.finish = (...a) => { stopMusic(owner); return fin.apply(ctx, a); };
+    const g = make(ctx);
+    return { ...g, begin: (...a) => { if (id !== 'none') playMusic(id, owner); return g.begin(...a); }, halt: (...a) => { stopMusic(owner); return g.halt(...a); } };
+  };
+  return def;
+}
+// the feed's game types, as in the create picker: platformers (every scroll direction and static), puzzles (Maze,
+// Pictured, Match, Copy Cat, Sling Shot) and reflex games (Stack, Target, Balloon Pop). The feed takes turns between them.
+const REFLEX_MODES = ['stack', 'target', 'balloon'], PUZZLE_MODES = ['maze', 'pictured', 'match', 'copycat', 'sling'];
+export const gameType = mode => REFLEX_MODES.includes(mode) ? 'reflex' : PUZZLE_MODES.includes(mode) ? 'puzzle' : 'platformer';
+function pubDef(rec) { const d = pubDef1(rec); d.type = gameType(rec.mode); return d; }
+function pubDef1(rec) {                                                          // a published level as a feed minigame
+  const puz = { pictured: picturedDef, copycat: copycatDef, sling: slingDef, target: targetDef, balloon: balloonDef, stack: stackDef, match: matchDef }[rec.mode];   // (pictured/, copycat/, sling/, target/, balloon/, stack/, match/ game.js)
+  if (puz) return withMusic(puz(rec), rec);
   const scrolling = (rec.scroll === 'manual' || rec.scroll === 'auto') && rec.mode !== 'static', auto = scrolling && rec.scroll === 'auto';
-  const base = 6 + 2.2 * rec.level.length + (scrolling ? 9 : 0);                 // a 3-screen level takes longer to cross
+  const base = rec.mode === 'maze' ? 6 + .25 * rec.level.length : 6 + 2.2 * rec.level.length + (scrolling ? 9 : 0);   // a 3-screen level takes longer to cross; a maze's walls are many small pieces
   const coins = rec.level.filter(o => o.kind === 'collectable').length, hasFin = rec.level.some(o => o.kind === 'finish'), maxPts = 1000 + rec.level.reduce((n, o) => n + (o.kind === 'collectable' ? (o.pts ?? 100) : 0), 0);
   const timeM = { label: 'Time', lower: true, fmt: v => v.toFixed(2) + 's', board: [['NovaFox', 1], ['Mochi', 1.15], ['LunaByte', 1.3], ['Zed', 1.5], ['Ghosty', 1.75]].map(([n, k]) => ({ n, s: +(base * k).toFixed(2) })) };
   const scoreM = { label: 'Score', key: rec.name + '|score', lower: false, fmt: v => v + ' pts', board: [['NovaFox', 1], ['Mochi', .9], ['LunaByte', .8], ['Zed', .65], ['Ghosty', .5]].map(([n, k]) => ({ n, s: Math.round(maxPts * k / 10) * 10 })) };
@@ -81,7 +96,7 @@ function pubDef(rec) {                                                          
 let seeded = null;
 const seededDefs = () => seeded || (seeded = SEEDED.map(r => {
   const d = pubDef(r); d.seeded = true; d.by = r.by; d.rec = r;
-  d.desc += ' Made by ' + r.by + '.';
+  d.desc = d.desc.replace('Made by you. ', '') + ' Made by ' + r.by + '.';
   return d;
 }));
 // the shared feed (server mode): every other account's published games, from GET /api/feed. Each goes through

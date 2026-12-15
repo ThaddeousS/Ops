@@ -8,6 +8,7 @@
 // Record: { id, mode: 'stack', speed, width, colors, count, useImgs, img0..img6, imgBy0..6, updated, name, level: [], player: {} }.
 // tidyStack(rec) clamps a record.
 import { PICTURES, isWebPic, picImg, picOf } from '../pictured/engine.js';
+import { playSfx } from '../creator/sfx.js';
 export const SPEEDS = [
   { id: 'slow', name: 'Slow', v0: 110, dv: 8, max: 320 },
   { id: 'normal', name: 'Normal', v0: 150, dv: 12, max: 430 },                    // the built-in game's speeds
@@ -108,9 +109,11 @@ export function playStack(parent, recIn, opts = {}) {
     if (!alive) return;
     const b = blocks[blocks.length - 1], l = Math.max(cur.x, b.x), r = Math.min(cur.x + cur.w, b.x + b.w);
     let nx = l, nw = r - l, no = cur.o + (l - cur.x);
-    if (nw <= 0) { stop(); draw(); if (opts.onOver) opts.onOver(level); return; }
-    if (Math.abs(cur.x - b.x) < 6) { nx = b.x; nw = b.w; no = b.o; }                       // close enough: a perfect drop keeps the width
+    if (nw <= 0) { stop(); draw(); playSfx('lose', .6); if (opts.onOver) opts.onOver(level); return; }
+    playSfx('drop', .7);
+    if (Math.abs(cur.x - b.x) < 6) { nx = b.x; nw = b.w; no = b.o; playSfx('perfect', .45); }   // close enough: a perfect drop keeps the width
     else {
+      playSfx('slice', .5);
       const lw = cur.w - nw, cx = cur.x < b.x ? cur.x : r;
       chips.push({ x: cx, w: lw, y: H - (blocks.length + 1) * BH, vy: 0, i: blocks.length, o: cur.o + (cx - cur.x) });
     }

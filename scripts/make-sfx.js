@@ -1,4 +1,5 @@
-// Builds src/js/creator/sfx-data.js from assets/sfx/<name>.mp3 (the characters' footstep and jump sounds) and
+// Builds src/js/creator/sfx-data.js from assets/sfx/<name>.mp3 (the characters' footsteps and jumps, and the games'
+// sound effects: pickups, hits, breaks, win / lose and so on, played by name with playSfx) and
 // assets/music/<name>.mp3 (background music loops, exact loop lengths in assets/music/loops.json). All made with the local
 // ComfyUI workflows: sounds with Stable Audio 3 Small-SFX (cut to the main hit, normalised, 22.05 kHz mono MP3), music with
 // ACE-Step 1.5 (16 bars cut at a matching beat, the bars after the cut cross-faded over the start, levelled, 32 kHz mono MP3).

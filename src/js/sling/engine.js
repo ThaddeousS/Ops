@@ -9,6 +9,7 @@
 import PhaserLib from 'phaser-prebuilt';
 import { matSrc } from '../creator/materials.js';
 import { SLING_ART } from './sling-data.js';
+import { playSfx } from '../creator/sfx.js';
 
 export const COLS = 7, ROWS = 7;
 export const SHOTS = { min: 1, max: 8, def: 3 };
@@ -116,7 +117,7 @@ const slingShape = dx => `<image href="${SLING_ART.src}" x="${(SX + dx).toFixed(
 // playSling(parent, rec, opts) -> { stop }. opts: top (keep clear of a score bar), verify (the publish check first),
 // onStart(), onScore(points), onShot(left), onWin(points), onOver(points, knocked), onFell().
 export function playSling(parent, recIn, opts = {}) {
-  const M = PhaserLib.Physics.Matter.Matter, { Engine, Bodies, Body, Composite } = M;
+  const M = PhaserLib.Physics.Matter.Matter, { Engine, Bodies, Body, Composite, Events } = M;
   const rec = tidySling({ ...recIn, level: (recIn.level || []).slice() }), top = FLOOR - heightOf(rec.height).h;
   const A = { x: distOf(rec.dist).x, y: ANCHOR.y }, DXS = A.x - ANCHOR.x;           // the slingshot's anchor, and how far it is from Close
   const REST = A.x < VIEW_X ? VIEW_X - VIEW_W : VIEW_X;                             // the camera's left edge while aiming
@@ -152,6 +153,17 @@ export function playSling(parent, recIn, opts = {}) {
   });
   Composite.add(engine.world, blocks);
   const total = blocks.length;
+  // knocks: a block hit hard enough (by the ball, another block or the platform) sounds like its material; at most one
+  // every 90 ms, louder for harder hits (speeds are px per 1/60 s step)
+  let knockAt = 0;
+  Events.on(engine, 'collisionStart', ev => {
+    const now = performance.now(); if (now - knockAt < 90) return;
+    for (const { bodyA: a, bodyB: b } of ev.pairs) {
+      const blk = a.block && b.block ? (a.speed > b.speed ? a : b) : a.block ? a : b.block ? b : null; if (!blk) continue;
+      const v = Math.hypot(a.velocity.x - b.velocity.x, a.velocity.y - b.velocity.y); if (v < 3.2) continue;
+      knockAt = now; playSfx('hit_' + blk.mat.id, Math.min(1, .25 + v / 14) * .75); return;
+    }
+  });
   let shotsLeft = rec.shots, points = 0, ball = null, shotAt = 0, calmSince = 0, state = !total ? 'done' : opts.verify ? 'check' : 'ready', pull = null, start = null;
   let fell = false, knocked = 0, checkAt = performance.now(), riseAt = 0, rise = 0;      // checkAt: the publish check's start; riseAt: when the slingshot rose in   // no blocks: nothing to play (can't be cleared, so can't be published)
   let cam = VIEW_X, introAt = performance.now(), aimed = false;                    // cam: the world x at the view's left edge
@@ -169,8 +181,9 @@ export function playSling(parent, recIn, opts = {}) {
   const pullVec = e => { let dx = (e.clientX - start.x) / k, dy = (e.clientY - start.y) / k; const d = Math.hypot(dx, dy); if (d > MAX_PULL) { dx *= MAX_PULL / d; dy *= MAX_PULL / d; } return { x: dx, y: dy }; };
 
   // aiming: a drag from anywhere; the ball sits at the anchor plus the pull, and flies the other way
-  const down = e => { if (state !== 'ready') return; start = { x: e.clientX, y: e.clientY }; pull = { x: 0, y: 0 }; aimed = true; try { view.setPointerCapture(e.pointerId); } catch (x) {} };
-  const move = e => { if (pull && state === 'ready') pull = pullVec(e); };
+  let stretched = false;                                                         // the band's creak plays once a pull gets going
+  const down = e => { if (state !== 'ready') return; start = { x: e.clientX, y: e.clientY }; pull = { x: 0, y: 0 }; aimed = true; stretched = false; try { view.setPointerCapture(e.pointerId); } catch (x) {} };
+  const move = e => { if (pull && state === 'ready') { pull = pullVec(e); if (!stretched && Math.hypot(pull.x, pull.y) > 24) { stretched = true; playSfx('stretch', .5); } } };
   const lean = p => Math.max(-34, Math.min(34, p.x * BEND));
   const up = () => {
     if (!pull || state !== 'ready') { pull = null; return; }
@@ -180,7 +193,7 @@ export function playSling(parent, recIn, opts = {}) {
     Composite.add(engine.world, ball);
     Body.setVelocity(ball, { x: -p.x * POWER, y: -p.y * POWER });
     rel = { pull: p, lean: lean(p), at: 0 };
-    shotsLeft--; state = 'flying'; shotAt = performance.now(); calmSince = 0;
+    shotsLeft--; state = 'flying'; shotAt = performance.now(); calmSince = 0; playSfx('launch', .7);
     if (opts.onShot) opts.onShot(shotsLeft);
   };
   view.addEventListener('pointerdown', down); view.addEventListener('pointermove', move);
@@ -204,8 +217,8 @@ export function playSling(parent, recIn, opts = {}) {
     if ((calmSince && now - calmSince > 600) || now - shotAt > 9000 || (ballGone && now - shotAt > 2500 && (!moving || now - shotAt > 6000))) {
       if (ball) { Composite.remove(engine.world, ball); ball = null; }
       const left = blocks.filter(b => !b.gone).length;
-      if (!left) { state = 'done'; points += shotsLeft * SHOT_BONUS; if (opts.onScore) opts.onScore(points); setTimeout(() => !stopped && opts.onWin && opts.onWin(points), 700); }
-      else if (!shotsLeft) { state = 'done'; setTimeout(() => !stopped && opts.onOver && opts.onOver(points, knocked), 700); }
+      if (!left) { state = 'done'; points += shotsLeft * SHOT_BONUS; if (opts.onScore) opts.onScore(points); playSfx('win', .7); setTimeout(() => !stopped && opts.onWin && opts.onWin(points), 700); }
+      else if (!shotsLeft) { state = 'done'; playSfx('lose', .6); setTimeout(() => !stopped && opts.onOver && opts.onOver(points, knocked), 700); }
       else state = 'ready';
     }
   };
@@ -215,7 +228,7 @@ export function playSling(parent, recIn, opts = {}) {
       if (b.gone) return;
       const bb = b.bounds;
       if (bb.max.y >= FLOOR - 1.5 || b.position.x < WORLD_L || b.position.x > W + 100 || b.position.y > H + 100) {
-        b.gone = true; Composite.remove(engine.world, b);
+        b.gone = true; Composite.remove(engine.world, b); playSfx('break_' + b.mat.id, .7);
         if (state === 'check') { state = 'done'; fell = true; setTimeout(() => !stopped && opts.onFell && opts.onFell(), 900); fx.push({ x: b.position.x, y: Math.min(b.position.y, FLOOR - CELL / 2), at: now, c: b.mat.c, pts: 0 }); return; }
         points += b.mat.pts; knocked++;
         fx.push({ x: b.position.x, y: Math.min(b.position.y, FLOOR - CELL / 2), at: now, c: b.mat.c, pts: b.mat.pts });
@@ -223,7 +236,7 @@ export function playSling(parent, recIn, opts = {}) {
       }
     });
     if (state === 'flying') settle(now);
-    if (state === 'check' && now - checkAt >= STEADY_MS) { state = 'ready'; riseAt = now; introAt = now - INTRO_MS; }   // steady: the slingshot rises in, the camera goes to it
+    if (state === 'check' && now - checkAt >= STEADY_MS) { state = 'ready'; riseAt = now; introAt = now - INTRO_MS; playSfx('rise', .6); }   // steady: the slingshot rises in, the camera goes to it
   };
   // the camera: on the slingshot while aiming (after the intro shows the blocks), on the ball while it flies, on the
   // blocks until all is still; eased, faster while following

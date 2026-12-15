@@ -3,6 +3,7 @@
 // (pic), how many pieces (pieces, PIECES.min..max) and how big it is drawn (size: an id from PIC_SIZES).
 // The cracks are new on every play (fracture() with a random seed); thumbnails use a fixed seed so they don't change.
 import { PICTURES } from './pictures-data.js';
+import { playSfx } from '../creator/sfx.js';
 import { apiUrl } from '../store.js';
 
 export const PW = 960, PH = 720;                                                 // picture space (the art is 960 x 720)
@@ -132,7 +133,7 @@ export function playPictured(parent, rec, opts = {}) {
   peekBtn.addEventListener('click', () => {
     const now = performance.now();
     if (!playAt || wonAt || (peekAt && now - peekAt < PEEK_SHOW_MS + PEEK_COOL_MS)) return;   // only while solving, and not while showing or cooling down
-    peekAt = now; dirty = true;
+    peekAt = now; dirty = true; playSfx('peek', .55);
   });
   // the button: showing (a bar running out), cooling down (disabled, seconds left), or ready
   const peekUi = now => {
@@ -144,7 +145,7 @@ export function playPictured(parent, rec, opts = {}) {
     return showing || cool;
   };
   const hit = document.createElement('canvas').getContext('2d');                 // for point-in-piece tests
-  let stopped = false, raf = 0, img = null, W = 0, H = 0, dpr = 1, L = null, t0 = 0, playAt = 0, wonAt = 0, dirty = true;
+  let cracked = false, stopped = false, raf = 0, img = null, W = 0, H = 0, dpr = 1, L = null, t0 = 0, playAt = 0, wonAt = 0, dirty = true;
   const n = piecesOf(rec.pieces), seed = (Math.random() * 2 ** 31) | 0, fr = fracture(n, seed), R = rng(seed ^ 0x5bd1e995);
   const pieces = fr.pieces.map(p => ({ ...p, path: new Path2D('M' + p.poly.map(q => q.join(' ')).join('L') + 'Z'), x: 0, y: 0, sx: 0, sy: 0, spin: 0, locked: false, flash: 0, z: 0, tex: null }));
   const impact = [PW * (.3 + .4 * R()), PH * (.3 + .4 * R())];
@@ -220,7 +221,7 @@ export function playPictured(parent, rec, opts = {}) {
     if (!playAt || wonAt || stopped || !L) return;
     const pt = at(e), p = pick(pt); if (!p) return;
     e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (er) {}
-    drag = { p, id: e.pointerId, dx: p.x - pt[0], dy: p.y - pt[1] }; p.z = ++zTop; cv.style.cursor = 'grabbing'; dirty = true;
+    drag = { p, id: e.pointerId, dx: p.x - pt[0], dy: p.y - pt[1] }; p.z = ++zTop; cv.style.cursor = 'grabbing'; dirty = true; playSfx('pickup', .5);
   });
   cv.addEventListener('pointermove', e => {
     if (!drag || e.pointerId !== drag.id) return;
@@ -230,8 +231,8 @@ export function playPictured(parent, rec, opts = {}) {
     if (!drag || e.pointerId !== drag.id) return;
     const p = drag.p, [hx, hy] = home(p); drag = null; cv.style.cursor = 'grab'; dirty = true;
     if (Math.hypot(p.x - hx, p.y - hy) < Math.max(16, L.pw * .055)) {             // close enough: it clicks into place
-      p.locked = true; p.x = hx; p.y = hy; p.flash = performance.now(); toBoard(p);
-      if (pieces.every(q => q.locked)) { wonAt = performance.now(); peekAt = 0; peekBtn.classList.remove('on'); const ms = wonAt - playAt; if (opts.onTick) opts.onTick(ms); setTimeout(() => { if (!stopped && opts.onWin) opts.onWin(ms); }, 900); }
+      p.locked = true; p.x = hx; p.y = hy; p.flash = performance.now(); toBoard(p); playSfx('snap', .75);
+      if (pieces.every(q => q.locked)) { setTimeout(() => { if (!stopped) playSfx('win', .7); }, 250); wonAt = performance.now(); peekAt = 0; peekBtn.classList.remove('on'); const ms = wonAt - playAt; if (opts.onTick) opts.onTick(ms); setTimeout(() => { if (!stopped && opts.onWin) opts.onWin(ms); }, 900); }
     }
   };
   cv.addEventListener('pointerup', drop); cv.addEventListener('pointercancel', drop);
@@ -260,6 +261,7 @@ export function playPictured(parent, rec, opts = {}) {
         g.font = `800 ${Math.max(15, Math.min(22, W / 22))}px system-ui,sans-serif`; g.textAlign = 'center'; g.fillStyle = '#fff';
         g.globalAlpha = Math.min(1, t / 250, (SHOW_MS - t) / 250); g.fillText('Remember this picture!', W / 2, Math.max(28, y0 - 18)); g.globalAlpha = 1;
       } else {
+        if (!cracked) { cracked = true; playSfx('shatter', .7); }                    // sounds: the crack, then the pieces flying
         const ct = (t - SHOW_MS) / (CRACK_MS * .75);
         g.save(); g.translate(x0 + ox, y0 + oy); g.scale(s, s); g.lineJoin = g.lineCap = 'round';
         const paths = cracks.map(c => {                                             // each crack grows from the impact side
@@ -276,7 +278,7 @@ export function playPictured(parent, rec, opts = {}) {
         g.restore();
       }
     } else {
-      if (!pieces[0].spin && !pieces[0].sx) scatter();
+      if (!pieces[0].spin && !pieces[0].sx) { scatter(); playSfx('whoosh', .6); }
       const fk = Math.min(1, (t - brk) / FLY_MS), e = easeOut(fk);
       g.fillStyle = 'rgba(255,255,255,.06)'; g.fillRect(x0, y0, pw, ph);           // the empty frame
       g.drawImage(board, x0, y0, pw, ph);

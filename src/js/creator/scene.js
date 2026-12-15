@@ -10,7 +10,7 @@ import { TD_DIRS, heroArt, heroScale, heroTd, heroTdScale, heroTextures } from '
 import { isMat, matImg, matKey, matScale, materialTextures } from './materials.js';
 import { addToon } from './toon.js';
 import { DEFAULT_BG, addBackdrop } from './backgrounds.js';
-import { DEFAULT_MUSIC, playMusic, preloadMusic, preloadSfx, skinSfx, stopMusic } from './sfx.js';
+import { DEFAULT_MUSIC, playMusic, playSfx, preloadMusic, preloadSfx, skinSfx, stopMusic } from './sfx.js';
 import { addTouchPad, touchScreen } from './touchpad.js';
 import { BOUNCE_MS, bounceAt, drawSpring, interTextures, springLayout } from './interactables.js';
 
@@ -304,7 +304,7 @@ export function createScene() {
     if ((s.pb.position.x - b.position.x) * dx + (s.pb.position.y - b.position.y) * dy < o.h / 2 + 8) return;   // must be on the pad side, not beside / under it
     const S = [900, 800, 600, 800][o.rot];
     s.pv(dx * S, dy * S - (Math.abs(dx) > .5 ? 300 : 0)); if (Math.abs(dx) > .5) s.launchUntil = now + 350;
-    s.springAt = now + 200; bounce(o);
+    s.springAt = now + 200; bounce(o); playSfx('spring', .7);
   };
   const calm = () => {                                                           // cancel all movement and any held input
     s.input.keyboard.resetKeys(); s.steer = false; s.jumpAt = -1e9; s.launchUntil = 0;
@@ -333,7 +333,7 @@ export function createScene() {
   };
   s.lose = msg => {                                                               // auto side-scroller: ran out of level without finishing
     if (s.finished) return;
-    s.finished = true; s.matter.world.pause(); calm();
+    s.finished = true; s.matter.world.pause(); calm(); playSfx('lose', .6);
     if (s.onLose) { s.onLose(msg); return; }                                        // played from the swipe feed
     if (shared.winEl) { shared.winEl._t.textContent = 'You lost'; shared.winEl._p.textContent = msg || 'You hit the edge of the last screen before finishing.'; shared.winEl.hidden = false; }
   };
@@ -341,7 +341,7 @@ export function createScene() {
     if (s.finished) return;
     const all = s.level.filter(x => x.kind === 'collectable'), got = all.filter(x => x.got).length, pts = 1000 + all.reduce((n, x) => n + (x.got ? x.pts : 0), 0);   // 1000 for finishing + each collected item's own points
     if (s.verify) { s.verify = false; s.finished = true; if (shared.verifyDone) shared.verifyDone(); return; }   // publishing check passed
-    s.finished = true; s.matter.world.pause(); calm();
+    s.finished = true; s.matter.world.pause(); calm(); playSfx('win', .7);
     if (s.onWin) { s.onWin(s.time.now - s.t0, got, all.length, pts); return; }   // played from the swipe feed
     if (shared.winEl) { shared.winEl._t.textContent = 'Level complete!'; shared.winEl._p.textContent = all.length ? pts + ' points: ' + got + ' / ' + all.length + ' coins collected.' : 'You reached the finish line. ' + pts + ' points.'; shared.winEl.hidden = false; }
   };
@@ -349,6 +349,7 @@ export function createScene() {
     if (s.editing || s.finished) return;
     if (o.kind === 'collectable' && !o.got) {
       o.got = true; o.spr.setVisible(false); s.matter.world.remove(o.body); updateHud();
+      playSfx({ star: 'star', gem: 'gem', ruby: 'gem', crown: 'crown' }[o.ctype] || 'coin', .6);   // each kind its own pickup sound
       if (!s.level.some(x => x.kind === 'finish') && s.level.every(x => x.kind !== 'collectable' || x.got)) complete();   // no finish line: the last coin ends the level
     } else if (o.kind === 'finish') complete();                                  // coins are optional bonus points
   };
@@ -370,12 +371,23 @@ export function createScene() {
     const pb = s.pb, big = Mt.Bodies.rectangle(pb.position.x, pb.position.y, 46, 54);
     for (const o of s.level) {
       if (!o.body || o.got) continue;
-      if (o.kind === 'enemy') { if (Mt.Query.collides(pb, [o.body]).length) { s.lose('You touched an enemy.'); return; } }
+      if (o.kind === 'enemy') { if (Mt.Query.collides(pb, [o.body]).length) { playSfx('hurt', .7); s.lose('You touched an enemy.'); return; } }
       else if (isGoal(o)) { if (Mt.Query.collides(pb, [o.body]).length) { goalHit(o); if (s.finished) return; } }
       else if (TD && o.kind === 'liquid' && o.tex === 'water') { if (Mt.Query.collides(pb, [o.body]).length) { s.sink(o); return; } }
       else if (o.kind === 'spring' && Mt.Query.collides(big, [o.body]).length) springHit(o);
     }
   };
+  // balls: a bounce sound when one hits something hard enough (a bowling ball a heavy thud), at most one every 70 ms
+  let ballAt = 0;
+  s.matter.world.on('collisionstart', ev => {
+    if (s.editing || s.finished) return;
+    const now = s.time.now; if (now - ballAt < 70) return;
+    for (const { bodyA: a, bodyB: b } of ev.pairs) {
+      const o = a.o && a.o.kind === 'ball' ? a.o : b.o && b.o.kind === 'ball' ? b.o : null; if (!o) continue;
+      const va = vel(a), vb = vel(b), v = Math.hypot(va.x - vb.x, va.y - vb.y); if (v < 2.2) continue;
+      ballAt = now; playSfx(o.btype === 'bowling' ? 'ball_heavy' : 'ball', Math.min(1, .2 + v / 12) * .6); return;
+    }
+  });
   s.cursors = s.input.keyboard.createCursorKeys();
   s.keys = s.input.keyboard.addKeys('W,A,S,D,SPACE');
   s.jumpAt = -1e9;

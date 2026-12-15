@@ -709,6 +709,7 @@ button.runwho:hover{background:rgba(0,0,0,.6)}
 .stkrot i{flex:1;height:calc(16px*var(--pt));border-radius:4px}
 /* ---- Target creator (target/creator.js; the rest is the Stack creator's): target colours, wrong targets' colour rows */
 .tgview .pxprev,.tgview .pxplay{background:#10223f}
+.blview .pxprev,.blview .pxplay{background:#141a3a}
 .tggoods{display:grid;grid-template-columns:repeat(auto-fill,minmax(calc(80px*var(--pz)),1fr));gap:calc(10px*var(--pt))}
 .tgbads{display:flex;flex-direction:column;gap:calc(8px*var(--pt))}
 .tgbad{display:flex;align-items:center;gap:calc(12px*var(--pt));padding:calc(8px*var(--pt)) calc(12px*var(--pt));border-radius:calc(14px*var(--pt));background:var(--card,#171b26)}
@@ -719,10 +720,13 @@ button.runwho:hover{background:rgba(0,0,0,.6)}
 @media (max-width:480px){.tgbad{gap:8px;padding:8px 10px}.tgblab{min-width:0}.tgblab span:last-child{display:none}.tgsws{gap:5px}.tgsw{width:26px;height:26px}}   /* phones: the row's icon names it */
 .tgsw.sel{box-shadow:0 0 0 3px #10131c,0 0 0 5px #ffd23f}
 .tgsw:disabled{opacity:.18;cursor:not-allowed}
-.tgview .mtslots,.stkview .mtslots{grid-template-columns:repeat(auto-fill,minmax(calc(70px*var(--pz)),1fr))}
+.tgview .mtslots,.blview .mtslots,.stkview .mtslots{grid-template-columns:repeat(auto-fill,minmax(calc(70px*var(--pz)),1fr))}
 /* ---- Match creator (match/creator.js; the rest is the Pictured creator's page) */
 .mtview .pxprev{background:#14183a}
 .mtprevsvg,.mtprevsvg svg{display:block;width:100%;height:100%}
+/* puzzle creators' Music section: the previewing track's note pulses */
+.pxmusic .pxsbtn.playing .stkic{animation:pxmpulse .9s ease-in-out infinite}
+@keyframes pxmpulse{50%{transform:scale(1.18);opacity:.7}}
 /* Copy Cat creator */
 .ccview .pxprev,.ccview .pxplay{background:#1b1446}
 .ccview .pxh b{text-transform:none}

@@ -6,6 +6,7 @@
 // it, so a board all on that face makes the whole picture. A face without a picture keeps its colour. A picture is a
 // gallery id or a searched web picture's id (then imgBy<k> is its credit, as Pictured's picBy).
 import { PICTURES, isWebPic, picImg, picOf } from '../pictured/engine.js';
+import { playSfx } from '../creator/sfx.js';
 export const FACES = [                                                           // colour and a shape, so the faces differ without colour too
   { id: 'red', name: 'Red', c: '#ef4444', d: '#b91c1c', sym: 'circle' },
   { id: 'blue', name: 'Blue', c: '#3b82f6', d: '#1d4ed8', sym: 'square' },
@@ -182,6 +183,7 @@ export function playMatch(parent, recIn, opts = {}) {
     if (!ready) { if (dirty) { draw(now); dirty = false; } return; }
     if (!playAt) {                                                                // the intro's flips, then the timer starts
       const t = now - t0;
+      if (!shuffled && t >= SOLVED_MS) { shuffled = true; playSfx('shuffle', .45); }   // the squares start spinning
       spins.forEach((l, i) => { let sp = null; for (const x of l) if (t >= x.at) sp = x; if (sp) { from[i] = sp.from; to[i] = sp.to; flipAt[i] = t0 + sp.at; } });
       if (t >= introMs) { spins.forEach((l, i) => { to[i] = board[i]; flipAt[i] = 0; }); playAt = now; dirty = true; if (opts.onStart) opts.onStart(); }
     }
@@ -190,15 +192,15 @@ export function playMatch(parent, recIn, opts = {}) {
     if (dirty || anim) { draw(now); dirty = false; }
     if (wonAt && now - wonAt >= 700 && !won) { won = true; if (opts.onWin) opts.onWin(wonAt - playAt); }
   };
-  let won = false;
+  let won = false, shuffled = false;
   const down = e => {
     if (!playAt || wonAt) return;
     const b = cv.getBoundingClientRect(), i = cellAt(e.clientX - b.left, e.clientY - b.top); if (i < 0) return;
     e.preventDefault();
     const now = performance.now();
     from[i] = flipAt[i] && now - flipAt[i] < FLIP_MS / 2 ? from[i] : board[i];      // a quick second tap: the flip carries on to the newer face
-    board[i] = (board[i] + 1) % F; to[i] = board[i]; flipAt[i] = now; dirty = true;
-    if (board.every(f => f === gi)) { wonAt = now; if (opts.onTick) opts.onTick(now - playAt); }
+    board[i] = (board[i] + 1) % F; to[i] = board[i]; flipAt[i] = now; dirty = true; playSfx('flip', .55);
+    if (board.every(f => f === gi)) { wonAt = now; playSfx('win', .7); if (opts.onTick) opts.onTick(now - playAt); }
   };
   cv.addEventListener('pointerdown', down);
   if (window.__pxTest) cv.mtState = () => ({ board: [...board], goal: gi, faces: F, cols: C, rows: Rw, playing: !!playAt && !wonAt, won: !!wonAt,

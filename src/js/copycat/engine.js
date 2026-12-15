@@ -7,7 +7,7 @@
 // Use Images (Premium, pictured/faces.js, as in Match and Stack): useImgs plus img<k> / imgBy<k> per colour; a pad
 // with a picture shows it inside a rim of its colour, dimmed until it lights up, and glows in its colour when lit.
 // Record: { id, mode: 'copycat', pads, wait, flash, gap, useImgs, img0..img7, imgBy0..7, updated, name, level: [], player: {} }. tidyCopycat(rec) clamps one.
-import { playTone } from '../creator/sfx.js';
+import { playSfx, playTone } from '../creator/sfx.js';
 import { PICTURES, isWebPic, picImg, picOf } from '../pictured/engine.js';
 
 // clockwise from the top left; tones a pentatonic scale, low to high
@@ -148,7 +148,7 @@ export function playCopycat(parent, recIn, opts = {}) {
   const light = (k, ms, tone = true) => { lit = k; litUntil = performance.now() + ms; if (tone) playTone(COLOURS[k].f, ms / 1000); };
   const lose = why => {
     phase = 'over'; failPad = seq[step]; chip = why; lit = -1; t0 = performance.now();
-    playTone(110, .55, 'sawtooth', .22);
+    playSfx('wrong', .6);
   };
   function press(k) {
     if (!alive || phase !== 'input' || k < 0 || k >= n) return;
@@ -157,7 +157,7 @@ export function playCopycat(parent, recIn, opts = {}) {
     step++; deadline = performance.now() + wait;
     if (step === seq.length) {
       rounds++; if (opts.onScore) opts.onScore(rounds);
-      phase = 'pause'; chip = 'Nice!'; next = performance.now() + 750;
+      phase = 'pause'; chip = 'Nice!'; next = performance.now() + 750; setTimeout(() => { if (alive) playSfx('nice', .45); }, 180);
     }
   }
   const startShow = now => { add(); step = 0; phase = 'show'; chip = 'Watch\u2026'; t0 = now + 250; };

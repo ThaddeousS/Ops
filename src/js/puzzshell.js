@@ -9,11 +9,14 @@ import { newDraftId } from './home/page.js';
 import { getPubs, saveDraft, savePub } from './storage.js';
 import { createView } from './view.js';
 import { nameProblem } from './pubname.js';
+import { MUSIC_TRACKS, musicOf, playMusic, stopMusic } from './creator/sfx.js';
 
 let run = null, keyFn = null;
+const RUN = { music: 'run' }, PREVIEW = { music: 'preview' };                    // music owners: a run's track, the Music section's preview
 export const pbtn = (cls, text) => { const b = mk('button', cls, text); b.type = 'button'; return b; };
 
 export function stopShell(...classes) {
+  stopMusic(RUN); stopMusic(PREVIEW);
   if (run) { run.stop(); run = null; }
   if (keyFn) { removeEventListener('keydown', keyFn); keyFn = null; }
   createView.classList.remove('pxview', 'playonly', 'pxplaying', ...classes);
@@ -43,21 +46,24 @@ export function puzzleShell(o) {
   endPub.hidden = true; wb.append(again, endPub, back); wcard.append(wt, wp, wb); winDlg.appendChild(wcard); play.appendChild(winDlg);
   let verifying = false, played = false;                                       // played: a run has finished (anyRun games)
   const t0 = o.startText || '0.0s', title = v => typeof o.winTitle === 'function' ? o.winTitle(v) : o.winTitle;
-  const endRun = () => { if (run) { run.stop(); run = null; } };
+  const endRun = () => { if (run) { run.stop(); run = null; } stopMusic(RUN); };
+  const music = () => { const id = musicOf(rec); if (id !== 'none') playMusic(id, RUN); else stopMusic(); };   // the record's track while a run plays
   const startRun = () => {
-    endRun(); winDlg.hidden = true; time.textContent = t0; msg.textContent = verifying ? (o.verifyMsg || (o.anyRun ? 'Play once to publish' : 'Solve it to publish')) : '';
+    endRun(); music(); winDlg.hidden = true; time.textContent = t0; msg.textContent = verifying ? (o.verifyMsg || (o.anyRun ? 'Play once to publish' : 'Solve it to publish')) : '';
     run = o.play(stage, rec, {
       verifying,                                                                 // a publish check (Sling Shot plays it differently)
       onStart: () => { msg.textContent = verifying ? (o.verifyMsg || (o.anyRun ? 'Play once to publish' : 'Solve it to publish')) : o.playMsg(); },
       onTick: ms => { time.textContent = (ms / 1000).toFixed(1) + 's'; },
       onScore: t => { time.textContent = t; },
       onWin: ms => {
+        stopMusic(RUN);
         if (o.anyRun) played = true;
         if (verifying) { verifying = false; closePlay(); askName(); return; }
         wt.textContent = title(ms); wp.textContent = o.winText(ms); endPub.hidden = !o.anyRun || !!pub; winDlg.hidden = false;
       },
       onFail: m => { msg.textContent = m; },
       onLose: v => {                                                           // a puzzle run that ended unsolved (Sling Shot: out of shots); verifying goes on
+        stopMusic(RUN);
         wt.textContent = o.loseTitle ? o.loseTitle(v) : 'Not this time'; wp.textContent = o.loseText ? o.loseText(v) : 'Try again.'; endPub.hidden = true; winDlg.hidden = false;
       }
     });
@@ -128,7 +134,35 @@ export function puzzleShell(o) {
     ninput.value = def; nameDlg.hidden = false; check(); setTimeout(() => { ninput.focus(); ninput.select(); }, 50);
   };
 
+  /* ---- background music: the same tracks as the platformers (creator/sfx.js); a tap previews one, a second tap stops it */
+  const musicSec = () => {
+    sec('Music');
+    if (!rec.music) rec.music = musicOf(rec);
+    const row = mk('div', 'pxsizes pxmusic'), note = mk('small', 'pxnote'), btns = [];
+    const NOTE = '<svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="2.8"/><circle cx="17.5" cy="16" r="2.8"/></svg>';
+    const MUTE = '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9l5 6m0-6l-5 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
+    let previewing = null;
+    const mark = () => {
+      btns.forEach(([id, b]) => { b.classList.toggle('sel', id === rec.music); b.classList.toggle('playing', id === previewing); b.setAttribute('aria-pressed', String(id === rec.music)); });
+      const t = MUSIC_TRACKS.find(x => x.id === rec.music);
+      note.textContent = t ? t.desc + '. ' + (previewing ? 'Playing a preview: tap it again to stop.' : 'Tap it to hear it.') + ' It plays while your game is played.' : 'No music, just the game\u2019s sounds.';
+    };
+    [{ id: 'none', label: 'No music' }, ...MUSIC_TRACKS].forEach(t => {
+      const b = pbtn('pxsbtn'), ic = mk('span', 'stkic'); ic.innerHTML = t.id === 'none' ? MUTE : NOTE;   // static trusted markup
+      b.append(ic, mk('span', null, t.label));
+      b.addEventListener('click', () => {
+        if (t.id === 'none' || previewing === t.id) { previewing = null; stopMusic(PREVIEW); }
+        else { previewing = t.id; playMusic(t.id, PREVIEW); }
+        if (rec.music !== t.id) { rec.music = t.id; save(); }
+        mark();
+      });
+      btns.push([t.id, b]); row.appendChild(b);
+    });
+    wrap.append(row, note); mark();
+  };
+
   const finish = () => {
+    musicSec();
     const btns = mk('div', 'pxbtns'), test = pbtn('pxgo', 'Test play'), pubBtn = pbtn('pxgo main', 'Publish');
     btns.append(test, pubBtn); wrap.appendChild(btns);
     test.addEventListener('click', () => { verifying = false; openPlay(); });

@@ -7,6 +7,7 @@
 // imgBy<k> (a web picture's credit); a target with a picture shows it in a circle, ringed in its colour.
 // Record: { id, mode: 'target', speed, size, good, bad, bad0..bad4, useImgs, img0..img5, imgBy0..5, updated, name, level: [], player: {} }.
 import { PICTURES, isWebPic, picImg, picOf } from '../pictured/engine.js';
+import { playSfx } from '../creator/sfx.js';
 
 export const COLOURS = [
   { id: 'red', name: 'Red', c: '#ef4444', d: '#991b1b' },
@@ -121,9 +122,9 @@ export function playTarget(parent, recIn, opts = {}) {
     }
   };
   const strike = (x, y, now, text) => {
-    strikes++; flash = now; fx.push({ kind: 'x', x, y, at: now, text });
+    strikes++; flash = now; fx.push({ kind: 'x', x, y, at: now, text }); playSfx(text === 'Missed!' ? 'miss' : 'wrong', .6);
     if (opts.onStrike) opts.onStrike(strikes);
-    if (strikes >= STRIKES) { phase = 'over'; overAt = now; targets.forEach(t => { if (!t.out) t.out = now; }); }
+    if (strikes >= STRIKES) { phase = 'over'; overAt = now; setTimeout(() => { if (!stopped) playSfx('lose', .6); }, 350); targets.forEach(t => { if (!t.out) t.out = now; }); }
   };
   const down = e => {
     if (phase !== 'play') return;
@@ -133,7 +134,7 @@ export function playTarget(parent, recIn, opts = {}) {
     if (!hit) return;
     hit.out = now; hit.tapped = true;
     if (hit.k === 0) {
-      hits++; fx.push({ kind: 'ring', x: hit.x, y: hit.y, r: hit.r, c: kindCol(rec, 0).c, at: now });
+      hits++; playSfx('pop', .65); fx.push({ kind: 'ring', x: hit.x, y: hit.y, r: hit.r, c: kindCol(rec, 0).c, at: now });
       life = Math.max(sp.min, life * .97); every = Math.max(sp.min * .45, every * .97);
       if (opts.onScore) opts.onScore(hits);
     } else strike(hit.x, hit.y, now, 'Wrong one!');
