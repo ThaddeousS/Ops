@@ -4,7 +4,7 @@
 // Premium items can be previewed on the Edit profile page but only applied with Premium unlocked. There is no
 // subscription yet: hasPremium() reads a 'premium' flag on the account, which the server doesn't set so far.
 // A premium id saved without Premium is ignored, the same as an unknown one.
-import { store, getAccount } from '../store.js';
+import { store, getAccount, apiUrl } from '../store.js';
 
 const svgUrl = svg => 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
 
@@ -56,6 +56,13 @@ export const BADGES = [
 
 export const LOCK = '<i class="ptag" title="Premium"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2.5" fill="#f5c542"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="#f5c542" stroke-width="2.6" stroke-linecap="round"/><circle cx="12" cy="16" r="1.7" fill="#7a5a00"/></svg></i>';
 
+// the Premium tag shown next to the name of a player who has Premium (profile cards, friend cards, search results);
+// small: the friend cards' size
+export function premiumTag(small) {
+  const t = document.createElement('em'); t.className = 'prtag' + (small ? ' sm' : ''); t.title = 'Has Premium unlocked';
+  t.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18 2 7l5.5 4L12 4l4.5 7L22 7l-1 11z"/><rect x="3" y="19.5" width="18" height="2.5" rx="1"/></svg>Premium';   // static trusted markup
+  return t;
+}
 export const hasPremium = () => { const a = getAccount(); return !!(a && a.premium === true); };
 export const isPremium = (kind, id) => !!((kind === 'bg' ? BGS : BADGES).find(x => x.id === id) || {}).premium;
 
@@ -79,5 +86,14 @@ export function paintBadge(av, id) {               // the letter avatar gets a r
   if (!b || !b.ring) return;
   const ring = document.createElement('span'); ring.className = 'pring'; ring.style.background = b.ring; av.appendChild(ring);
   if (b.icon) { const ic = document.createElement('span'); ic.className = 'picon ' + b.at; ic.innerHTML = b.icon; av.appendChild(ic); }
+}
+// a profile picture (Premium, server/src/avatars.js) in the round avatar, over the letter; id null takes it away.
+// The server only sends a picture's id for players who have Premium.
+export function paintAvatar(av, id) {
+  av.querySelectorAll('.avimg').forEach(x => x.remove());
+  if (!id || !/^a[0-9a-f]{16}$/.test(id)) return;
+  const im = document.createElement('img'); im.className = 'avimg'; im.alt = ''; im.decoding = 'async';
+  im.addEventListener('error', () => im.remove());   // gone or unreachable: the letter shows again
+  im.src = apiUrl('/avatars/' + id); av.prepend(im);
 }
 export function applyLook(card, av, look) { paintBg(card, look.bg); paintBadge(av, look.badge); }

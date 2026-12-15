@@ -13,6 +13,7 @@ const { checkScore } = require('./scores');
 const { hasBadWords } = require('./badwords');
 const { createQueue } = require('./moderation');
 const { STRIKES_TO_BAN } = require('./db');
+const { ID_RE: AVATAR_RE } = require('./avatars');
 
 const PLAYER_RE = /^[A-Za-z0-9_-]{8,64}$/;
 const REC_RE = /^[A-Za-z0-9_-]{1,64}$/;
@@ -24,11 +25,11 @@ const MAX_REC_SECONDS = 30;
 // moderator: { check(videoFile) } from moderation.js (or a stand-in in tests). Without one, recordings are approved at once.
 // pictures: pictures.js createPictures() for the Premium picture search; without one the search answers 503.
 function createApp({ db, staticDir, corsOrigin = '*', bodyLimit = '2mb', videoLimit = '20mb', authLimit = { max: 20, windowMs: 15 * 60e3 }, moderator = null,
-  pictures = null, searchLimit = { max: 20, windowMs: 10 * 60e3 } }) {
+  pictures = null, searchLimit = { max: 20, windowMs: 10 * 60e3 }, avatars = null, avatarLimit = { max: 20, windowMs: 10 * 60e3 } }) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 'loopback');
-  const limited = createLimiter(authLimit), searchLimited = createLimiter(searchLimit);
+  const limited = createLimiter(authLimit), searchLimited = createLimiter(searchLimit), avatarLimited = createLimiter(avatarLimit);
 
   // the page records runs with the camera and microphone (src/js/recorder.js): say so explicitly, so no proxy or
   // host default can switch either off. "self" = this site, including the page served from here.
@@ -46,7 +47,7 @@ function createApp({ db, staticDir, corsOrigin = '*', bodyLimit = '2mb', videoLi
   app.use('/api', express.json({ limit: bodyLimit }));
 
   const fail = (res, status, error, extra = {}) => res.status(status).json({ error, ...extra });
-  const account = (p) => (p.kind === 'user' ? { username: p.username, email: p.email, color: p.color, premium: p.premium === 1, strikes: p.strikes || 0, canRecord: p.rec_banned !== 1 } : null);
+  const account = (p) => (p.kind === 'user' ? { username: p.username, email: p.email, color: p.color, premium: p.premium === 1, avatar: p.premium === 1 ? p.avatar || null : null, strikes: p.strikes || 0, canRecord: p.rec_banned !== 1 } : null);
   // recorded runs are checked one at a time in the background; app.locals.moderation lets tests wait for it
   const queue = moderator ? createQueue({ db, moderator }) : null;
   if (queue) queue.start();
@@ -59,6 +60,14 @@ function createApp({ db, staticDir, corsOrigin = '*', bodyLimit = '2mb', videoLi
   // <img> can't send who's asking. Only pictures that passed the safety check are kept; ids are random.
   app.get('/api/pictures/:id', (req, res) => {
     const f = pictures && pictures.file(req.params.id);
+    if (!f || !fs.existsSync(f)) return fail(res, 404, 'No such picture');
+    res.set('Cache-Control', 'public, max-age=604800, immutable');
+    res.type('image/jpeg').sendFile(f);
+  });
+
+  // a profile picture (avatars.js), for anyone, like searched pictures: only published ones, which passed the check
+  app.get('/api/avatars/:id', (req, res) => {
+    const f = avatars && avatars.file(req.params.id);
     if (!f || !fs.existsSync(f)) return fail(res, 404, 'No such picture');
     res.set('Cache-Control', 'public, max-age=604800, immutable');
     res.type('image/jpeg').sendFile(f);
@@ -278,6 +287,34 @@ function createApp({ db, staticDir, corsOrigin = '*', bodyLimit = '2mb', videoLi
   });
 
   // is this name fine for a published level? {name} -> {ok}; false when it has cursing or slurs (badwords.js)
+  /* ---- profile picture (Premium, avatars.js): check a photo, then publish it, or remove the current one */
+  const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+  const rawImage = express.raw({ type: IMAGE_TYPES, limit: '6mb' });
+  const sniffImage = (b) => (b.length > 12 && b[0] === 0xff && b[1] === 0xd8 ? 'image/jpeg' : b.length > 12 && b.toString('latin1', 1, 4) === 'PNG' ? 'image/png'
+    : b.length > 12 && b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP' ? 'image/webp' : null);
+  const needPremium = (req, res, next) => (req.player.premium === 1 ? next() : fail(res, 403, 'Profile pictures are a Premium feature.', { code: 'premium_required' }));
+  const needAvatars = (req, res, next) => (avatars ? next() : fail(res, 503, 'Profile pictures are turned off on this server (they need the picture check).', { code: 'avatars_off' }));
+  // body: the photo (image/jpeg, png or webp). -> { ok: true, id } once it passed the check, or { ok: false, reason }
+  app.post('/api/avatar/check', needUser, needPremium, needAvatars, rawImage, async (req, res) => {
+    if (!avatarLimited(req.player.id)) return fail(res, 429, 'Too many pictures. Try again in a few minutes.');
+    const buf = req.body;
+    if (!Buffer.isBuffer(buf) || !buf.length || !sniffImage(buf)) return fail(res, 400, 'Send the photo as the request body (JPEG, PNG or WebP)');
+    res.json(await avatars.check(req.player.id, buf));
+  });
+  // { id }: a photo of yours that passed the check becomes your profile picture -> { avatar }
+  app.post('/api/avatar', needUser, needPremium, needAvatars, (req, res) => {
+    const id = String((req.body || {}).id || '');
+    if (!AVATAR_RE.test(id) || !avatars.publish(req.player.id, id)) return fail(res, 400, 'That picture hasn\'t been checked. Take it again.', { code: 'not_checked' });
+    const old = db.setAvatar(req.player.id, id);
+    if (old && old !== id) avatars.remove(old);
+    res.json({ avatar: id });
+  });
+  app.delete('/api/avatar', needUser, (req, res) => {
+    const old = db.setAvatar(req.player.id, null);
+    if (old && avatars) avatars.remove(old);
+    res.sendStatus(204);
+  });
+
   app.post('/api/check-name', (req, res) => {
     const name = req.body && req.body.name;
     if (typeof name !== 'string' || name.length > 100) return fail(res, 400, 'name must be a string');

@@ -112,6 +112,7 @@ function createDb(dataDir) {
   addColumn('players', 'premium', 'INTEGER NOT NULL DEFAULT 0');
   addColumn('players', 'strikes', 'INTEGER NOT NULL DEFAULT 0');
   addColumn('players', 'rec_banned', 'INTEGER NOT NULL DEFAULT 0');
+  addColumn('players', 'avatar', 'TEXT');             // profile picture id (avatars.js), shown only while the player has Premium
   addColumn('recordings', 'visibility', "TEXT NOT NULL DEFAULT 'friends' CHECK (visibility IN ('private', 'friends', 'public'))");
   // moderation: pending (being checked), review (hidden until a person looks), approved, rejected (video deleted).
   // Recordings from before moderation existed count as approved.
@@ -188,7 +189,7 @@ function createDb(dataDir) {
     const lk = parse((q.kvGet.get(id, 'profile') || {}).value);
     return lk && typeof lk === 'object' ? { bg: String(lk.bg || '').slice(0, 24), badge: String(lk.badge || '').slice(0, 24) } : null;
   };
-  const publicOf = (p) => ({ username: p.username, color: p.color, lastSeen: p.last_seen, look: lookOf(p.id), premium: p.premium === 1 });
+  const publicOf = (p) => ({ username: p.username, color: p.color, lastSeen: p.last_seen, look: lookOf(p.id), premium: p.premium === 1, avatar: p.premium === 1 ? p.avatar || null : null });
 
   function ensureGuest(id) {
     let p = q.player.get(id);
@@ -263,6 +264,7 @@ function createDb(dataDir) {
     playersWithStrikes: () => db.prepare("SELECT username, strikes, rec_banned FROM players WHERE strikes > 0 AND kind = 'user' ORDER BY strikes DESC").all(),
     setStrikes(id, n) { db.prepare('UPDATE players SET strikes = ?, rec_banned = ? WHERE id = ?').run(n, n >= STRIKES_TO_BAN ? 1 : 0, id); },
     setPassword(id, passHash) { db.prepare('UPDATE players SET pass_hash = ? WHERE id = ? AND kind = \'user\'').run(passHash, id); },
+    setAvatar(id, avatarId) { const old = (q.player.get(id) || {}).avatar || null; db.prepare('UPDATE players SET avatar = ? WHERE id = ?').run(avatarId || null, id); return old; },   // -> the old picture's id
     setPremium(id, on) { db.prepare('UPDATE players SET premium = ? WHERE id = ?').run(on ? 1 : 0, id); },
     deletePlayer(id) {                                     // everything of theirs goes too (cascade), and their video files
       const vids = q.recOf.all(id);

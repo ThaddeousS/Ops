@@ -5,7 +5,7 @@ import { store, storeMode, getAccount, logOut } from '../store.js';
 import { fetchBoards, getFriends, searchPlayers, addFriend, acceptFriend, removeFriend, isOnlineNow } from '../social.js';
 import { openAccount } from '../account.js';
 import { recordingsSection } from '../recorder.js';
-import { applyLook, lookOf, myLook, paintBadge, paintBg } from './looks.js';
+import { applyLook, lookOf, myLook, paintAvatar, paintBadge, paintBg, premiumTag } from './looks.js';
 import { FRIENDS, avatar, bestOf, fmtScore, friendTile, grad, hasPlayed, home, madeTile, rankOf, runsOf, section, tile, toast } from './helpers.js';
 import { deleteDraft, deletePub, getDrafts, getPubs } from '../storage.js';
 import { show } from '../view.js';
@@ -108,7 +108,8 @@ function profileCard(played, online, acct) {
   const ranks = GAMES.map(rankOf).filter(r => r != null);
   const prof = mk('div', 'prof'), top = mk('div', 'ptop'), info = mk('div', 'pinfo'), stats = mk('div', 'pstats');
   const name = acct ? acct.username : online ? 'Guest' : 'Player';
-  info.append(mk('h1', null, name), mk('p', null, acct ? 'Logged in as ' + acct.email
+  const h1 = mk('h1', null, name); if (acct && acct.premium === true) h1.appendChild(premiumTag());   // the Premium tag (looks.js)
+  info.append(h1, mk('p', null, acct ? 'Logged in as ' + acct.email
     : online ? 'Playing as a guest \u00b7 log in or sign up to keep your games on every device, join the leaderboards and add friends'
     : 'Your profile \u00b7 scores are saved on this device'));
   if (online) {                                    // accounts need the server
@@ -126,7 +127,7 @@ function profileCard(played, online, acct) {
     info.appendChild(btns);
   }
   const av = mk('div', 'pav', name[0].toUpperCase());
-  if (acct) { av.style.background = acct.color; av.style.color = '#fff'; }
+  if (acct) { av.style.background = acct.color; av.style.color = '#fff'; paintAvatar(av, acct.avatar); }   // the profile picture (Premium)
   top.append(av, info);
   [[played.length, 'Games tried'], [GAMES.reduce((a, d) => a + runsOf(d), 0), 'Total runs'],
    [ranks.filter(r => r <= 5).length, 'Top-5 spots'], [ranks.filter(r => r === 1).length, '1st-place spots']].forEach(([v, t]) => {
@@ -214,10 +215,11 @@ function friendsSection(onFriends) {
   const status = p => isOnlineNow(p.lastSeen) ? mk('small', 'live', 'Online') : mk('small', null, 'Seen ' + ago(p.lastSeen));
   const card = (p, sub, ...btns) => {
     const c = mk('div', 'fcard'), nm = mk('div', 'fname'), acts = mk('div', 'facts');
-    nm.append(mk('b', null, p.username), sub); acts.append(...btns);
+    nm.append(mk('b', null, p.username)); if (p.premium === true) nm.appendChild(premiumTag(true));   // the Premium tag (looks.js)
+    nm.append(sub); acts.append(...btns);
     const av = avatar({ n: p.username, c: p.color }, 'fav ' + (isOnlineNow(p.lastSeen) ? 'online' : 'offline'));
     const look = lookOf(p.look, p.premium === true);          // their card background and badge, as on their profile
-    paintBg(c, look.bg); paintBadge(av, look.badge);
+    paintBg(c, look.bg); paintBadge(av, look.badge); paintAvatar(av, p.avatar);
     c.append(av, nm, acts);
     return c;
   };

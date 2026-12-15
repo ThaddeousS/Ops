@@ -9,7 +9,7 @@ import { avatar, fmtScore, grad, home, section } from './helpers.js';
 import { draftThumb, kindLabel } from './page.js';
 import { cleanRec } from '../storage.js';
 import { show } from '../view.js';
-import { applyLook, lookOf } from './looks.js';
+import { applyLook, lookOf, paintAvatar, premiumTag } from './looks.js';
 import { recordingsSection } from '../recorder.js';
 
 shared.playerName = null;                          // whose profile is showing
@@ -55,8 +55,9 @@ function page(p) {
   const wrap = mk('div', 'hwrap');
   const prof = mk('div', 'prof'), top = mk('div', 'ptop'), info = mk('div', 'pinfo'), stats = mk('div', 'pstats');
   const online = isOnlineNow(p.lastSeen);
-  info.append(mk('h1', null, p.username), mk('p', online ? 'live' : null, (p.relation === 'self' ? 'You' : 'Friend') + ' \u00b7 ' + (online ? 'Online now' : 'Seen ' + ago(p.lastSeen))));
-  const av = mk('div', 'pav', p.username[0].toUpperCase()); av.style.background = p.color; av.style.color = '#fff';
+  const h1 = mk('h1', null, p.username); if (p.premium === true) h1.appendChild(premiumTag());   // the Premium tag (looks.js)
+  info.append(h1, mk('p', online ? 'live' : null, (p.relation === 'self' ? 'You' : 'Friend') + ' \u00b7 ' + (online ? 'Online now' : 'Seen ' + ago(p.lastSeen))));
+  const av = mk('div', 'pav', p.username[0].toUpperCase()); av.style.background = p.color; av.style.color = '#fff'; paintAvatar(av, p.avatar);
   top.append(av, info);
   [[p.stats.gamesTried, 'Games tried'], [p.stats.totalRuns, 'Total runs'], [p.stats.top5, 'Top-5 spots'], [p.stats.firsts, '1st-place spots']].forEach(([v, t]) => {
     const s = mk('div', 'pst'); s.append(mk('b', null, v), mk('span', null, t)); stats.appendChild(s);

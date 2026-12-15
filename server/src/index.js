@@ -15,6 +15,7 @@ const { createDb } = require('./db');
 const { createApp } = require('./app');
 const { createModerator } = require('./moderation');
 const { createPictures } = require('./pictures');
+const { createAvatars } = require('./avatars');
 
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '0.0.0.0';
@@ -36,7 +37,10 @@ if (pictures) {                                           // pictures found but 
   const sweep = () => { try { const n = pictures.cleanup(db.pictureUsed); if (n) console.log(`  pictures: removed ${n} unused`); } catch (e) { console.error('Picture cleanup failed:', e.message); } };
   sweep(); setInterval(sweep, 3600e3).unref();
 }
-const app = createApp({ db, staticDir: STATIC_DIR, corsOrigin: process.env.CORS_ORIGIN || '*', moderator: moderation, pictures });
+// Premium profile pictures: photos from the player's camera, each checked by the same model before it can be published
+const avatars = moderation ? createAvatars({ dataDir: DATA_DIR, moderator: moderation }) : null;
+if (avatars) { const sweep = () => { try { avatars.sweep(); } catch (e) { console.error('Profile picture cleanup failed:', e.message); } }; sweep(); setInterval(sweep, 3600e3).unref(); }
+const app = createApp({ db, staticDir: STATIC_DIR, corsOrigin: process.env.CORS_ORIGIN || '*', moderator: moderation, pictures, avatars });
 if (moderation) moderation.warm().then(() => console.log('  moderation: ready (self-hosted nudity' + (process.env.MOD_AUDIO !== 'off' ? ' and speech' : '') + ' check of recorded runs)'), (e) => console.error('  moderation: the model failed to load:', e.message));
 
 // (Express 5 calls this callback with the error when listening fails.)

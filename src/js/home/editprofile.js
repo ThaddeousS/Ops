@@ -1,12 +1,15 @@
 // Edit profile (#profile-edit): pick a background for your profile card and a badge for your avatar.
 // Picks only change the preview (premium ones too, to try them on). Apply saves them; Back discards them,
 // asking first if anything changed. Premium items can only be applied with Premium unlocked.
+// Profile picture (Premium): take a photo for the round avatar (avatarcam.js); it's checked by the server, then
+// published on its own (not through Apply). Remove takes it away.
 import { shared } from '../state.js';
 import { mk } from '../feed.js';
-import { getAccount } from '../store.js';
+import { api, getAccount, storeMode } from '../store.js';
+import { takePicture } from './avatarcam.js';
 import { home, toast } from './helpers.js';
 import { show } from '../view.js';
-import { BADGES, BGS, LOCK, applyLook, hasPremium, isPremium, myLook, paintBadge, paintBg, saveLook } from './looks.js';
+import { BADGES, BGS, LOCK, applyLook, hasPremium, isPremium, myLook, paintAvatar, paintBadge, paintBg, premiumTag, saveLook } from './looks.js';
 
 // a small "are you sure" dialog: resolves true for the first (main) button
 function ask(title, text, yes, no) {
@@ -67,10 +70,45 @@ export function renderEditProfile() {
   const prev = mk('div', 'prof'), top = mk('div', 'ptop'), info = mk('div', 'pinfo'), note = mk('p', 'lknote');
   const av = mk('div', 'pav', name[0].toUpperCase());
   if (acct) { av.style.background = acct.color; av.style.color = '#fff'; }
+  const minis = [av];                                // every avatar on the page, to show the profile picture in
   const state = mk('p');
   info.append(mk('h1', null, name), state);
   top.append(av, info); prev.appendChild(top);
   wrap.append(prev, note);
+
+  // the profile picture (Premium): take one with the camera, or remove it
+  if (acct && storeMode() === 'server') {
+    const sec = mk('section', 'hsec avsec'), h = mk('h2', null, 'Profile picture'), row = mk('div', 'avrow');
+    h.appendChild(premiumTag(true));
+    sec.appendChild(mk('div', 'hrowhead')).appendChild(h);
+    const take = mk('button', 'pbtn main'), del = mk('button', 'pbtn'), txt = mk('p', 'avtxt');
+    take.type = del.type = 'button';
+    row.append(take, del); sec.append(txt, row);
+    const draw = () => {
+      const has = !!acct.avatar;
+      minis.forEach(m => paintAvatar(m, acct.avatar));
+      take.textContent = has ? 'Take a new picture' : 'Take a picture'; del.hidden = !has; del.textContent = 'Remove picture';
+      take.classList.toggle('lockd', !hasPremium());
+      if (!hasPremium()) take.insertAdjacentHTML('afterbegin', '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>');   // a lock (static trusted markup)
+      txt.textContent = hasPremium() ? (has ? 'Your picture shows in your avatar on your profile and to your friends.' : 'Use a photo from your camera in your avatar instead of your first letter. Every picture is checked before it can be used.')
+        : 'Use a photo from your camera in your avatar. Profile pictures are a Premium feature.';
+    };
+    take.addEventListener('click', async () => {
+      if (!hasPremium()) { toast('Profile pictures are a Premium feature. Get Premium to use one.'); return; }
+      const id = await takePicture();
+      if (id) { acct.avatar = id; draw(); toast('Profile picture updated'); }
+    });
+    let armed = 0;
+    del.addEventListener('click', async () => {
+      if (!armed) { del.textContent = 'Remove it?'; armed = setTimeout(() => { armed = 0; del.textContent = 'Remove picture'; }, 3000); return; }
+      clearTimeout(armed); armed = 0; del.disabled = true;
+      try { await api('DELETE', '/avatar'); acct.avatar = null; draw(); toast('Profile picture removed'); }
+      catch (e) { toast(e.status ? e.message : 'Can\u2019t reach the server'); }
+      del.disabled = false;
+    });
+    wrap.appendChild(sec);
+    queueMicrotask(draw);                             // after the badge previews below are made
+  }
 
   const marks = [];
   const group = (title, kind) => {                  // one set of options: kind 'bg' or 'badge'
@@ -83,8 +121,8 @@ export function renderEditProfile() {
       if (kind === 'bg') paintBg(sw, it.id);
       else {
         const mini = mk('span', 'pav mini', name[0].toUpperCase());
-        if (acct) { mini.style.background = acct.color; mini.style.color = '#fff'; }
-        paintBadge(mini, it.id); sw.appendChild(mini);
+        if (acct) { mini.style.background = acct.color; mini.style.color = '#fff'; paintAvatar(mini, acct.avatar); }
+        paintBadge(mini, it.id); sw.appendChild(mini); minis.push(mini);
       }
       if (it.premium && !hasPremium()) sw.insertAdjacentHTML('beforeend', LOCK);   // static trusted markup
       b.append(sw, mk('span', 'lkl', it.label));

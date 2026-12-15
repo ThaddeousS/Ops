@@ -1,8 +1,8 @@
 // The Balloon Pop creator (view 'balloon', #build-balloon / #edit-<id>; a published one, #game-<id>, just plays). The same
 // page as the Target creator (puzzshell.js): a preview, how fast the balloons rise, the balloon to pop (a colour), how
 // many colours there are and the wrong ones' colours, and (Premium) a picture per colour (pictured/faces.js: slot 0 is
-// the balloon to pop, 1.. the wrong ones). Test play; Publish after one run, however it ends (anyRun). Saved as a draft
-// on every change.
+// the balloon to pop, 1.. the wrong ones). Publishing needs a run that pops at least PUB_POPS (3) right balloons; the
+// check run goes on until it ends, then the name dialog opens (as in Copy Cat). Saved as a draft on every change.
 import { shared } from '../state.js';
 import { mk } from '../feed.js';
 import { getDrafts } from '../storage.js';
@@ -10,6 +10,7 @@ import { puzzleShell, stopShell, pbtn } from '../puzzshell.js';
 import { imageFaces } from '../pictured/faces.js';
 import { COLOURS, COLOR_N, SPEEDS, STRIKES, aimText, balloonIconSvg, balloonSvg, kindCol, kindImg, playBalloon, tidyBalloon } from './engine.js';
 
+const PUB_POPS = 3;                                                              // right balloons a publish check must pop
 const popsTxt = n => n + (n === 1 ? ' pop' : ' pops');
 export const stopBalloon = () => stopShell('blview');
 
@@ -19,12 +20,24 @@ export function startBalloon() {
   const rec = tidyBalloon({ mode: 'balloon', speed: 'normal', good: 'red', colors: COLOR_N.def, level: [], player: {}, ...(pub || dr || {}) });
   const sh = puzzleShell({
     rec, cls: 'blview', startText: '0 pops',
-    play: (stage, r, cbs) => playBalloon(stage, r, { onStart: cbs.onStart, onScore: n => cbs.onScore(popsTxt(n)), onStrike: n => cbs.onFail('Strike ' + n + ' of ' + STRIKES), onOver: n => cbs.onWin(n) }),
+    play: (stage, r, cbs) => {
+      let pops = 0;
+      const check = () => cbs.verifying ? (pops >= PUB_POPS ? ' \u00b7 check passed!' : ' \u00b7 pop ' + PUB_POPS + ' to publish') : '';
+      return playBalloon(stage, r, {
+        onStart: cbs.onStart,
+        onScore: n => { pops = n; cbs.onScore(popsTxt(n)); if (cbs.verifying && n === PUB_POPS) cbs.onFail('Check passed! Keep going, it publishes when the run ends'); },
+        onStrike: n => cbs.onFail('Strike ' + n + ' of ' + STRIKES + check()),
+        onOver: n => cbs.verifying && n < PUB_POPS ? cbs.onLose({ n }) : cbs.onWin(n)
+      });
+    },
+    loseTitle: () => 'Not yet',
+    loseText: v => 'You popped ' + v.n + ' right ' + (v.n === 1 ? 'balloon' : 'balloons') + '. Pop at least ' + PUB_POPS + ' right balloons to publish.',
+    verifyMsg: 'Publish check: pop ' + PUB_POPS + ' right balloons',
     winTitle: n => popsTxt(n) + '!', winText: n => n >= 40 ? 'Balloon buster!' : 'How many can you pop?',
     playMsg: () => 'Pop only ' + aimText(rec),
     title: 'Make a Balloon Pop game', sub: 'Pick the balloon players must pop, the other colours that give a strike, and how fast they rise. A right balloon that floats away is a strike too; ' + STRIKES + ' strikes end the run.',
-    anyRun: true, askText: 'Play your game once before you publish it. There\u2019s no winning: however the run ends, you can publish it after.',
-    notPub: 'Not published. Play your game once to publish it.', unchanged: 'Not published. Your game is unchanged.',
+    askText: 'To publish, play your game and pop at least ' + PUB_POPS + ' right balloons. Keep going as long as you like: it publishes when the run ends.',
+    notPub: 'Not published. Pop ' + PUB_POPS + ' right balloons to publish it.', unchanged: 'Not published. Your game is unchanged.',
     namePh: 'e.g. Pop the Reds', defName: 'My balloons'
   });
   if (!sh) return;

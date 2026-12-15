@@ -64,6 +64,10 @@ button{font:inherit;color:inherit}
 .pav{width:76px;height:76px;border-radius:50%;background:#ffd23f;color:#1b1500;display:grid;place-items:center;font-size:34px;font-weight:800;flex:none}
 .pinfo{min-width:0;flex:1 1 180px}
 .pinfo h1{margin:0;font-size:28px}
+.prtag{display:inline-flex;align-items:center;gap:4px;margin-left:10px;padding:3px 9px 3px 7px;border-radius:999px;background:linear-gradient(135deg,#fff1a8,#ffd23f 45%,#e0a800);color:#1b1500;font-style:normal;font-weight:900;font-size:12px;letter-spacing:.3px;vertical-align:middle;box-shadow:0 1px 6px rgba(255,210,63,.35);white-space:nowrap}
+.prtag svg{width:13px;height:13px;fill:currentColor}
+.prtag.sm{margin:3px 0 1px;padding:2px 7px 2px 5px;font-size:10px}
+.prtag.sm svg{width:10px;height:10px}
 .pinfo p{margin:4px 0 0;color:var(--mute);font-size:14px}
 /* sized by screen shape: home start buttons (--sb-*) and the creator's toolbar, menus and dialogs (--cz, a scale factor for every creator size) and the create pickers' cards (--pz for sizes, --pt for text).
    Wide screens keep the full size; portrait screens and tall phones get smaller ones; short landscape phones put the start buttons side by side */
@@ -445,6 +449,28 @@ body.in-feed .homebtn{display:grid}
 .prof.lk .pst{background:rgba(0,0,0,.26)}
 .prof.lk .pinfo p{color:rgba(255,255,255,.82)}
 .pav{position:relative}
+.avsec .hrowhead h2{display:flex;align-items:center;gap:8px}
+.avsec .prtag{margin:0}
+.avtxt{margin:0 0 12px;color:var(--mute);font-size:14px}
+.avrow{display:flex;flex-wrap:wrap;gap:10px}
+.avrow .pbtn svg{width:14px;height:14px;margin-right:6px;vertical-align:-2px;fill:currentColor}
+.avrow .pbtn.lockd{background:rgba(245,197,66,.18);color:#f5c542;box-shadow:inset 0 0 0 2px rgba(245,197,66,.55)}
+.avdlg .cwcard{width:min(360px,100%);text-align:center}
+.avview{position:relative;width:min(240px,62vw);aspect-ratio:1;margin:14px auto 10px;border-radius:50%;overflow:hidden;background:#11141d;box-shadow:0 0 0 4px rgba(255,255,255,.14)}
+.avview video,.avview img{display:block;width:100%;height:100%;object-fit:cover}
+.avview.mirror video{transform:scaleX(-1)}
+.avview.shot{box-shadow:0 0 0 4px #ffd23f}
+.avnote{margin:4px 0 14px;font-size:14px;color:var(--mute);min-height:1.3em}
+.avnote.ok{color:#3ddc84;font-weight:700}
+.avnote.no{color:#ff6b6b;font-weight:700}
+.avpub{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.avpub svg{width:18px;height:18px;fill:none;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
+.avpub.ok svg{stroke:#0f7a3d}
+.avpub.no svg{stroke:#e5484d}
+.cwb.main.avpub:disabled{opacity:1;background:rgba(255,255,255,.12);border-color:transparent;color:var(--mute)}
+.avspin{width:16px;height:16px;border-radius:50%;border:2.5px solid rgba(255,255,255,.25);border-top-color:#ffd23f;animation:avspin .8s linear infinite}
+@keyframes avspin{to{transform:rotate(360deg)}}
+.avimg{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;object-fit:cover;pointer-events:none}   /* a profile picture over the letter (looks.js paintAvatar) */
 .pring{position:absolute;inset:-.17em;border-radius:50%;pointer-events:none;   /* a band around the avatar: the middle is cut out so the letter and colour show */
   -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - .2em),#000 calc(100% - .19em));mask:radial-gradient(farthest-side,transparent calc(100% - .2em),#000 calc(100% - .19em))}
 .picon{position:absolute;z-index:1;width:.95em;height:.95em;line-height:0;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))}
