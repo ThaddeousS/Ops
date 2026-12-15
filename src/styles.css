@@ -427,8 +427,11 @@ body.in-feed .homebtn{display:grid}
 .pweye svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 
 /* a friend's profile page (#player-<username>) */
-.fcard.link{cursor:pointer;transition:background .15s}
-.fcard.link:hover,.fcard.link:focus-visible{background:rgba(255,255,255,.11);outline:none}
+.fcard.link{position:relative;cursor:pointer;transition:background .15s}
+.fcard.link:hover,.fcard.link:focus-within{background:rgba(255,255,255,.11)}
+.fcard .flink{position:absolute;inset:0;z-index:1;border-radius:inherit;-webkit-tap-highlight-color:transparent}   /* the friend's profile link over the whole card */
+.fcard .flink:focus-visible{outline:2px solid #ffd23f;outline-offset:2px}
+.fcard.link .facts{position:relative;z-index:2}   /* Remove stays tappable above the link */
 .pback{position:relative;z-index:2;display:flex;align-items:center;gap:6px;margin:calc(14px + env(safe-area-inset-top)) auto 0;padding:8px 14px 8px 8px;width:max-content;max-width:100%;
   border:0;border-radius:999px;background:rgba(255,255,255,.08);color:var(--ink);font-weight:700;font-size:14px;cursor:pointer}
 .home > .pback{margin-left:max(18px,calc(50% - 502px))}   /* lines up with .hwrap's content */
@@ -479,7 +482,7 @@ body.in-feed .homebtn{display:grid}
 /* profile looks on the small friend cards: background on the card, badge on the avatar (the online dot keeps the bottom-right corner) */
 .fcard.lk .fbtn.ghost{background:rgba(0,0,0,.22)}
 .fcard.lk .fname small:not(.live){color:rgba(255,255,255,.78)}
-.fcard.link.lk:hover,.fcard.link.lk:focus-visible{filter:brightness(1.12)}
+.fcard.link.lk:hover,.fcard.link.lk:focus-within{filter:brightness(1.12)}
 .fav .picon.corner{right:auto;left:-.34em;bottom:-.28em}
 .fav .picon.top{top:-.66em}
 

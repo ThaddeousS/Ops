@@ -215,10 +215,12 @@ function friendsSection(onFriends) {
     c.append(av, nm, acts);
     return c;
   };
-  const link = (c, p) => {                          // a friend's card opens their profile (its buttons still work on their own)
-    c.classList.add('link'); c.tabIndex = 0; c.setAttribute('role', 'button'); c.setAttribute('aria-label', 'Open ' + p.username + '\u2019s profile');
-    c.addEventListener('click', () => show('player', p.username));
-    c.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target === c) show('player', p.username); });
+  // a friend's card opens their profile: a real link (#player-<name>, handled by the hash router) laid over the whole
+  // card, so it works however the browser treats clicks on a plain div (a tap there did nothing in Brave); the card's
+  // buttons sit above it and still work on their own
+  const link = (c, p) => {
+    const a = mk('a', 'flink'); a.href = '#player-' + encodeURIComponent(p.username); a.setAttribute('aria-label', 'Open ' + p.username + '\u2019s profile');
+    c.classList.add('link'); c.prepend(a);
     return c;
   };
   async function load() {
