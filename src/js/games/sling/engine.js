@@ -224,13 +224,21 @@ export function playSling(parent, recIn, opts = {}) {
       else state = 'ready';
     }
   };
+  // Matter puts a body to sleep once it has barely moved for a while, and a sleeping body stays put until something
+  // awake hits it. That keeps untouched towers from creeping, but it also froze blocks mid-tumble (balanced on a corner)
+  // and left blocks floating where a block under them had broken. So only a block lying flat (within TILT of a
+  // multiple of 90 degrees) may stay asleep, and every block wakes when one breaks.
+  const TILT = 2 * Math.PI / 180, QUARTER = Math.PI / 2;
+  const tilted = b => { const r = ((b.angle % QUARTER) + QUARTER) % QUARTER; return Math.min(r, QUARTER - r) > TILT; };
+  const wakeAll = () => blocks.forEach(b => { if (!b.gone && b.isSleeping) M.Sleeping.set(b, false); });
   const step = now => {
     Engine.update(engine, 1000 / 60);
+    blocks.forEach(b => { if (!b.gone && b.isSleeping && tilted(b)) M.Sleeping.set(b, false); });
     blocks.forEach(b => {                                                         // a block that reached the floor (or left the world) breaks
       if (b.gone) return;
       const bb = b.bounds;
       if (bb.max.y >= FLOOR - 1.5 || b.position.x < WORLD_L || b.position.x > W + 100 || b.position.y > H + 100) {
-        b.gone = true; Composite.remove(engine.world, b); playSfx('break_' + b.mat.id, .7);
+        b.gone = true; Composite.remove(engine.world, b); wakeAll(); playSfx('break_' + b.mat.id, .7);   // what rested on it must fall
         if (state === 'check') { state = 'done'; fell = true; setTimeout(() => !stopped && opts.onFell && opts.onFell(), 900); fx.push({ x: b.position.x, y: Math.min(b.position.y, FLOOR - CELL / 2), at: now, c: b.mat.c, pts: 0 }); return; }
         points += b.mat.pts; knocked++;
         fx.push({ x: b.position.x, y: Math.min(b.position.y, FLOOR - CELL / 2), at: now, c: b.mat.c, pts: b.mat.pts });
@@ -359,6 +367,7 @@ export function playSling(parent, recIn, opts = {}) {
   // slState: the test hook (push: knocks the top block off, for tests of the publish check)
   if (window.__pxTest) view.slState = () => ({ state, shotsLeft, points, knocked, fell, rising: rise > 0, push: () => { const b = blocks.filter(x => !x.gone).sort((p, q) => p.position.y - q.position.y)[0]; if (b) { M.Sleeping.set(b, false); Body.setVelocity(b, { x: 30, y: -8 }); } }, left: blocks.filter(b => !b.gone).length, total,
     page: (x, y) => { const b = view.getBoundingClientRect(); return [b.left + ox + x * k, b.top + oy + y * k]; }, anchor: A, cam, k, frame: rel ? (rel.at ? 'bounce' : 'release') : pull ? 'bent' : 'rest', path: pull ? path(pull) : null,
-    blocks: blocks.filter(b => !b.gone).map(b => [Math.round(b.position.x), Math.round(b.position.y)]) });
+    blocks: blocks.filter(b => !b.gone).map(b => [Math.round(b.position.x), Math.round(b.position.y)]),
+    detail: () => blocks.filter(b => !b.gone).map(b => ({ x: +b.position.x.toFixed(1), y: +b.position.y.toFixed(1), a: +(b.angle * 180 / Math.PI).toFixed(1), sleep: b.isSleeping, v: +b.speed.toFixed(3) })) });
   return { stop: () => { stopped = true; cancelAnimationFrame(raf); Engine.clear(engine); Composite.clear(engine.world, false); } };
 }
