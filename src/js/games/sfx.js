@@ -16,7 +16,7 @@ export const MUSIC_TRACKS = [
 ];
 export const DEFAULT_MUSIC = MUSIC_TRACKS[0].id;
 // the track a puzzle or reflex game plays: its own choice, else by kind (reflex games the fast one, puzzles the gentle one)
-export const defaultMusic = mode => mode === 'notedrop' ? 'none' : mode === 'stack' || mode === 'target' || mode === 'balloon' ? 'turbo_tap' : 'puzzle_pop';
+export const defaultMusic = mode => mode === 'notedrop' ? 'none' : mode === 'stack' || mode === 'target' || mode === 'balloon' || mode === 'dropcatch' ? 'turbo_tap' : 'puzzle_pop';
 export const musicOf = rec => rec.mode === 'notedrop' ? 'none' : rec.music === 'none' || MUSIC_TRACKS.some(t => t.id === rec.music) ? rec.music : defaultMusic(rec.mode);
 const MUSIC_VOL = .32;
 

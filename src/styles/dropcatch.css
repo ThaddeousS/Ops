@@ -1,0 +1,5 @@
+/* Drop Catch creator (dropcatch/creator.js; the rest is the Stack creator's): the preview colour and material swatches */
+.dcview .pxprev,.dcview .pxplay{background:#203a6b}
+.dcmat{grid-template-columns:repeat(3,1fr)}
+.dcmat .stkic svg{stroke:none}
+.dcmat .stkic svg rect{stroke:inherit}

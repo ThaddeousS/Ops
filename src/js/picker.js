@@ -9,6 +9,7 @@ import { stackSvg as stackThumb } from './games/stack/engine.js';
 import { targetSvg as targetThumb } from './games/target/engine.js';
 import { balloonSvg } from './games/balloon/engine.js';
 import { noteDropSvg } from './games/notedrop/engine.js';
+import { dropCatchSvg } from './games/dropcatch/engine.js';
 import { PRESETS, slingSvg } from './games/sling/engine.js';
 import { copycatSvg } from './games/copycat/engine.js';
 
@@ -65,6 +66,7 @@ const REFLEXES = [
   { id: 'stack', name: 'Stack', desc: 'Drop each block right on top of the last.', on: true, svg: () => stackThumb({}, 'pk') },
   { id: 'target', name: 'Target', desc: 'Tap the right targets before they vanish. Wrong ones are a strike.', on: true, svg: () => targetThumb({}, 'pk') },
   { id: 'balloon', name: 'Balloon Pop', desc: 'Pop the right balloons before they float away. Wrong ones are a strike.', on: true, svg: () => balloonSvg({}, 'pk') },
+  { id: 'dropcatch', name: 'Drop Catch', desc: 'Catch the falling blocks in your box and pile them up without the pile toppling.', on: true, svg: () => dropCatchSvg({}, 'pk') },
   { id: 'notedrop', name: 'Note Drop', desc: 'Tap the falling notes on their coloured keys to play a song.', on: true, svg: () => noteDropSvg({}, 'pk') }
 ];
 export function renderReflexes() {

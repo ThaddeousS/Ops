@@ -219,6 +219,19 @@ function noteDrops(start) {
     return { ...r, id, by: makersN[k], updated: Date.UTC(2026, 11, 15, 18) + k * 3600e3, level: [], player: {}, music: 'none' };
   });
 }
+// Drop Catch (src/js/games/dropcatch/engine.js: CATCHERS, SPEEDS, BLOCKS, MATS), added 2026-12-16 after Note Drop, the
+// same way, so nothing above changed. One with pictures (a gallery picture on two of its four slots).
+const DC_MATS = ['wood', 'stone', 'brick', 'ice', 'marble', 'gold'], DC_SIZES = ['small', 'medium', 'large'], DC_CATCHERS = ['narrow', 'medium', 'wide'];
+const DROPCATCH_NAMES = ['Block Basket', 'Tumble Tower', 'Catch and Pile', 'Wobble Stack', 'Crate Catcher'];
+function dropCatches(start) {
+  const makersD = lshuffle(MAKERS), names = lshuffle(DROPCATCH_NAMES), mats = lshuffle(DC_MATS);
+  return Array.from({ length: PER_KIND }, (_, k) => {
+    const id = 'seed' + String(start + k + 1).padStart(2, '0');
+    const r = { mode: 'dropcatch', name: names[k], catcher: lpick(DC_CATCHERS), speed: lpick(SPEEDS), size: lpick(DC_SIZES), mat: mats[k], useImgs: k === 0 };
+    if (r.useImgs) { const ps = lshuffle(PICS); r.img0 = ps[0]; r.img1 = ps[1]; }
+    return { ...r, id, by: makersD[k], updated: Date.UTC(2026, 11, 16, 12) + k * 3600e3, level: [], player: {}, music: trackFor(id) };
+  });
+}
 function levels(start) {
   const list = [];
   VARIANTS.forEach(v => { for (let k = 0; k < PER_KIND; k++) list.push(v === 'maze' ? maze() : platformer(v)); });
@@ -255,6 +268,7 @@ const out = all.filter(r => keep.has(r));
 out.push(...levels(all.length));
 out.push(...balloons(all.length + VARIANTS.length * PER_KIND));
 out.push(...noteDrops(all.length + VARIANTS.length * PER_KIND + PER_KIND));
+out.push(...dropCatches(all.length + VARIANTS.length * PER_KIND + PER_KIND * 2));
 fs.writeFileSync(OUT, JSON.stringify(out, null, 1) + '\n');
 console.log(out.length + ' games written to ' + path.relative(ROOT, OUT));
 out.forEach(r => console.log('  ' + r.id + '  ' + (r.mode + (r.scroll === 'auto' ? '-auto' : '')).padEnd(12) + r.name.padEnd(18) + 'by ' + r.by.padEnd(10) + r.music.padEnd(11) + (r.useImgs ? '  (pictures)' : '')));

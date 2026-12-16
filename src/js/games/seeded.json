@@ -11148,5 +11148,52 @@
   "level": [],
   "player": {},
   "music": "none"
+ },
+ {
+  "mode": "dropcatch",
+  "name": "Crate Catcher",
+  "catcher": "medium",
+  "speed": "crazy",
+  "size": "medium",
+  "mat": "wood",
+  "useImgs": true,
+  "img0": "castle",
+  "img1": "space",
+  "id": "seed71",
+  "by": "Comet",
+  "updated": 1797422400000,
+  "level": [],
+  "player": {},
+  "music": "puzzle_pop"
+ },
+ {
+  "mode": "dropcatch",
+  "name": "Wobble Stack",
+  "catcher": "narrow",
+  "speed": "fast",
+  "size": "medium",
+  "mat": "marble",
+  "useImgs": false,
+  "id": "seed72",
+  "by": "Quark",
+  "updated": 1797426000000,
+  "level": [],
+  "player": {},
+  "music": "sunny_hop"
+ },
+ {
+  "mode": "dropcatch",
+  "name": "Catch and Pile",
+  "catcher": "narrow",
+  "speed": "slow",
+  "size": "medium",
+  "mat": "brick",
+  "useImgs": false,
+  "id": "seed73",
+  "by": "Marble",
+  "updated": 1797429600000,
+  "level": [],
+  "player": {},
+  "music": "jelly_jam"
  }
 ]
