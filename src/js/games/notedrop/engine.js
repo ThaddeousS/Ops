@@ -86,7 +86,7 @@ const gradDef = (id, col) => `<radialGradient id="${id}" cx=".35" cy=".3" r=".75
 const picSym = (id, img) => `<symbol id="${id}" viewBox="0 0 960 720" preserveAspectRatio="xMidYMid slice"><image href="${picOf(img).src}" width="960" height="720"/></symbol>`;
 // one note (SVG): a glossy ball, or its picture in a ring of its colour
 const noteAt = (cx, cy, r, col, gid, sym) => sym
-  ? `<clipPath id="${sym}c${cx | 0}_${cy | 0}"><circle cx="${cx}" cy="${cy}" r="${r}"/></clipPath><use href="#${sym}" x="${cx - r}" y="${cy - r}" width="${2 * r}" height="${2 * r}" clip-path="url(#${sym}c${cx | 0}_${cy | 0})"/><circle cx="${cx}" cy="${cy}" r="${r * .93}" fill="none" stroke="${col.c}" stroke-width="${r * .16}"/>`
+  ? `<clipPath id="${sym}c${cx | 0}_${cy | 0}"><circle cx="${cx}" cy="${cy}" r="${r}"/></clipPath><g clip-path="url(#${sym}c${cx | 0}_${cy | 0})"><use href="#${sym}" x="${cx - r}" y="${cy - r}" width="${2 * r}" height="${2 * r}"/></g><circle cx="${cx}" cy="${cy}" r="${r * .93}" fill="none" stroke="${col.c}" stroke-width="${r * .16}"/>`
   : `<circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#${gid})"/><ellipse cx="${cx - r * .32}" cy="${cy - r * .38}" rx="${r * .3}" ry="${r * .2}" fill="#fff" opacity=".45" transform="rotate(-25 ${cx - r * .32} ${cy - r * .38})"/>`;
 export function noteIconSvg(col, img) {                                          // a button icon (40 x 40); img: a picture id or null
   const id = 'ni' + col.id;

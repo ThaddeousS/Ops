@@ -3,7 +3,7 @@
 // the whole Pictured gallery with this slot's searched picture first as "Your web picture"; No picture, Cancel.
 // The record keeps useImgs and img<k> (a gallery id or a web picture's id) with imgBy<k> (a web picture's credit),
 // plain fields so cleanRec keeps them and the server's pictureUsed finds them.
-// imageFaces({ rec, wrap, max, count(), name(k), colour(k), title(k), note, lockMsg, tidy(rec), changed() }) adds the
+// imageFaces({ rec, wrap, max, count(), name(k), colour(k), title(k), show(k) (optional: leave slot k out when false), note, lockMsg, tidy(rec), changed() }) adds the
 // checkbox and the slots to wrap and the menu to the page; returns { refresh() } (call it when count() changes).
 import { mk } from '../feed.js';
 import { toast } from '../home/helpers.js';
@@ -32,6 +32,7 @@ export function imageFaces(o) {
   const slots = () => {                                                          // one slot per face in use: empty (dashed) or its picture
     sw.textContent = '';
     for (let k = 0; k < o.count(); k++) {
+      if (o.show && !o.show(k)) continue;                                         // Brick Buster: only the colours on the wall
       const id = imgOf(k), b = pbtn('mtslot' + (id ? ' set' : '')), ic = mk('span', 'mtsic');
       ic.style.borderColor = o.colour(k);
       if (id) { const im = mk('img'); if (isWebPic(id)) im.crossOrigin = 'anonymous'; im.src = picOf(id).src; im.alt = ''; ic.appendChild(im); }

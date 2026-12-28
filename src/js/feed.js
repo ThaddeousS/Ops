@@ -1,6 +1,7 @@
 import { shared } from './store/state.js';
 import { shuffle } from './util.js';
 import { GAMES } from './games/index.js';
+import { gameIcon } from './games/icons.js';
 import { store, storeMode, getAccount, submitScore } from './store/store.js';
 import { cachedBoard, challengeTry, fetchBoard, fetchFriendsBoard, sendChallenge } from './social.js';
 import { canChallenge, celebrate, challengeFriends, openTab } from './challenge.js';
@@ -11,29 +12,8 @@ import { recAvailable, recButtonHtml, recFinish, recHalt, recStart, recordedPlay
 export const feed = document.getElementById('feed');
 const upBtn = document.getElementById('up'), downBtn = document.getElementById('down');
 export const slides = []; export let openSlide = null; shared.cur = null; shared.idx = 0; shared.created = 0; shared.lastDef = null; shared.typesSeen = []; shared.typeQueue = {};
-const GI = {                                                                     // game icons as SVG, so no device has to have the right emoji font
-  target: '<circle cx="12" cy="12" r="10" opacity=".35"/><circle cx="12" cy="12" r="6.5" opacity=".6"/><circle cx="12" cy="12" r="3"/>',
-  bolt: '<path d="M13.5 2 4.5 13.5H11L9.5 22 19.5 9.5H13z"/>',
-  blocks: '<rect x="3" y="15" width="18" height="6" rx="1.5"/><rect x="5" y="8.5" width="14" height="5.5" rx="1.5" opacity=".75"/><rect x="8" y="2.5" width="9" height="5" rx="1.5" opacity=".5"/>',
-  bird: '<ellipse cx="11" cy="13" rx="8" ry="7"/><path d="M18 11l5 2-5 2z" opacity=".7"/><circle cx="14" cy="10.5" r="1.8" fill="#0b0d12"/><path d="M4 12c2-3 5-3 7 0-2 3-5 3-7 0z" opacity=".45"/>',
-  echo: '<rect x="2.5" y="2.5" width="9" height="9" rx="3"/><rect x="12.5" y="2.5" width="9" height="9" rx="3" opacity=".6"/><rect x="2.5" y="12.5" width="9" height="9" rx="3" opacity=".6"/><rect x="12.5" y="12.5" width="9" height="9" rx="3" opacity=".35"/>',
-  count: '<rect x="2.5" y="14" width="5" height="7.5" rx="1.5" opacity=".5"/><rect x="9.5" y="8.5" width="5" height="13" rx="1.5" opacity=".75"/><rect x="16.5" y="2.5" width="5" height="19" rx="1.5"/>',
+const GI = {                                                                     // interface icons as SVG, so no device has to have the right emoji font (a game's own icon: games/icons.js)
   trophy: '<path d="M7 3h10v6a5 5 0 0 1-10 0z"/><path d="M7 5H3.5v2a4 4 0 0 0 4 4M17 5h3.5v2a4 4 0 0 1-4 4" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="10.8" y="13.5" width="2.4" height="4"/><rect x="7" y="17.5" width="10" height="3.5" rx="1"/>',
-  volcano: '<path d="M2 21 9 9h6l7 12z"/><path d="M10 7c-1-2 1-3 0-5M14 7c-1-2 1-3 0-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity=".7"/>',
-  planet: '<circle cx="12" cy="12" r="6.5"/><ellipse cx="12" cy="12" rx="11" ry="3.6" transform="rotate(-20 12 12)" fill="none" stroke="currentColor" stroke-width="1.8" opacity=".75"/>',
-  flask: '<path d="M9 2.5h6v1.8h-1V9l6 10a2 2 0 0 1-1.7 3H5.7A2 2 0 0 1 4 19l6-10V4.3H9z"/>',
-  fish: '<ellipse cx="10.5" cy="12" rx="8" ry="5.5"/><path d="M17 12l6-5v10z" opacity=".75"/><circle cx="7" cy="10.5" r="1.4" fill="#0b0d12"/>',
-  ghost: '<path d="M12 2.5a8 8 0 0 0-8 8v11l2.7-2.2L9.3 21.5 12 19.3l2.7 2.2 2.6-2.2L20 21.5v-11a8 8 0 0 0-8-8z"/><circle cx="9" cy="10.5" r="1.7" fill="#0b0d12"/><circle cx="15" cy="10.5" r="1.7" fill="#0b0d12"/>',
-  target: '<circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="12" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="12" cy="12" r="1.8"/>',
-  note: '<path d="M9 18V5l11-2v13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="3.2"/><circle cx="17.5" cy="16" r="3.2"/>',
-  dropcatch: '<path d="M3 11v9h18v-9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><rect x="9" y="13" width="6" height="5" rx="1"/><rect x="9" y="2.5" width="6" height="6" rx="1" opacity=".75"/>',
-  balloon: '<path d="M12 2.5c4.2 0 7 3.2 7 7.2 0 4.6-3.6 8.3-7 8.3s-7-3.7-7-8.3c0-4 2.8-7.2 7-7.2z"/><path d="M12 18l1.4 1.6h-2.8z"/><path d="M12 19.6q-2 1.6 0 3.4" fill="none" stroke="currentColor" stroke-width="1.4"/><ellipse cx="9.3" cy="7.5" rx="1.3" ry="2" fill="#fff" opacity=".45"/>',
-  copycat: '<path d="M12 2.5A9.5 9.5 0 0 0 2.5 12H8a4 4 0 0 1 4-4z"/><path d="M21.5 12A9.5 9.5 0 0 0 12 2.5V8a4 4 0 0 1 4 4z" opacity=".75"/><path d="M12 21.5A9.5 9.5 0 0 0 21.5 12H16a4 4 0 0 1-4 4z"/><path d="M2.5 12A9.5 9.5 0 0 0 12 21.5V16a4 4 0 0 1-4-4z" opacity=".75"/>',
-  sling: '<path d="M7 22V13l-4-8M7 13l4-8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><rect x="14" y="15" width="7" height="7" rx="1.2"/><rect x="15" y="8" width="5.5" height="6" rx="1.2" opacity=".7"/><circle cx="10" cy="4.5" r="2.4"/>',
-  archery: '<path d="M5 4c9 1 14 6 15 15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M5 4l15 15" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M4 20L19 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M21.5 2.5l-1.6 6-4.4-4.4z"/>',
-  parking: '<rect x="2.5" y="2.5" width="19" height="19" rx="4.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M9.5 18V6.5h3.6a3.6 3.6 0 0 1 0 7.2H9.5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>',
-  match: '<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2" opacity=".7"/><rect x="3" y="13" width="8" height="8" rx="2" opacity=".7"/><rect x="13" y="13" width="8" height="8" rx="2"/>',
-  picture: '<path d="M3 4h8l-1.5 4 2.5 3-2 4 1.5 5H3z"/><path d="M13.5 4H21v16h-7l-1.2-4.5 2-4-2.3-3.2z" opacity=".7"/>',
   flag: '<rect x="4" y="2.5" width="2.4" height="19" rx="1"/><path d="M7 4h13l-2.5 4.5L20 13H7z"/>',
   play: '<path d="M8 4.8v14.4L19.5 12z" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/>',
   up: '<path d="M12 4 3 16h18z"/>', down: '<path d="M12 20 3 8h18z"/>', left: '<path d="M4 12l12-9v18z"/>', right: '<path d="M20 12 8 3v18z"/>'
@@ -121,7 +101,7 @@ export function addSlide(def, ch = null) {                                   // 
       });
       showBest(); const place = places.join(' ');
       if (nb) setTimeout(() => loadBoards(true), 1500);                            // once the new best has reached the server
-      icoEl.innerHTML = gico(nb ? 'trophy' : def.icon); h2.textContent = r.title;
+      icoEl.innerHTML = nb ? gico('trophy') : gameIcon(def); h2.textContent = r.title;
       pEl.textContent = [nb ? 'New best!' : '', place, r.detail || ''].filter(Boolean).join(' '); cta.textContent = 'Tap to play again'; recLabel('Record again');
       ov.classList.remove('hide');      recFinish(S, r, def.pubId && r.score != null ? fmt(r.score) : r.title);   // a recording of this run ends with the result (built-in titles name the score: "12 pipes")
       endButtons(r);
@@ -137,7 +117,7 @@ export function addSlide(def, ch = null) {                                   // 
   S.reset = () => {
     S.halt(); stage.innerHTML = ''; S.doneAt = 0;
     ctx.setScore(metrics[0].lower ? '\u2014' : 0); ctx.setInfo(''); showBest(); if (S.refreshRail) S.refreshRail();
-    icoEl.innerHTML = gico(def.icon); h2.textContent = def.name; pEl.textContent = def.desc; cta.textContent = 'Tap to play'; recLabel('Recorded play');
+    icoEl.innerHTML = gameIcon(def); h2.textContent = def.name; pEl.textContent = def.desc; cta.textContent = 'Tap to play'; recLabel('Recorded play');
     chBtns.textContent = ''; cta.hidden = false;
     if (S.ch) { icoEl.innerHTML = gico('trophy'); pEl.textContent = S.ch.from.username + ' challenged you to beat ' + chFmt(S.ch.score) + '.'; cta.textContent = 'Tap to take it on'; }
     ov.classList.remove('hide');
@@ -385,7 +365,7 @@ addEventListener('keydown', e => {
   if ((k === 'ArrowUp' || k === 'ArrowDown') && !(shared.cur && shared.cur.playing && shared.cur.def.pubId)) e.preventDefault();
   if (k === 'PageDown' || k === 'j') { e.preventDefault(); go(1); }
   else if (k === 'PageUp' || k === 'k') { e.preventDefault(); go(-1); }
-  else if ((k === ' ' || k === 'Enter') && shared.cur && !openSlide && !(e.target.closest && e.target.closest('.nav,.rail,.recplay'))) {
+  else if ((k === ' ' || k === 'Enter') && shared.cur && !openSlide && !(e.target.closest && e.target.closest('.nav,.rail,.recplay,.recmin'))) {
     e.preventDefault(); if (e.repeat) return;
     if (shared.cur.playing) { shared.cur.ctx.onSpace && shared.cur.ctx.onSpace(); } else shared.cur.start();
   }

@@ -21,6 +21,7 @@ button.runwho:hover{background:rgba(0,0,0,.6)}
   padding:10px 12px;border-radius:16px;background:rgba(0,0,0,.5);color:#fff;pointer-events:none}
 .runico{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;background:rgba(255,255,255,.12);flex:none}
 .runico .gi{width:22px;height:22px}
+.runico .gart{width:32px;height:32px}
 .runtxt b{display:block;font-size:15px}
 .runtxt small{font-size:12px;color:rgba(255,255,255,.78)}
 .runnote{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:30px;text-align:center;cursor:default;background:linear-gradient(160deg,#1a1f4d,#0f3a5c)}

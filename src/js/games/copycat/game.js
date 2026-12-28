@@ -8,7 +8,7 @@ export function copycatDef(recIn) {
   const board = [['Mochi', 1], ['NovaFox', .8], ['Kiwi', .66], ['Zed', .52], ['Sprout', .4]].map(([n, k]) => ({ n, s: Math.max(1, Math.round(base * k)) }));
   const fmt = v => v + (v === 1 ? ' round' : ' rounds');
   return {
-    name: rec.name, pubId: rec.id, canvas: true, icon: 'copycat', c1: BG[0], c2: BG[1],
+    name: rec.name, pubId: rec.id, canvas: true, c1: BG[0], c2: BG[1],
     metrics: [{ label: 'Rounds', key: rec.name + '|score', lower: false, fmt, board }], lower: false, fmt, board, key: rec.name + '|score',   // '|score': the server's higher-is-better boards (scores.js)
     desc: 'Watch the colours light up, then tap them back in the same order. One more each round. ' + rec.pads + ' colours, ' + secs(rec.wait) + ' to tap, ' + secs(rec.flash) + ' flashes, ' + secs(rec.gap) + ' apart.'
       + (imgCredits(rec).length ? ' Pictures: ' + imgCredits(rec).join('; ') + '.' : ''),   // searched pictures' credits (author, license)

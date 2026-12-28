@@ -79,7 +79,7 @@ function padPts(a0, a1, R) {
 const HEAD = 'M-.085 -.19A.085 .066 0 1 0 .085 -.19A.085 .066 0 1 0 -.085 -.19ZM-.08 -.21L-.074 -.292L-.022 -.248ZM.08 -.21L.074 -.292L.022 -.248Z';
 const FACE = 'M-.046 -.195a.013 .017 0 1 0 .026 0a.013 .017 0 1 0 -.026 0ZM.02 -.195a.013 .017 0 1 0 .026 0a.013 .017 0 1 0 -.026 0ZM-.011 -.168h.022l-.011 .011Z';
 
-export function copycatSvg(recIn, uid = '', anim = false) {
+export function copycatSvg(recIn, uid = '', anim = false, bare = false) {   // bare: only the board, no background (games/icons.js)
   const r = tidyCopycat({ ...recIn }), id = 'cc' + String(uid).replace(/[^\w-]/g, ''), R = 70, cx = 120, cy = 90;
   const f = v => (+v).toFixed(1), path = pts => 'M' + pts.map(([x, y]) => f(cx + x) + ' ' + f(cy + y)).join('L') + 'Z';
   let pads = '', mask = '', lits = '', clips = '';
@@ -100,12 +100,12 @@ export function copycatSvg(recIn, uid = '', anim = false) {
     `<g transform="translate(${cx} ${cy}) scale(${s})"><path d="${HEAD}" fill="#fff" stroke="#fff" stroke-width=".01" stroke-linejoin="round"/><path d="${FACE}" fill="#1b1446"/></g>` +
     `<text x="${cx}" y="${f(cy + R * .02)}" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="${f(R * .095)}" fill="#fff" letter-spacing=".5">COPY CAT</text>` +
     `<g fill="#11131a">${dots}</g>`;
-  return `<svg viewBox="0 0 240 180" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs>` +
+  return `<svg viewBox="${bare ? '44 14 152 152' : '0 0 240 180'}" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs>` +
     `<linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${BG[0]}"/><stop offset="1" stop-color="${BG[1]}"/></linearGradient>` +
     `<radialGradient id="${id}r" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#3a3f4c"/><stop offset="1" stop-color="#0b0c10"/></radialGradient>` +
     `<radialGradient id="${id}h" cx=".45" cy=".35" r=".7"><stop offset="0" stop-color="#4a505e"/><stop offset="1" stop-color="#16181f"/></radialGradient>` +
     `<radialGradient id="${id}g" gradientUnits="userSpaceOnUse" cx="${cx - R * .35}" cy="${cy - R * .45}" r="${R * 1.3}"><stop offset="0" stop-color="#fff" stop-opacity=".32"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></radialGradient>` +
-    `<mask id="${id}m">${mask}</mask>${clips}</defs><rect width="240" height="180" fill="url(#${id})"/><circle cx="${cx}" cy="${cy}" r="${R * RIM}" fill="url(#${id}r)"/>${pads}` +
+    `<mask id="${id}m">${mask}</mask>${clips}</defs>${bare ? '' : `<rect width="240" height="180" fill="url(#${id})"/>`}<circle cx="${cx}" cy="${cy}" r="${R * RIM}" fill="url(#${id}r)"/>${pads}` +
     `<rect width="240" height="180" fill="url(#${id}g)" mask="url(#${id}m)"/>${lits}${hub}</svg>`;
 }
 // speaker grille holes under the words: a hex grid inside the lower part of the hub

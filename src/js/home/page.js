@@ -1,6 +1,7 @@
 import { shared } from '../store/state.js';
 import { GAMES } from '../games/index.js';
 import { ago, gico, mk } from '../feed.js';
+import { gameIcon } from '../games/icons.js';
 import { store, storeMode, getAccount, logOut } from '../store/store.js';
 import { fetchBoards, getFriends, searchPlayers, addFriend, acceptFriend, removeFriend, isOnlineNow } from '../social.js';
 import { openAccount } from '../account.js';
@@ -22,6 +23,8 @@ import { balloonSvg, speedOf as blSpeed, tidyBalloon } from '../games/balloon/en
 import { noteDropSvg, songOf, speedOf as ndSpeed, tidyNoteDrop } from '../games/notedrop/engine.js';
 import { blockOf as dcBlock, catcherOf as dcCatcher, dropCatchSvg, matOf as dcMat, speedOf as dcSpeed } from '../games/dropcatch/engine.js';
 import { archerySvg, objectOf as arObject, speedOf as arSpeed, tidyArchery } from '../games/archery/engine.js';
+import { bricksSvg, bricksText } from '../games/bricks/engine.js';
+import { speedOf as bkSpeed } from '../games/bricks/logic.js';
 import { parkingSvg } from '../games/parking/engine.js';
 import { carCount as pjCars, tidyParking } from '../games/parking/logic.js';
 import { copycatSvg, secs as ccSecs, tidyCopycat } from '../games/copycat/engine.js';
@@ -34,6 +37,7 @@ export function draftThumb(dr, uid = '') {                                      
   if (dr.mode === 'pictured') return picturedSvg(dr, uid);
   if (dr.mode === 'target') return targetSvg(dr, uid);                           // a Target game: its targets
   if (dr.mode === 'archery') return archerySvg(dr, uid);                         // an Arrow Alley game: its gallery
+  if (dr.mode === 'bricks') return bricksSvg(dr, uid);                           // a Brick Buster game: its wall
   if (dr.mode === 'parking') return parkingSvg(dr, uid);                         // a Parked In puzzle: its car park
   if (dr.mode === 'copycat') return copycatSvg(dr, uid);
   if (dr.mode === 'dropcatch') return dropCatchSvg(dr, uid);                    // a Drop Catch game: its catcher and pile
@@ -80,7 +84,7 @@ export function draftThumb(dr, uid = '') {                                      
   return `<svg viewBox="${x0} ${y0} ${vw} ${vh}" preserveAspectRatio="xMidYMid ${sc || mz ? 'meet' : 'slice'}" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="dk${uid}${dr.id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6ec3ff"/><stop offset="1" stop-color="#e3f6ff"/></linearGradient>${[...used].map(t => `<pattern id="${pid}${t}" patternUnits="userSpaceOnUse" width="${mz ? 40 : 32}" height="${mz ? 40 : 32}"><image href="${matSrc(t)}" width="${mz ? 40 : 32}" height="${mz ? 40 : 32}"/></pattern>`).join('')}</defs>${g}</svg>`;
 }
 // what kind of game a saved record is, for its tile
-export const kindLabel = r => r.mode === 'archery' ? 'Arrow Alley \u00b7 ' + arSpeed(r.speed).name : r.mode === 'parking' ? 'Parked In \u00b7 ' + tidyParking({ ...r }).cols + ' \u00d7 ' + tidyParking({ ...r }).rows : r.mode === 'dropcatch' ? 'Drop Catch \u00b7 ' + dcSpeed(r.speed).name : r.mode === 'notedrop' ? 'Note Drop \u00b7 ' + ndSpeed(r.speed).name : r.mode === 'balloon' ? 'Balloon Pop \u00b7 ' + blSpeed(r.speed).name : r.mode === 'copycat' ? 'Copy Cat \u00b7 ' + tidyCopycat({ ...r }).pads + ' colours' : r.mode === 'sling' ? 'Sling Shot \u00b7 ' + tidySling({ ...r }).shots + (tidySling({ ...r }).shots === 1 ? ' shot' : ' shots') : r.mode === 'target' ? 'Target \u00b7 ' + tgSpeed(r.speed).name : r.mode === 'stack' ? 'Stack \u00b7 ' + speedOf(r.speed).name : r.mode === 'match' ? 'Match \u00b7 ' + tidyMatch({ ...r }).cols + ' \u00d7 ' + tidyMatch({ ...r }).rows : r.mode === 'pictured' ? 'Pictured \u00b7 ' + piecesOf(r.pieces) + ' pieces' : r.mode === 'maze' ? 'Maze' : 'Platformer \u00b7 ' + dirOf(r.mode).name;
+export const kindLabel = r => r.mode === 'bricks' ? 'Brick Buster \u00b7 ' + bkSpeed(r.speed).name : r.mode === 'archery' ? 'Arrow Alley \u00b7 ' + arSpeed(r.speed).name : r.mode === 'parking' ? 'Parked In \u00b7 ' + tidyParking({ ...r }).cols + ' \u00d7 ' + tidyParking({ ...r }).rows : r.mode === 'dropcatch' ? 'Drop Catch \u00b7 ' + dcSpeed(r.speed).name : r.mode === 'notedrop' ? 'Note Drop \u00b7 ' + ndSpeed(r.speed).name : r.mode === 'balloon' ? 'Balloon Pop \u00b7 ' + blSpeed(r.speed).name : r.mode === 'copycat' ? 'Copy Cat \u00b7 ' + tidyCopycat({ ...r }).pads + ' colours' : r.mode === 'sling' ? 'Sling Shot \u00b7 ' + tidySling({ ...r }).shots + (tidySling({ ...r }).shots === 1 ? ' shot' : ' shots') : r.mode === 'target' ? 'Target \u00b7 ' + tgSpeed(r.speed).name : r.mode === 'stack' ? 'Stack \u00b7 ' + speedOf(r.speed).name : r.mode === 'match' ? 'Match \u00b7 ' + tidyMatch({ ...r }).cols + ' \u00d7 ' + tidyMatch({ ...r }).rows : r.mode === 'pictured' ? 'Pictured \u00b7 ' + piecesOf(r.pieces) + ' pieces' : r.mode === 'maze' ? 'Maze' : 'Platformer \u00b7 ' + dirOf(r.mode).name;
 function pubTile(pb) {
   const b = mk('button', 'tile dtile'); b.type = 'button';
   const th = mk('div', 'thumb dthumb'); th.innerHTML = draftThumb(pb, 'p');
@@ -110,7 +114,7 @@ function draftTile(dr) {
   th.prepend(mk('span', 'badge wip', 'In progress'));
   th.appendChild(del);
   const n = dr.level.length;
-  b.append(th, mk('div', 'tt', kindLabel(dr)), mk('div', 'tm', (dr.mode === 'archery' ? tgColour(tidyArchery({ ...dr }).good).name + ', avoid ' + arObject(tidyArchery({ ...dr }).bad0).name.toLowerCase() + (tidyArchery({ ...dr }).objs > 1 ? ' + ' + (tidyArchery({ ...dr }).objs - 1) : '') : dr.mode === 'parking' ? pjCars(tidyParking({ ...dr })) + ' parked' + (dr.par ? ', ' + (+dr.par) + (+dr.par === 1 ? ' move' : ' moves') : '') : dr.mode === 'dropcatch' ? dcMat(dr.mat).name + ' blocks, ' + dcBlock(dr.size).name.toLowerCase() + ', ' + dcCatcher(dr.catcher).name.toLowerCase() + ' catcher' : dr.mode === 'notedrop' ? songOf(dr.song).name + ', ' + tidyNoteDrop({ ...dr }).lanes + ' colours' : dr.mode === 'balloon' ? tgColour(tidyBalloon({ ...dr }).good).name + ', ' + tidyBalloon({ ...dr }).colors + ' colours' : dr.mode === 'copycat' ? ccSecs(tidyCopycat({ ...dr }).wait) + ' to tap, ' + ccSecs(tidyCopycat({ ...dr }).flash) + ' flashes' : dr.mode === 'sling' ? blocksText(dr) : dr.mode === 'target' ? tgColour(tidyTarget({ ...dr }).good).name + ', ' + tidyTarget({ ...dr }).bad + ' wrong' : dr.mode === 'stack' ? widthOf(dr.width).name + ', ' + paletteOf(dr.colors).name.toLowerCase() : dr.mode === 'pictured' ? picOf(dr.pic).name : dr.mode === 'match' ? tidyMatch({ ...dr }).faces + ' faces, ' + FACES.find(f => f.id === tidyMatch({ ...dr }).goal).name.toLowerCase() : n + (n === 1 ? ' object' : ' objects')) + ' \u00b7 ' + ago(dr.updated)));
+  b.append(th, mk('div', 'tt', kindLabel(dr)), mk('div', 'tm', (dr.mode === 'bricks' ? bricksText(dr) + ', ' + (dr.balls > 1 ? +dr.balls + ' balls' : '1 ball') : dr.mode === 'archery' ? tgColour(tidyArchery({ ...dr }).good).name + ', avoid ' + arObject(tidyArchery({ ...dr }).bad0).name.toLowerCase() + (tidyArchery({ ...dr }).objs > 1 ? ' + ' + (tidyArchery({ ...dr }).objs - 1) : '') : dr.mode === 'parking' ? pjCars(tidyParking({ ...dr })) + ' parked' + (dr.par ? ', ' + (+dr.par) + (+dr.par === 1 ? ' move' : ' moves') : '') : dr.mode === 'dropcatch' ? dcMat(dr.mat).name + ' blocks, ' + dcBlock(dr.size).name.toLowerCase() + ', ' + dcCatcher(dr.catcher).name.toLowerCase() + ' catcher' : dr.mode === 'notedrop' ? songOf(dr.song).name + ', ' + tidyNoteDrop({ ...dr }).lanes + ' colours' : dr.mode === 'balloon' ? tgColour(tidyBalloon({ ...dr }).good).name + ', ' + tidyBalloon({ ...dr }).colors + ' colours' : dr.mode === 'copycat' ? ccSecs(tidyCopycat({ ...dr }).wait) + ' to tap, ' + ccSecs(tidyCopycat({ ...dr }).flash) + ' flashes' : dr.mode === 'sling' ? blocksText(dr) : dr.mode === 'target' ? tgColour(tidyTarget({ ...dr }).good).name + ', ' + tidyTarget({ ...dr }).bad + ' wrong' : dr.mode === 'stack' ? widthOf(dr.width).name + ', ' + paletteOf(dr.colors).name.toLowerCase() : dr.mode === 'pictured' ? picOf(dr.pic).name : dr.mode === 'match' ? tidyMatch({ ...dr }).faces + ' faces, ' + FACES.find(f => f.id === tidyMatch({ ...dr }).goal).name.toLowerCase() : n + (n === 1 ? ' object' : ' objects')) + ' \u00b7 ' + ago(dr.updated)));
   b.addEventListener('click', () => show('platformer', dr.mode, false, dr.id));
   return b;
 }
@@ -154,7 +158,7 @@ function scoresSection(played) {
   if (!played.length) sl.appendChild(mk('div', 'sempty', 'Nothing played yet. Hit Start playing to begin.'));
   played.forEach(d => {
     const row = mk('button', 'srow'); row.type = 'button';
-    const th = mk('div', 'sth'); th.innerHTML = gico(d.icon); th.style.background = grad(d);
+    const th = mk('div', 'sth'); th.innerHTML = gameIcon(d); th.style.background = grad(d);
     const nm = mk('div', 'sname'), n = runsOf(d), rk = rankOf(d), right = mk('div', 'sscore');
     nm.append(mk('b', null, d.name), mk('small', null, n + (n === 1 ? ' run' : ' runs')));
     right.append(mk('b', null, bestOf(d) == null ? '\u2014' : fmtScore(d, bestOf(d))),

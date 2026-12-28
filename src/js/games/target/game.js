@@ -9,7 +9,7 @@ export function targetDef(recIn) {
   const board = [['NovaFox', 1], ['Mochi', .82], ['LunaByte', .68], ['Zed', .55], ['Ghosty', .42]].map(([n, k]) => ({ n, s: Math.max(1, Math.round(base * k)) }));
   const fmt = v => v + (v === 1 ? ' hit' : ' hits');
   return {
-    name: rec.name, pubId: rec.id, canvas: true, icon: 'target', c1: BG[0], c2: BG[1],
+    name: rec.name, pubId: rec.id, canvas: true, c1: BG[0], c2: BG[1],
     metrics: [{ label: 'Hits', key: rec.name + '|score', lower: false, fmt, board }], lower: false, fmt, board, key: rec.name + '|score',   // '|score': the server's higher-is-better boards (scores.js)
     desc: 'Tap only ' + aim + '. Tapping a wrong one, or letting a right one get away, is a strike; ' + STRIKES + ' strikes and you\u2019re out. ' + sp.name + ' starting speed, ' + RAMP_TEXT.replace('It gets', 'getting').replace(/\.$/, '') + ', ' + sz.name.toLowerCase() + ' targets.'
       + (imgCredits(rec).length ? ' Pictures: ' + imgCredits(rec).join('; ') + '.' : ''),   // searched pictures' credits (author, license)

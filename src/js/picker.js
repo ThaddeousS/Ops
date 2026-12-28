@@ -14,6 +14,8 @@ import { PRESETS, slingSvg } from './games/sling/engine.js';
 import { parkingSvg } from './games/parking/engine.js';
 import { layoutRec } from './games/parking/logic.js';
 import { archerySvg } from './games/archery/engine.js';
+import { bricksSvg } from './games/bricks/engine.js';
+import { layoutLevel } from './games/bricks/logic.js';
 import { copycatSvg } from './games/copycat/engine.js';
 
 /* -------------------------------------- create page: pick a game type */
@@ -72,6 +74,7 @@ const REFLEXES = [
   { id: 'target', name: 'Target', desc: 'Tap the right targets before they vanish. Wrong ones are a strike.', on: true, svg: () => targetThumb({}, 'pk') },
   { id: 'balloon', name: 'Balloon Pop', desc: 'Pop the right balloons before they float away. Wrong ones are a strike.', on: true, svg: () => balloonSvg({}, 'pk') },
   { id: 'archery', name: 'Arrow Alley', desc: 'Shoot the moving targets with a bow and arrow. Hit the wrong thing and it\u2019s a strike.', on: true, svg: () => archerySvg({}, 'pk') },
+  { id: 'bricks', name: 'Brick Buster', desc: 'Bounce the ball off your paddle to smash a wall of bricks. Don\u2019t let it fall.', on: true, svg: () => bricksSvg({ level: layoutLevel('rainbow', 'medium') }, 'pk') },
   { id: 'dropcatch', name: 'Drop Catch', desc: 'Catch the falling blocks in your box and pile them up without the pile toppling.', on: true, svg: () => dropCatchSvg({}, 'pk') },
   { id: 'notedrop', name: 'Note Drop', desc: 'Tap the falling notes on their coloured keys to play a song.', on: true, svg: () => noteDropSvg({}, 'pk') }
 ];

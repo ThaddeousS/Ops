@@ -8,7 +8,7 @@ export function noteDropDef(recIn) {
   const board = [['NovaFox', .92], ['Mochi', .8], ['LunaByte', .66], ['Zed', .52], ['Ghosty', .4]].map(([n, k]) => ({ n, s: Math.max(10, Math.round(top * k * hard / 10) * 10) }));
   const fmt = v => v + (v === 1 ? ' pt' : ' pts');
   return {
-    name: rec.name, pubId: rec.id, canvas: true, icon: 'note', c1: BG[0], c2: BG[1],
+    name: rec.name, pubId: rec.id, canvas: true, c1: BG[0], c2: BG[1],
     metrics: [{ label: 'Points', key: rec.name + '|score', lower: false, fmt, board }], lower: false, fmt, board, key: rec.name + '|score',   // '|score': the server's higher-is-better boards (scores.js)
     desc: 'Play ' + song.name + ': tap each note as it reaches the circle above its key. Perfect taps and streaks score more. ' + sp.name + ' notes, ' + rec.lanes + ' colours, ' + song.notes.length + ' notes.'
       + (imgCredits(rec).length ? ' Pictures: ' + imgCredits(rec).join('; ') + '.' : ''),   // searched pictures' credits (author, license)

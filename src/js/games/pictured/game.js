@@ -7,7 +7,7 @@ export function picturedDef(rec) {
   const board = [['NovaFox', 1], ['Mochi', 1.15], ['LunaByte', 1.3], ['Zed', 1.5], ['Ghosty', 1.75]].map(([nm, k]) => ({ n: nm, s: +(base * k).toFixed(2) }));
   const fmt = v => v.toFixed(2) + 's';
   return {
-    name: rec.name, pubId: rec.id, canvas: true, icon: 'picture', c1: '#1d1640', c2: '#7b3fa0',
+    name: rec.name, pubId: rec.id, canvas: true, c1: '#1d1640', c2: '#7b3fa0',
     metrics: [{ label: 'Time', lower: true, fmt, board }], lower: true, fmt, board,
     desc: 'Watch ' + (picOf(rec.pic).web ? 'the picture' : 'the ' + picOf(rec.pic).name.toLowerCase() + ' picture') + ' break into ' + n + ' pieces, then drag them back into place.'
       + (picOf(rec.pic).web && typeof rec.picBy === 'string' && rec.picBy ? ' Picture: ' + rec.picBy + '.' : ''),   // a web picture's credit (author, license)

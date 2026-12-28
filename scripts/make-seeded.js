@@ -259,6 +259,18 @@ function archeries(start) {
     return { ...r, id, by: makersA[k], updated: Date.UTC(2026, 11, 28, 18) + k * 3600e3, level: [], player: {}, music: trackFor(id) };
   });
 }
+// Brick Buster (src/js/games/bricks/logic.js, loaded here: its ready-made walls), added 2026-12-28 after Arrow Alley, the
+// same way: a different wall, brick size and number of balls each; the one-colour wall is a gallery picture to smash.
+const BRICKS = require('../src/js/games/bricks/logic.js');
+function bricks(start) {
+  const makersB = lshuffle(MAKERS), speeds = lshuffle(['slow', 'normal', 'fast']);
+  return [['Rainbow Wrecker', 'rainbow', 'medium', 1], ['Picture Smash', 'wall', 'small', 2], ['Tower Trouble', 'towers', 'small', 3]].map(([name, layout, brick, balls], k) => {
+    const id = 'seed' + String(start + k + 1).padStart(2, '0'), col = lpick(BRICKS.COL_IDS);
+    const r = { mode: 'bricks', name, brick, paddle: lpick(['narrow', 'medium', 'wide']), speed: speeds[k], balls, col, useImgs: layout === 'wall' };
+    if (r.useImgs) r['img' + BRICKS.COL_IDS.indexOf(col)] = lpick(PICS);
+    return { ...r, id, by: makersB[k], updated: Date.UTC(2026, 11, 28, 21) + k * 3600e3, level: BRICKS.layoutLevel(layout, brick, col), player: {}, music: trackFor(id) };
+  });
+}
 function levels(start) {
   const list = [];
   VARIANTS.forEach(v => { for (let k = 0; k < PER_KIND; k++) list.push(v === 'maze' ? maze() : platformer(v)); });
@@ -298,6 +310,7 @@ out.push(...noteDrops(all.length + VARIANTS.length * PER_KIND + PER_KIND));
 out.push(...dropCatches(all.length + VARIANTS.length * PER_KIND + PER_KIND * 2));
 out.push(...parkings(all.length + VARIANTS.length * PER_KIND + PER_KIND * 3));
 out.push(...archeries(all.length + VARIANTS.length * PER_KIND + PER_KIND * 4));
+out.push(...bricks(all.length + VARIANTS.length * PER_KIND + PER_KIND * 5));
 fs.writeFileSync(OUT, JSON.stringify(out, null, 1) + '\n');
 console.log(out.length + ' games written to ' + path.relative(ROOT, OUT));
 out.forEach(r => console.log('  ' + r.id + '  ' + (r.mode + (r.scroll === 'auto' ? '-auto' : '')).padEnd(12) + r.name.padEnd(18) + 'by ' + r.by.padEnd(10) + r.music.padEnd(11) + (r.useImgs ? '  (pictures)' : '')));

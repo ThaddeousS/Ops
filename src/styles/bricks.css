@@ -1,0 +1,8 @@
+/* Brick Buster creator (bricks/creator.js; the rest is the Sling Shot and Target creators'): the preview is the wall editor */
+.bkview .pxprev{background:#1b1446}
+.bkview .pxplay{background:#0a0c1d}
+/* touch-action: a drag over the spots paints instead of scrolling the page */
+.bkgrid{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.bkgrid rect[data-c]{cursor:pointer}
+@media (hover:hover){.bkgrid rect[data-c]:hover{stroke:#fff;stroke-dasharray:none}}
+.bkic svg{display:block;width:100%;height:100%}

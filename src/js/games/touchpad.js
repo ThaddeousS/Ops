@@ -9,6 +9,14 @@ const ARROW = '<svg viewBox="0 0 24 24"><path d="M12 6l7 9H5z"/></svg>';   // a 
 
 export const touchScreen = () => matchMedia('(hover:none)').matches;
 
+// The controls' sizes for a game area of w x h px: u is the jump button's width and the pad's height (the pad is 1.9 u
+// wide, a maze's d-pad 1.65 u), m the margin. Side by side they take 2.9 u, so u is held to where at least .8 u of the
+// width stays free between them, and to a fifth of the height; big screens get slightly bigger ones.
+export function padSize(w, h, maze) {
+  const m = Math.round(Math.max(8, Math.min(18, w * .045, h * .035))), most = Math.max(92, Math.min(116, Math.min(w, h) * .14));
+  return { m, u: Math.round(Math.max(40, Math.min(most, h * .2, (w - 2 * m) / (maze ? 2.6 : 3.7)))) };
+}
+
 export function addTouchPad(s) {
   s.pad = { l: false, r: false, u: false, d: false };
   const host = s.game.canvas.parentElement; if (!host) return null;
@@ -20,6 +28,12 @@ export function addTouchPad(s) {
   const jump = maze ? null : mk('tjump', '<svg viewBox="0 0 24 24"><path d="M12 5l7 9h-4v5H9v-5H5z"/></svg><span>Jump</span>');
   const els = [pad, jump].filter(Boolean);
   els.forEach(e => { e.hidden = true; e.setAttribute('aria-hidden', 'true'); host.appendChild(e); });
+  const fit = () => {                                                           // to the game area, not the window: a feed card is narrower than a phone held sideways
+    const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return;
+    const { u, m } = padSize(w, h, maze);
+    els.forEach(e => { e.style.setProperty('--tp', u + 'px'); e.style.setProperty('--tj', u + 'px'); e.style.setProperty('--tm', m + 'px'); });
+  };
+  const ro = new ResizeObserver(fit); ro.observe(host); fit();
   const card = host.closest('.card');                                           // in the feed: the like / comment rail sits where the pad goes
 
   // the pad follows one finger, so sliding across it switches direction. Platformer: the half under the finger.
@@ -55,9 +69,9 @@ export function addTouchPad(s) {
     if (on === shown) return; shown = on;
     els.forEach(e => { e.hidden = !on; });
     if (!on) { padId = null; show(false, false, false, false); lift(); }
-    if (card) { card.classList.toggle('padplay', on); card.classList.toggle('padjump', on && !!jump); }   // padjump: the recording's camera circle moves out of the Jump button's way
+    if (card) { card.classList.toggle('padplay', on); }
   };
-  s.game.events.once('destroy', () => { els.forEach(e => e.remove()); if (card) card.classList.remove('padplay', 'padjump'); });
+  s.game.events.once('destroy', () => { ro.disconnect(); els.forEach(e => e.remove()); if (card) card.classList.remove('padplay'); });
   sync();
   return sync;
 }

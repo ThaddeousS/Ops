@@ -3,7 +3,8 @@
 // The server only shows a profile to that player's friends (and to themselves).
 import { shared } from '../store/state.js';
 import { GAMES } from '../games/index.js';
-import { ago, gico, mk } from '../feed.js';
+import { ago, mk } from '../feed.js';
+import { gameIcon } from '../games/icons.js';
 import { getProfile, isOnlineNow } from '../social.js';
 import { avatar, fmtScore, grad, home, section } from './helpers.js';
 import { draftThumb, kindLabel } from './page.js';
@@ -39,7 +40,7 @@ function scoresList(p) {                            // their bests on the feed's
   played.forEach(d => {
     const s = p.scores[d.key || d.name], n = p.runs[d.name] || 0;
     const row = mk('button', 'srow'); row.type = 'button';
-    const th = mk('div', 'sth'); th.innerHTML = gico(d.icon); th.style.background = grad(d);
+    const th = mk('div', 'sth'); th.innerHTML = gameIcon(d); th.style.background = grad(d);
     const nm = mk('div', 'sname'), right = mk('div', 'sscore');
     nm.append(mk('b', null, d.name), mk('small', null, n + (n === 1 ? ' run' : ' runs')));
     right.append(mk('b', null, s ? fmtScore(d, s.value) : '\u2014'), mk('small', s && s.rank <= 5 ? 'top' : '', s ? rankText(s.rank) : 'No score yet'));

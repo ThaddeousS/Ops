@@ -9,7 +9,7 @@ export function slingDef(recIn) {
   const board = [['Zed', .9], ['NovaFox', .78], ['Mochi', .64], ['Quark', .5], ['Ghosty', .36]].map(([nm, k]) => ({ n: nm, s: Math.max(50, Math.round(best * k / 50) * 50) }));
   const fmt = v => v + (v === 1 ? ' point' : ' points');
   return {
-    name: rec.name, pubId: rec.id, canvas: true, icon: 'sling', c1: BG[0], c2: BG[1],
+    name: rec.name, pubId: rec.id, canvas: true, c1: BG[0], c2: BG[1],
     metrics: [{ label: 'Points', key: rec.name + '|score', lower: false, fmt, board }], lower: false, fmt, board, key: rec.name + '|score',   // '|score': the server's higher-is-better boards (scores.js)
     desc: 'Pull back the slingshot and knock all ' + blocksText(rec) + ' off the platform in ' + rec.shots + (rec.shots === 1 ? ' shot' : ' shots')
       + (rec.dist !== 'close' ? ' from ' + (rec.dist === 'far' ? 'far' : 'a way') + ' away' : '') + '. Points a block: ' + ptsText() + '; ' + SHOT_BONUS + ' for each shot left over.',

@@ -8,7 +8,7 @@ export function matchDef(recIn) {
   const board = [['NovaFox', 1], ['Mochi', 1.15], ['LunaByte', 1.3], ['Zed', 1.5], ['Ghosty', 1.75]].map(([nm, k]) => ({ n: nm, s: +(base * k).toFixed(2) }));
   const fmt = v => v.toFixed(2) + 's';
   return {
-    name: rec.name, pubId: rec.id, canvas: true, icon: 'match', c1: '#14183a', c2: '#2d4fa8',
+    name: rec.name, pubId: rec.id, canvas: true, c1: '#14183a', c2: '#2d4fa8',
     metrics: [{ label: 'Time', lower: true, fmt, board }], lower: true, fmt, board,
     desc: 'Tap the squares of a ' + rec.cols + ' \u00d7 ' + rec.rows + ' board to make ' + aim + '. Each square has ' + rec.faces + ' faces.'
       + (imgCredits(rec).length ? ' Pictures: ' + imgCredits(rec).join('; ') + '.' : ''),   // searched pictures' credits (author, license)

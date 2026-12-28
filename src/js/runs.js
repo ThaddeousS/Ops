@@ -3,7 +3,8 @@
 // A video is fetched when its slide comes into view (and the next one ahead of time); ones far behind are let go.
 import { shared } from './store/state.js';
 import { GAMES } from './games/index.js';
-import { ago, gico, mk } from './feed.js';
+import { ago, mk } from './feed.js';
+import { gameIcon } from './games/icons.js';
 import { apiBlob, api, getAccount } from './store/store.js';
 import { reportRun } from './recorder.js';
 import { isOnlineNow } from './social.js';
@@ -91,7 +92,7 @@ function addSlide(rec) {
     });
     top.appendChild(flag);
   }
-  const bottom = mk('div', 'runinfo'), th = mk('div', 'runico'); th.innerHTML = gico((gameOf(rec.game) || {}).icon || 'flag');
+  const bottom = mk('div', 'runinfo'), th = mk('div', 'runico'); th.innerHTML = gameIcon(gameOf(rec.game));
   const txt = mk('div', 'runtxt'); txt.append(mk('b', null, rec.game), mk('small', null, [rec.score, clock(rec.duration), ago(rec.created)].filter(Boolean).join(' \u00b7 ')));
   bottom.append(th, txt);
   card.append(v, status, paused, sound, top, bottom);

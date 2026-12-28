@@ -9,7 +9,7 @@ export function parkingDef(recIn) {
   const board = [['Mochi', 1], ['NovaFox', 1.2], ['Zed', 1.45], ['LunaByte', 1.7], ['Ghosty', 2.1]].map(([nm, k]) => ({ n: nm, s: +(base * k).toFixed(2) }));
   const fmt = v => v.toFixed(2) + 's';
   return {
-    name: rec.name, pubId: rec.id, canvas: true, icon: 'parking', c1: BG[0], c2: BG[1],
+    name: rec.name, pubId: rec.id, canvas: true, c1: BG[0], c2: BG[1],
     metrics: [{ label: 'Time', lower: true, fmt, board }], lower: true, fmt, board,
     desc: 'The red car is parked in. Slide the ' + n + (n === 1 ? ' parked car' : ' parked cars') + ' to clear a way to the exit, and it drives out by itself.' + (rec.par ? ' Can be done in ' + movesTxt(rec.par) + '.' : ''),
     make(ctx) {

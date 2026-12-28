@@ -1,7 +1,7 @@
 /* The games feed (feed.js): the swipe feed, each game card, its HUD and start / end overlay, and the desktop arrows */
 .feed{position:fixed;inset:0;overflow-y:scroll;scroll-snap-type:y mandatory;overscroll-behavior:contain;scrollbar-width:none}
 .feed::-webkit-scrollbar{display:none}
-.slide{height:100dvh;scroll-snap-align:start;scroll-snap-stop:always;display:grid;place-items:center}
+.slide{position:relative;height:100dvh;scroll-snap-align:start;scroll-snap-stop:always;display:grid;place-items:center}
 
 .card{position:relative;width:var(--cw);height:var(--ch);border-radius:calc(var(--pad) * .7);overflow:hidden;
   background:linear-gradient(160deg,var(--g1),var(--g2));box-shadow:0 20px 60px rgba(0,0,0,.45);
@@ -24,6 +24,7 @@
   cursor:pointer;transition:opacity .18s}
 .overlay.hide{opacity:0;pointer-events:none}
 .ico{font-size:64px;line-height:1}
+.ico .gart{width:clamp(56px,17vh,120px);height:clamp(56px,17vh,120px);filter:drop-shadow(0 6px 12px rgba(0,0,0,.4))}   /* the game's own art (games/icons.js) */
 .overlay h2{margin:0;font-size:30px}
 .overlay p{margin:0;color:var(--mute);max-width:26ch;font-size:15px;line-height:1.4}
 .cta{margin-top:14px;padding:13px 28px;border-radius:999px;background:#ffd23f;color:#1b1500;font-weight:800;font-size:16px}

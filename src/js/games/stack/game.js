@@ -9,7 +9,7 @@ export function stackDef(recIn) {
   const board = [['Quark', 1], ['LunaByte', .82], ['Zed', .68], ['PixelPete', .56], ['Ghosty', .44]].map(([n, k]) => ({ n, s: Math.max(1, Math.round(base * k)) }));
   const fmt = v => v + (v === 1 ? ' floor' : ' floors');
   return {
-    name: rec.name, pubId: rec.id, canvas: true, icon: 'blocks', c1: BG[0], c2: BG[1],
+    name: rec.name, pubId: rec.id, canvas: true, c1: BG[0], c2: BG[1],
     metrics: [{ label: 'Floors', key: rec.name + '|score', lower: false, fmt, board }], lower: false, fmt, board, key: rec.name + '|score',   // '|score': the server's higher-is-better boards (scores.js)
     desc: 'Tap to drop the sliding block. Overhang gets sliced off. ' + sp.name + ' starting speed, ' + RAMP_TEXT.replace('It gets', 'getting').replace(/\.$/, '') + ', ' + wd.name.toLowerCase() + ' blocks, ' + paletteOf(rec.colors).name.toLowerCase() + ' colours.'
       + (imgCredits(rec).length ? ' Pictures: ' + imgCredits(rec).join('; ') + '.' : ''),   // searched pictures' credits (author, license)

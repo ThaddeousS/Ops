@@ -11573,5 +11573,861 @@
   "level": [],
   "player": {},
   "music": "sunny_hop"
+ },
+ {
+  "mode": "bricks",
+  "name": "Rainbow Wrecker",
+  "brick": "medium",
+  "paddle": "narrow",
+  "speed": "fast",
+  "balls": 1,
+  "col": "blue",
+  "useImgs": false,
+  "id": "seed80",
+  "by": "Nimbus",
+  "updated": 1798491600000,
+  "level": [
+   {
+    "kind": "brick",
+    "c": 0,
+    "r": 0,
+    "col": "red"
+   },
+   {
+    "kind": "brick",
+    "c": 1,
+    "r": 0,
+    "col": "red"
+   },
+   {
+    "kind": "brick",
+    "c": 2,
+    "r": 0,
+    "col": "red"
+   },
+   {
+    "kind": "brick",
+    "c": 3,
+    "r": 0,
+    "col": "red"
+   },
+   {
+    "kind": "brick",
+    "c": 4,
+    "r": 0,
+    "col": "red"
+   },
+   {
+    "kind": "brick",
+    "c": 5,
+    "r": 0,
+    "col": "red"
+   },
+   {
+    "kind": "brick",
+    "c": 6,
+    "r": 0,
+    "col": "red"
+   },
+   {
+    "kind": "brick",
+    "c": 0,
+    "r": 1,
+    "col": "orange"
+   },
+   {
+    "kind": "brick",
+    "c": 1,
+    "r": 1,
+    "col": "orange"
+   },
+   {
+    "kind": "brick",
+    "c": 2,
+    "r": 1,
+    "col": "orange"
+   },
+   {
+    "kind": "brick",
+    "c": 3,
+    "r": 1,
+    "col": "orange"
+   },
+   {
+    "kind": "brick",
+    "c": 4,
+    "r": 1,
+    "col": "orange"
+   },
+   {
+    "kind": "brick",
+    "c": 5,
+    "r": 1,
+    "col": "orange"
+   },
+   {
+    "kind": "brick",
+    "c": 6,
+    "r": 1,
+    "col": "orange"
+   },
+   {
+    "kind": "brick",
+    "c": 0,
+    "r": 2,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 1,
+    "r": 2,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 2,
+    "r": 2,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 3,
+    "r": 2,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 4,
+    "r": 2,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 5,
+    "r": 2,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 6,
+    "r": 2,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 0,
+    "r": 3,
+    "col": "green"
+   },
+   {
+    "kind": "brick",
+    "c": 1,
+    "r": 3,
+    "col": "green"
+   },
+   {
+    "kind": "brick",
+    "c": 2,
+    "r": 3,
+    "col": "green"
+   },
+   {
+    "kind": "brick",
+    "c": 3,
+    "r": 3,
+    "col": "green"
+   },
+   {
+    "kind": "brick",
+    "c": 4,
+    "r": 3,
+    "col": "green"
+   },
+   {
+    "kind": "brick",
+    "c": 5,
+    "r": 3,
+    "col": "green"
+   },
+   {
+    "kind": "brick",
+    "c": 6,
+    "r": 3,
+    "col": "green"
+   },
+   {
+    "kind": "brick",
+    "c": 0,
+    "r": 4,
+    "col": "teal"
+   },
+   {
+    "kind": "brick",
+    "c": 1,
+    "r": 4,
+    "col": "teal"
+   },
+   {
+    "kind": "brick",
+    "c": 2,
+    "r": 4,
+    "col": "teal"
+   },
+   {
+    "kind": "brick",
+    "c": 3,
+    "r": 4,
+    "col": "teal"
+   },
+   {
+    "kind": "brick",
+    "c": 4,
+    "r": 4,
+    "col": "teal"
+   },
+   {
+    "kind": "brick",
+    "c": 5,
+    "r": 4,
+    "col": "teal"
+   },
+   {
+    "kind": "brick",
+    "c": 6,
+    "r": 4,
+    "col": "teal"
+   }
+  ],
+  "player": {},
+  "music": "sunny_hop"
+ },
+ {
+  "mode": "bricks",
+  "name": "Picture Smash",
+  "brick": "small",
+  "paddle": "narrow",
+  "speed": "slow",
+  "balls": 2,
+  "col": "yellow",
+  "useImgs": true,
+  "img2": "jungle",
+  "id": "seed81",
+  "by": "Marble",
+  "updated": 1798495200000,
+  "level": [
+   {
+    "kind": "brick",
+    "c": 0,
+    "r": 0,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 1,
+    "r": 0,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 2,
+    "r": 0,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 3,
+    "r": 0,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 4,
+    "r": 0,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 5,
+    "r": 0,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 6,
+    "r": 0,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 7,
+    "r": 0,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 8,
+    "r": 0,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 0,
+    "r": 1,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 1,
+    "r": 1,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 2,
+    "r": 1,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 3,
+    "r": 1,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 4,
+    "r": 1,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 5,
+    "r": 1,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 6,
+    "r": 1,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 7,
+    "r": 1,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 8,
+    "r": 1,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 0,
+    "r": 2,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 1,
+    "r": 2,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 2,
+    "r": 2,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 3,
+    "r": 2,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 4,
+    "r": 2,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 5,
+    "r": 2,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 6,
+    "r": 2,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 7,
+    "r": 2,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 8,
+    "r": 2,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 0,
+    "r": 3,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 1,
+    "r": 3,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 2,
+    "r": 3,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 3,
+    "r": 3,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 4,
+    "r": 3,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 5,
+    "r": 3,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 6,
+    "r": 3,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 7,
+    "r": 3,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 8,
+    "r": 3,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 0,
+    "r": 4,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 1,
+    "r": 4,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 2,
+    "r": 4,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 3,
+    "r": 4,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 4,
+    "r": 4,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 5,
+    "r": 4,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 6,
+    "r": 4,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 7,
+    "r": 4,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 8,
+    "r": 4,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 0,
+    "r": 5,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 1,
+    "r": 5,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 2,
+    "r": 5,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 3,
+    "r": 5,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 4,
+    "r": 5,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 5,
+    "r": 5,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 6,
+    "r": 5,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 7,
+    "r": 5,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 8,
+    "r": 5,
+    "col": "yellow"
+   }
+  ],
+  "player": {},
+  "music": "turbo_tap"
+ },
+ {
+  "mode": "bricks",
+  "name": "Tower Trouble",
+  "brick": "small",
+  "paddle": "narrow",
+  "speed": "normal",
+  "balls": 3,
+  "col": "red",
+  "useImgs": false,
+  "id": "seed82",
+  "by": "Kiwi",
+  "updated": 1798498800000,
+  "level": [
+   {
+    "kind": "brick",
+    "c": 0,
+    "r": 0,
+    "col": "red"
+   },
+   {
+    "kind": "brick",
+    "c": 2,
+    "r": 0,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 4,
+    "r": 0,
+    "col": "teal"
+   },
+   {
+    "kind": "brick",
+    "c": 6,
+    "r": 0,
+    "col": "purple"
+   },
+   {
+    "kind": "brick",
+    "c": 8,
+    "r": 0,
+    "col": "red"
+   },
+   {
+    "kind": "brick",
+    "c": 0,
+    "r": 1,
+    "col": "red"
+   },
+   {
+    "kind": "brick",
+    "c": 2,
+    "r": 1,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 4,
+    "r": 1,
+    "col": "teal"
+   },
+   {
+    "kind": "brick",
+    "c": 6,
+    "r": 1,
+    "col": "purple"
+   },
+   {
+    "kind": "brick",
+    "c": 8,
+    "r": 1,
+    "col": "red"
+   },
+   {
+    "kind": "brick",
+    "c": 0,
+    "r": 2,
+    "col": "red"
+   },
+   {
+    "kind": "brick",
+    "c": 2,
+    "r": 2,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 4,
+    "r": 2,
+    "col": "teal"
+   },
+   {
+    "kind": "brick",
+    "c": 6,
+    "r": 2,
+    "col": "purple"
+   },
+   {
+    "kind": "brick",
+    "c": 8,
+    "r": 2,
+    "col": "red"
+   },
+   {
+    "kind": "brick",
+    "c": 0,
+    "r": 3,
+    "col": "red"
+   },
+   {
+    "kind": "brick",
+    "c": 2,
+    "r": 3,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 4,
+    "r": 3,
+    "col": "teal"
+   },
+   {
+    "kind": "brick",
+    "c": 6,
+    "r": 3,
+    "col": "purple"
+   },
+   {
+    "kind": "brick",
+    "c": 8,
+    "r": 3,
+    "col": "red"
+   },
+   {
+    "kind": "brick",
+    "c": 0,
+    "r": 4,
+    "col": "red"
+   },
+   {
+    "kind": "brick",
+    "c": 2,
+    "r": 4,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 4,
+    "r": 4,
+    "col": "teal"
+   },
+   {
+    "kind": "brick",
+    "c": 6,
+    "r": 4,
+    "col": "purple"
+   },
+   {
+    "kind": "brick",
+    "c": 8,
+    "r": 4,
+    "col": "red"
+   },
+   {
+    "kind": "brick",
+    "c": 0,
+    "r": 5,
+    "col": "red"
+   },
+   {
+    "kind": "brick",
+    "c": 2,
+    "r": 5,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 4,
+    "r": 5,
+    "col": "teal"
+   },
+   {
+    "kind": "brick",
+    "c": 6,
+    "r": 5,
+    "col": "purple"
+   },
+   {
+    "kind": "brick",
+    "c": 8,
+    "r": 5,
+    "col": "red"
+   },
+   {
+    "kind": "brick",
+    "c": 0,
+    "r": 6,
+    "col": "red"
+   },
+   {
+    "kind": "brick",
+    "c": 2,
+    "r": 6,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 4,
+    "r": 6,
+    "col": "teal"
+   },
+   {
+    "kind": "brick",
+    "c": 6,
+    "r": 6,
+    "col": "purple"
+   },
+   {
+    "kind": "brick",
+    "c": 8,
+    "r": 6,
+    "col": "red"
+   },
+   {
+    "kind": "brick",
+    "c": 0,
+    "r": 7,
+    "col": "red"
+   },
+   {
+    "kind": "brick",
+    "c": 2,
+    "r": 7,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 4,
+    "r": 7,
+    "col": "teal"
+   },
+   {
+    "kind": "brick",
+    "c": 6,
+    "r": 7,
+    "col": "purple"
+   },
+   {
+    "kind": "brick",
+    "c": 8,
+    "r": 7,
+    "col": "red"
+   },
+   {
+    "kind": "brick",
+    "c": 0,
+    "r": 8,
+    "col": "red"
+   },
+   {
+    "kind": "brick",
+    "c": 2,
+    "r": 8,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "c": 4,
+    "r": 8,
+    "col": "teal"
+   },
+   {
+    "kind": "brick",
+    "c": 6,
+    "r": 8,
+    "col": "purple"
+   },
+   {
+    "kind": "brick",
+    "c": 8,
+    "r": 8,
+    "col": "red"
+   }
+  ],
+  "player": {},
+  "music": "puzzle_pop"
  }
 ]

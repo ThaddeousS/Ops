@@ -10,7 +10,7 @@ export function dropCatchDef(recIn) {
   const board = [['NovaFox', 1], ['Mochi', .82], ['LunaByte', .68], ['Zed', .55], ['Ghosty', .42]].map(([n, k]) => ({ n, s: Math.max(1, Math.round(base * k)) }));
   const fmt = v => v + (v === 1 ? ' block' : ' blocks');
   return {
-    name: rec.name, pubId: rec.id, canvas: true, icon: 'dropcatch', c1: BG[0], c2: BG[1],
+    name: rec.name, pubId: rec.id, canvas: true, c1: BG[0], c2: BG[1],
     metrics: [{ label: 'Blocks', key: rec.name + '|score', lower: false, fmt, board }], lower: false, fmt, board, key: rec.name + '|score',   // '|score': the server's higher-is-better boards (scores.js)
     desc: 'Catch the falling ' + m.name.toLowerCase() + ' blocks in your box and pile them up. Drag it left and right, but carefully: once a block falls out of the bottom, it\u2019s over, and the blocks still on the pile are your score. ' + sp.name + ' starting speed, ' + RAMP_TEXT.replace('It gets', 'getting').replace(/\.$/, '') + ', ' + bk.name.toLowerCase() + ' blocks, a ' + ck.name.toLowerCase() + ' catcher.'
       + (imgCredits(rec).length ? ' Pictures: ' + imgCredits(rec).join('; ') + '.' : ''),   // searched pictures' credits (author, license)

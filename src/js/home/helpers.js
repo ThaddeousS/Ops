@@ -1,5 +1,6 @@
 import { shared } from '../store/state.js';
-import { gico, mk } from '../feed.js';
+import { mk } from '../feed.js';
+import { gameIcon } from '../games/icons.js';
 import { store, storeMode } from '../store/store.js';
 import { cachedBoard } from '../social.js';
 import { show } from '../view.js';
@@ -19,7 +20,7 @@ export function rankOf(d) {                       // sample scores win ties, sam
 }
 export function tile(d) {
   const b = mk('button', 'tile'); b.type = 'button';
-  const th = mk('div', 'thumb'); th.innerHTML = gico(d.icon); th.style.background = grad(d);
+  const th = mk('div', 'thumb'); th.innerHTML = gameIcon(d); th.style.background = grad(d);
   if (!hasPlayed(d)) th.prepend(mk('span', 'badge', 'NEW'));
   b.append(th, mk('div', 'tt', d.name), mk('div', 'tm', bestOf(d) != null ? 'Best ' + fmtScore(d, bestOf(d)) : 'Not played yet'));
   b.addEventListener('click', () => show('feed', d));
@@ -37,14 +38,14 @@ const friendOf = n => FRIENDS.find(f => f.n === n);
 export const avatar = (f, cls) => { const a = mk('div', cls, f.n[0]); a.style.background = f.c; return a; };
 export function friendTile(d, f, score) {                 // a real game, with a friend's score on it
   const b = mk('button', 'tile'); b.type = 'button';
-  const th = mk('div', 'thumb'); th.innerHTML = gico(d.icon); th.style.background = grad(d); th.appendChild(avatar(f, 'tav'));
+  const th = mk('div', 'thumb'); th.innerHTML = gameIcon(d); th.style.background = grad(d); th.appendChild(avatar(f, 'tav'));
   b.append(th, mk('div', 'tt', d.name), mk('div', 'tm', f.n + ' \u00b7 ' + fmtScore(d, score)));
   b.addEventListener('click', () => show('feed', d));
   return b;
 }
 export function madeTile(g) {                             // a game a sample friend made (a seeded game): plays it in the feed
   const b = mk('button', 'tile'); b.type = 'button';
-  const th = mk('div', 'thumb'); th.innerHTML = gico(g.icon); th.style.background = `linear-gradient(160deg,${g.c1},${g.c2})`;
+  const th = mk('div', 'thumb'); th.innerHTML = gameIcon(g); th.style.background = `linear-gradient(160deg,${g.c1},${g.c2})`;
   th.appendChild(avatar(friendOf(g.by), 'tav'));
   b.append(th, mk('div', 'tt', g.name), mk('div', 'tm', 'by ' + g.by));
   b.addEventListener('click', () => show('feed', g));

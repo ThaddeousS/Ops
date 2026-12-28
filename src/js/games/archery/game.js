@@ -10,7 +10,7 @@ export function archeryDef(recIn) {
   const fmt = v => v + ' pts', names = Array.from({ length: rec.objs }, (_, k) => objectOf(rec['bad' + k]).name.toLowerCase());
   const avoid = rec.useImgs ? 'anything else' : names.length > 1 ? names.slice(0, -1).join(', ') + ' or ' + names[names.length - 1] : names[0];
   return {
-    name: rec.name, pubId: rec.id, canvas: true, icon: 'archery', c1: BG[0], c2: BG[1],
+    name: rec.name, pubId: rec.id, canvas: true, c1: BG[0], c2: BG[1],
     metrics: [{ label: 'Points', key: rec.name + '|score', lower: false, fmt, board }], lower: false, fmt, board, key: rec.name + '|score',   // '|score': the server's higher-is-better boards (scores.js)
     desc: TIME_MS / 1000 + ' seconds on the clock. Shoot only ' + aim + ': ' + TRACKS.map(t => t.pts).join(', ') + ' points from the bottom track up, ' + (BULL === 2 ? 'double' : BULL + ' times') + ' for a bullseye. ' + mixOf(rec.mix).name + ' difficulty. Hitting ' + (rec.useImgs ? '' : 'a ') + avoid + ', or ' + IDLE_MS / 1000 + ' seconds without a hit, is a strike; ' + STRIKES + ' and you\u2019re out. A wrong hit also loses that track\u2019s points. ' + RAMP_TEXT
       + (imgCredits(rec).length ? ' Pictures: ' + imgCredits(rec).join('; ') + '.' : ''),   // searched pictures' credits (author, license)

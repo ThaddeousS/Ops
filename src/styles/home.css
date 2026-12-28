@@ -50,6 +50,8 @@
 .slist{display:flex;flex-direction:column;gap:8px}
 .srow{display:flex;align-items:center;gap:14px;width:100%;text-align:left;border:0;background:rgba(255,255,255,.06);border-radius:16px;padding:10px 14px;cursor:pointer;transition:background .15s}
 .srow:hover{background:rgba(255,255,255,.11)}
+.thumb .gart{width:66%;height:66%}
+.sth .gart{width:38px;height:38px}
 .sth{width:48px;height:48px;border-radius:12px;display:grid;place-items:center;font-size:26px;flex:none}
 .sname{flex:1;min-width:0}
 .sname b{display:block;font-size:15px}

@@ -84,6 +84,10 @@ function gameBoard(r) {
     const b = 450 * Math.pow(1.8 / ({ slow: 1.3, normal: 1.8, fast: 2.5, crazy: 3.4 }[r.speed] || 1.8), .5) * Math.sqrt({ small: .8, medium: 1, large: 1.2 }[r.size] || 1) * (1.2 - ({ few: .2, some: .35, many: .55, most: .75 }[r.mix] || .35) * .6);
     return [r.name + '|score', false, Math.round(b * .115) * 10, Math.round(b * .045) * 10, 10];
   }
+  if (r.mode === 'bricks') {   // points, in fives; the same sum as goodScore in src/js/games/bricks/logic.js
+    const b = 700 * Math.sqrt(640 / ({ slow: 500, normal: 640, fast: 800, crazy: 1000 }[r.speed] || 640)) * Math.sqrt(({ narrow: 84, medium: 124, wide: 172 }[r.paddle] || 124) / 124) * (1 + (r.balls - 1) * .25) * Math.min(1, .5 + r.level.length / 60);
+    return [r.name + '|score', false, Math.round(b * 1.15 / 5) * 5, Math.round(b * .35 / 5) * 5, 5];
+  }
   if (r.mode === 'copycat') {   // rounds; as copycat/game.js's sample board: more colours and less time score lower
     const base = Math.max(4, Math.round(13 - (r.pads - 4) * .8 - Math.max(0, 2 - r.wait) * 2));
     return [r.name + '|score', false, Math.round(base * 1.15), Math.max(1, Math.round(base * .45))];
@@ -108,7 +112,7 @@ function gameBoard(r) {
   const base = r.mode === 'stack' ? 34 * (150 / STACK_V0[r.speed]) * ((STACK_W[r.width] || .5) / .5) : 40 * (1800 / TARGET_LIFE[r.speed]) * Math.sqrt((TARGET_F[r.size] || .09) / .09);
   return [r.name + '|score', false, Math.round(base * 1.15), Math.max(1, Math.round(base * .5))];
 }
-const BOARDS = SEEDED.flatMap((r) => (r.level.length && r.mode !== 'sling' && r.mode !== 'parking' ? levelBoards(r) : [gameBoard(r)]));
+const BOARDS = SEEDED.flatMap((r) => (r.level.length && !['sling', 'parking', 'bricks'].includes(r.mode) ? levelBoards(r) : [gameBoard(r)]));
 const NAMES = ['NovaFox', 'Mochi', 'LunaByte', 'Zed', 'Ghosty', 'PixelPete', 'Quark', 'Turbo', 'Sprout', 'Comet',
   'Biscuit', 'Waffles', 'Jinx', 'Pebble', 'Rocket_Rae', 'Kiwi', 'Echo_Eli', 'Marble', 'Nimbus', 'Tofu_Tim'];
 // how recently each one was around: most online now or today, a few gone for days

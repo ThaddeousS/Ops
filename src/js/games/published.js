@@ -15,6 +15,7 @@ import { slingDef } from './sling/game.js';
 import { parkingDef } from './parking/game.js';
 import { copycatDef } from './copycat/game.js';
 import { archeryDef } from './archery/game.js';
+import { bricksDef } from './bricks/game.js';
 import { balloonDef } from './balloon/game.js';
 import { noteDropDef } from './notedrop/game.js';
 import { dropCatchDef } from './dropcatch/game.js';
@@ -34,12 +35,12 @@ function withMusic(def, rec) {
   return def;
 }
 // the feed's game types, as in the create picker: platformers (every scroll direction and static), puzzles (Maze,
-// Pictured, Match, Copy Cat, Sling Shot, Parked In) and reflex games (Stack, Target, Balloon Pop, Note Drop, Drop Catch, Arrow Alley). The feed takes turns between them.
-const REFLEX_MODES = ['stack', 'target', 'balloon', 'notedrop', 'dropcatch', 'archery'], PUZZLE_MODES = ['maze', 'pictured', 'match', 'copycat', 'sling', 'parking'];
+// Pictured, Match, Copy Cat, Sling Shot, Parked In) and reflex games (Stack, Target, Balloon Pop, Note Drop, Drop Catch, Arrow Alley, Brick Buster). The feed takes turns between them.
+const REFLEX_MODES = ['stack', 'target', 'balloon', 'notedrop', 'dropcatch', 'archery', 'bricks'], PUZZLE_MODES = ['maze', 'pictured', 'match', 'copycat', 'sling', 'parking'];
 export const gameType = mode => REFLEX_MODES.includes(mode) ? 'reflex' : PUZZLE_MODES.includes(mode) ? 'puzzle' : 'platformer';
-function pubDef(rec) { const d = pubDef1(rec); d.type = gameType(rec.mode); return d; }
+function pubDef(rec) { const d = pubDef1(rec); d.type = gameType(rec.mode); d.rec = rec; return d; }
 function pubDef1(rec) {                                                          // a published level as a feed minigame
-  const puz = { pictured: picturedDef, copycat: copycatDef, sling: slingDef, parking: parkingDef, target: targetDef, balloon: balloonDef, archery: archeryDef, stack: stackDef, match: matchDef, dropcatch: dropCatchDef }[rec.mode];   // (pictured/, copycat/, sling/, target/, balloon/, stack/, match/, dropcatch/ game.js)
+  const puz = { pictured: picturedDef, copycat: copycatDef, sling: slingDef, parking: parkingDef, target: targetDef, balloon: balloonDef, archery: archeryDef, bricks: bricksDef, stack: stackDef, match: matchDef, dropcatch: dropCatchDef }[rec.mode];   // (pictured/, copycat/, sling/, target/, balloon/, stack/, match/, dropcatch/ game.js)
   if (puz) return withMusic(puz(rec), rec);
   if (rec.mode === 'notedrop') return noteDropDef(rec);                         // no background music: the notes are the music
   const scrolling = (rec.scroll === 'manual' || rec.scroll === 'auto') && rec.mode !== 'static', auto = scrolling && rec.scroll === 'auto';
@@ -49,7 +50,7 @@ function pubDef1(rec) {                                                         
   const scoreM = { label: 'Score', key: rec.name + '|score', lower: false, fmt: v => v + ' pts', board: [['NovaFox', 1], ['Mochi', .9], ['LunaByte', .8], ['Zed', .65], ['Ghosty', .5]].map(([n, k]) => ({ n, s: Math.round(maxPts * k / 10) * 10 })) };
   const metrics = auto ? [scoreM] : [timeM, scoreM];                             // manual and static: time and high score. auto: high score only
   return {
-    name: rec.name, pubId: rec.id, icon: 'flag', c1: '#0f3a5c', c2: '#2f8f5b', metrics, lower: metrics[0].lower, fmt: metrics[0].fmt, board: metrics[0].board, key: metrics[0].key,
+    name: rec.name, pubId: rec.id, c1: '#0f3a5c', c2: '#2f8f5b', metrics, lower: metrics[0].lower, fmt: metrics[0].fmt, board: metrics[0].board, key: metrics[0].key,
     desc: hasFin ? 'Made by you. Reach the finish line.' + (coins ? ' Coins add to your score.' : '') : 'Made by you. Collect every coin.',
     make(ctx) {
       let game = null, token = 0;
@@ -100,7 +101,7 @@ function pubDef1(rec) {                                                         
 // the seeded games (games/seeded.json), made once so each keeps its identity (feed slides and tiles hold them)
 let seeded = null;
 const seededDefs = () => seeded || (seeded = SEEDED.map(r => {
-  const d = pubDef(r); d.seeded = true; d.by = r.by; d.rec = r;
+  const d = pubDef(r); d.seeded = true; d.by = r.by;
   d.desc = d.desc.replace('Made by you. ', '') + ' Made by ' + r.by + '.';
   return d;
 }));
@@ -120,7 +121,7 @@ export function loadShared(maxAge = 0) {                                        
 const sharedDef = ({ rec, by }) => {
   const old = sharedDefs.get(rec.id);
   if (old && old.updated === rec.updated && old.by === by) return old.def;
-  const d = pubDef(rec); d.shared = true; d.by = by; d.rec = rec;
+  const d = pubDef(rec); d.shared = true; d.by = by;
   d.desc = d.desc.replace('Made by you. ', '') + ' Made by ' + by + '.';
   sharedDefs.set(rec.id, { updated: rec.updated, by, def: d });
   return d;

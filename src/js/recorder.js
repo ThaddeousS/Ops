@@ -16,7 +16,8 @@
 // Both get a banner with the game's name and live score, and the result card at the end.
 import { shared } from './store/state.js';
 import { GAMES } from './games/index.js';
-import { ago, gico, mk } from './feed.js';
+import { ago, mk } from './feed.js';
+import { gameIcon } from './games/icons.js';
 import { api, apiBlob, apiUpload, getAccount, store, storeMode } from './store/store.js';
 import { toast } from './home/helpers.js';
 
@@ -124,6 +125,27 @@ function choose(title, text, yes, no, small) {         // a small dialog; resolv
   });
 }
 
+/* ---- the camera preview over the game: a round picture at the middle of the left edge, on every game. Only its button
+// takes taps (the picture lets them through to the game): it minimizes the preview to a small tab at the edge, and brings
+// it back. That only hides the preview: the camera stays on and in the video. */
+let camMin = false;                                   // kept for the player's next recordings until the page is reloaded
+const MIN_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+function camBubble() {
+  const box = mk('div', 'recbub'), face = mk('div', 'recface'), b = mk('button', 'recmin'); b.type = 'button';
+  const mark = () => {
+    box.classList.toggle('min', camMin); b.innerHTML = camMin ? CAM_SVG : MIN_SVG;   // static trusted markup
+    b.title = camMin ? 'Show the camera preview' : 'Minimize the camera preview (it keeps recording)';
+    b.setAttribute('aria-label', b.title); b.setAttribute('aria-expanded', String(!camMin));
+  };
+  const flip = () => { camMin = !camMin; mark(); };
+  // on the press, not the click: a finger already on the game (a drag, a held direction) means a second one makes no click
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); flip(); });
+  b.addEventListener('mousedown', e => e.preventDefault());                    // no focus: Space and Enter stay the game's
+  b.addEventListener('click', e => { e.stopPropagation(); if (e.detail === 0) flip(); });   // from the keyboard
+  face.appendChild(camVid); box.append(face, b); mark();
+  return box;
+}
+
 /* ---- the slide's "Recorded play" button: camera and mic on, then the feed starts the run (resolves true when ready) */
 export async function recordedPlay(S) {
   if (!getAccount()) { toast('Log in on your profile to record your runs'); return false; }
@@ -141,9 +163,10 @@ export async function recordedPlay(S) {
   camVid = document.createElement('video');
   camVid.muted = true; camVid.playsInline = true; camVid.setAttribute('playsinline', ''); camVid.srcObject = cam;
   camVid.play().catch(() => {});
-  bubble = mk('div', 'recbub'); bubble.appendChild(camVid);
+  bubble = camBubble();
   pill = mk('div', 'recpill', 'Starting the camera\u2026');
-  S.el.querySelector('.card').append(bubble, pill);
+  S.el.append(bubble);                                          // on the slide, not the card: on a wide screen it's beside the game, at the screen's edge
+  S.el.querySelector('.card').append(pill);
   await new Promise(res => {                                  // the first camera picture, so the video doesn't open on a grey bubble
     if (camVid.readyState >= 2) return res();
     camVid.addEventListener('loadeddata', res, { once: true }); setTimeout(res, 1500);
@@ -365,7 +388,7 @@ function pickReplace(card, list, limit) {
 /* ---- recorded runs on profile pages */
 function thumb(rec) {
   const d = GAMES.find(x => x.name === rec.game), th = mk('div', 'rth');
-  th.innerHTML = gico(d ? d.icon : 'flag') + '<span class="rplay"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>';   // static trusted markup
+  th.innerHTML = gameIcon(d) + '<span class="rplay"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>';   // static trusted markup
   th.style.background = d ? `linear-gradient(160deg,${d.c1},${d.c2})` : 'linear-gradient(160deg,#0f3a5c,#2f8f5b)';
   return th;
 }
