@@ -11,6 +11,7 @@ import { canvasDensity } from '../density.js';
 import { matImg, matSrc, materialsReady } from '../materials.js';
 import { bgSrc } from '../platformer/backgrounds.js';
 import { WING_ART as ART } from './wingit-data.js';
+import { loadPic } from '../art.js';
 import { FALL, FLAP, GAP, GRAV, GROUND, H, LIP, LIP_H, PICS, PTS, PW, R, birdOf, distOf, nextGap, speedAt, speedOf, texOf, tidyBase } from './logic.js';
 
 export const BG = ['#6ec3ff', '#5fae4b'];
@@ -51,7 +52,6 @@ export function wingSvg(recIn, uid = '') {
 
 /* -------------------------------------------------------------------- play */
 const OVER_MS = 1300, STEP = 1 / 120, BIRD_W = 92, FIRST = 620, TILE = 64;         // BIRD_W: the art's width; FIRST: from the start to the first obstacle
-const decode = src => { const im = new Image(); im.src = src; return im.decode().then(() => im, () => null); };
 let backPic = null;
 // playWing(parent, rec, opts) -> { stop, flap }. opts: top (keep clear of a score bar), keys (listen for Space, Enter, W
 // and the up arrow itself; the feed passes flaps in through ctx.onSpace instead), onStart(), onScore(points, obstacles
@@ -66,8 +66,8 @@ export function playWing(parent, recIn, opts = {}) {
   let vw = 0, vh = 0, dpr = 1, k = 1, VW = 400, top = 0, bx = 120, stopped = false, raf = 0, phase = 'load', last = 0, acc = 0, overAt = 0, flapAt = -1e9;
   let dist = 0, y = 380, vy = 0, turn = 0, cleared = 0, speed = speedOf(rec.speed).v, scroll = 0, bird = null, scene = null, hitAt = -1e9, bodies = [], lip = null;
   const pipes = [], fx = [], feathers = [], pics = [], dens = canvasDensity();      // device px per CSS px, lowered when frames run slow (density.js)
-  if (!backPic) backPic = decode(bgSrc('mountains'));
-  Promise.all([decode(A.src).then(i => { bird = i; }), backPic.then(i => { scene = i; }), materialsReady(), ...ids.map((id, i) => picImg(id).then(im => { pics[i] = im; }, () => {}))])
+  if (!backPic) backPic = loadPic(bgSrc('mountains'));
+  Promise.all([loadPic(A.src).then(i => { bird = i; }), backPic.then(i => { scene = i; }), materialsReady(), ...ids.map((id, i) => picImg(id).then(im => { pics[i] = im; }, () => {}))])
     .then(() => { if (!stopped) { vw = 0; phase = 'ready'; } });                   // vw = 0: laid out again, now with the pictures
 
   const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; };

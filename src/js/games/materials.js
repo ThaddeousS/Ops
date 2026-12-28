@@ -1,16 +1,10 @@
 // Material textures for floors, walls, slopes and the ground (smooth cartoon tiles in assets/materials, built into
 // materials-data.js by scripts/make-materials.js): tiles that repeat every REPEAT world px, plus the grass top.
 import { MAT_ART } from './materials-data.js';
-import { decoded } from './loading.js';
+import { loadPics } from './art.js';
 
 const imgs = {};
-let ready = null;
-export function materialsReady() {                                 // decodes the tiles once; loadPhaser waits for it
-  if (!ready) ready = Promise.all(Object.entries(MAT_ART).map(([k, src]) => new Promise(ok => {
-    const i = new Image(); i.onload = () => decoded(i).then(ok); i.onerror = () => ok(); i.src = src; imgs[k] = i;
-  })));
-  return ready;
-}
+export const materialsReady = () => loadPics(Object.entries(MAT_ART), imgs);   // loads the tiles; loadPhaser waits for it
 export function materialTextures(s) {                              // createScene: one texture per material, 'mat_<name>'
   Object.keys(MAT_ART).forEach(k => {
     if (s.textures.exists('mat_' + k) || !imgs[k] || !imgs[k].complete) return;

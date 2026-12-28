@@ -11,6 +11,7 @@ import { playSfx } from '../sfx.js';
 import { rampAt } from '../ramp.js';
 import { canvasDensity } from '../density.js';
 import { FRUIT_ART as ART } from './fruitdrop-data.js';
+import { loadPics } from '../art.js';
 import { BADS, FEET, HALF, HANG, PTS, RIM, TIME_MS, W, fruitOf, plan, runOf, tidyBase } from './logic.js';
 
 export const BG = ['#7cc7f2', '#5fae4b'];
@@ -48,8 +49,8 @@ export function fruitSvg(recIn, uid = '') {
 /* -------------------------------------------------------------------- play */
 const INTRO_MS = 1500, HANG_MS = 700, OVER_MS = 1100, WH = 940;                   // HANG_MS: how long a fruit grows and shakes in the tree first; WH: the height of the play area
 const FR = 34, KID = 178, STRIDE = 21;                                            // a fruit's radius, a frame's height (feet at .94 of it), units run per frame
-let artReady = null; const pics = {};
-const loadArt = () => artReady || (artReady = Promise.all(Object.entries(ART).map(([k, a]) => { const im = new Image(); im.src = a.src; pics[k] = im; return im.decode().catch(() => {}); })));
+const pics = {};
+const loadArt = () => loadPics(Object.entries(ART).map(([k, a]) => [k, a.src]), pics);
 // playFruit(parent, rec, opts) -> { stop }. opts: top (keep clear of a score bar), onStart(), onScore(points),
 // onCatch(right ones caught, their total), onOver(points, caught, wrong).
 export function playFruit(parent, recIn, opts = {}) {

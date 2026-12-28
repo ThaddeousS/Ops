@@ -1,13 +1,13 @@
 // The Shell Game creator (view 'shell', #build-shell / #edit-<id>; a published one, #game-<id>, just plays), on the puzzle
 // page (puzzshell.js): a preview, how many cups, the object to follow and its texture, how many wrong objects (0 to one
 // less than the cups) and which, Use Images (games/faces.js: slot 0 the object to follow, 1.. the wrong ones), the
-// shuffle speed and the rounds. Publishing needs a check run with at least one right guess, like Arrow Alley's.
+// starting speed and the rounds (each shuffles faster than the last). Publishing needs a check run with at least one right guess, like Arrow Alley's.
 import { shared } from '../../store/state.js';
 import { mk } from '../../feed.js';
 import { getDrafts } from '../../store/storage.js';
 import { puzzleShell, stopShell, pbtn } from '../puzzshell.js';
 import { imageFaces } from '../faces.js';
-import { BONUS, CUPS, OBJECTS, RIGHT, ROUNDS, SPEEDS, TEXTURES, WRONG, WRONGS } from './logic.js';
+import { BONUS, CUPS, FASTER, OBJECTS, RIGHT, ROUNDS, SPEEDS, TEXTURES, WRONG, WRONGS } from './logic.js';
 import { aimText, kindImg, kindOf, kindTex, objectIcon, overText, playShell, shellSvg, tidyShell } from './engine.js';
 
 export const stopShellGame = () => stopShell('shview');
@@ -85,14 +85,14 @@ export function startShellGame() {
     tidy: tidyShell, changed: () => { goods(); bads(); drawPrev(); save(); }
   });
 
-  sec('Shuffle speed');
+  sec('Starting speed');
   const row = mk('div', 'pxsizes stk4'), btns = [];
   SPEEDS.forEach((c, i) => {
     const b = pbtn('pxsbtn'), ic = mk('span', 'stkic'); ic.innerHTML = '<svg viewBox="0 0 48 24">' + Array.from({ length: i + 1 }, (_, j) => `<path d="M${21 + (j - i / 2) * 10} 5l7 7-7 7"/>`).join('') + '</svg>';
     b.append(ic, mk('span', null, c.name)); b.addEventListener('click', () => { rec.speed = c.id; mark(); save(); }); btns.push([c.id, b]); row.appendChild(b);
   });
   const mark = () => btns.forEach(([id, b]) => { b.classList.toggle('sel', id === rec.speed); b.setAttribute('aria-pressed', String(id === rec.speed)); });
-  mark(); wrap.append(row, mk('small', 'pxnote', 'Faster shuffles have more swaps too.'));
+  mark(); wrap.append(row, mk('small', 'pxnote', 'Each round shuffles ' + Math.round(FASTER * 100) + '% faster than the one before. Faster starting speeds have more swaps too.'));
   slider('Rounds', 'rounds', ROUNDS.min, ROUNDS.max, 'Number of rounds');
 
   goods(); texs(); bads(); drawPrev();

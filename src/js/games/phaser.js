@@ -1,9 +1,10 @@
-import PhaserLib from 'phaser-prebuilt';
+import { PhaserLib, phaserLib } from './art.js';
 import { fillScale, fitScale } from './hidpi.js';
 import { shared } from '../store/state.js';
 import { mk } from '../feed.js';
 import { createView, curScroll } from '../view.js';
 import { dirOf } from '../picker.js';
+import { SKINS } from './data.js';
 import { buildToolbar } from './toolbar.js';
 import { createScene } from './scene.js';
 import { updateScene } from './update.js';
@@ -14,20 +15,15 @@ import { backdropsReady } from './platformer/backgrounds.js';
 import { loadingScreen, warmUp } from './loading.js';
 
 /* ------------------------------------------- create page: Phaser sandbox */
-let phaserP = null, pgame = null; shared.pscene = null; shared.editState = { on: false, tool: 'select' };
-// Phaser is bundled (npm "phaser"); the art is decoded before any scene starts. onPart(0..1) follows the art as it's
-// ready (a loading screen's bar); later calls resolve at once.
-let artDone = 0;
-const artParts = new Set();
-export function loadPhaser(onPart) {
-  if (!phaserP) {
-    const parts = [heroesReady(), materialsReady(), interReady(), backdropsReady()];
-    parts.forEach(p => p.then(() => { artDone++; artParts.forEach(f => f(artDone / parts.length)); }));
-    phaserP = Promise.resolve().then(() => { window.Phaser = PhaserLib; }).then(() => Promise.all(parts));   // scene code uses the global Phaser
-  }
-  if (onPart) { artParts.add(onPart); onPart(artDone / 4); phaserP.then(() => artParts.delete(onPart), () => artParts.delete(onPart)); }
-  return phaserP;
+let pgame = null; shared.pscene = null; shared.editState = { on: false, tool: 'select' };
+// Phaser and the art, loaded before any scene starts (each only once: art.js). onPart(0..1) follows them as they come
+// (a loading screen's bar). need: what a level that's only played uses (artOf); without it everything (the editor).
+export function loadPhaser(onPart, need) {
+  const parts = [phaserLib(), heroesReady(need), materialsReady(), interReady(), backdropsReady(need)];
+  let done = 0; parts.forEach(p => p.then(() => { done++; if (onPart) onPart(done / parts.length); }, () => {}));
+  return Promise.all(parts).then(() => { if (!window.Phaser) window.Phaser = PhaserLib; });   // scene code uses the global Phaser
 }
+export const artOf = rec => ({ skins: [(SKINS[rec.player && rec.player.skin] || SKINS[0]).id], td: rec.mode === 'maze', bg: rec.bg });
 export function stopCreate() {
   if (pgame) { pgame.destroy(true); pgame = null; }
   createView.classList.remove('playonly', 'verifying', 'mazeview', 'fitpub', 'cedit', 'cpshut'); shared.fitEdit = null; document.body.classList.remove('verifying'); shared.verifyDone = null;
@@ -39,7 +35,7 @@ export function startCreate() {
   // the loading screen stays until the art is decoded, the scene built and its first frames drawn (loading.js)
   const load = loadingScreen(createView, shared.scrollMode === 'maze');
   load.set(0, 'Loading art\u2026');
-  loadPhaser(part => load.set(part * .5)).then(() => {
+  loadPhaser(part => load.set(part * .5), shared.curPub ? artOf(shared.curPub) : undefined).then(() => {
     if (shared.view !== 'platformer') return;
     load.set(.55, 'Building the level\u2026');
     const touch = matchMedia('(hover:none)').matches;

@@ -8,6 +8,7 @@ const crypto = require('crypto');
 const { DatabaseSync } = require('node:sqlite');
 const { planOf, rankOf } = require('./plans');
 
+const CHALLENGE_MS = 48 * 3600e3;              // how long a friend has to beat a challenge and send it back
 const LIST_CAP = 30;
 const LISTS = ['drafts', 'published'];
 // the names of the app's seeded games (src/js/games/seeded.json), which no player may publish under
@@ -211,6 +212,7 @@ function createDb(dataDir) {
   // then friends unless it's private, and anyone (guests too) if it's public
   const canWatch = (r, viewerId) => !!r && r.status !== 'rejected' && (r.player_id === viewerId || (r.status === 'approved' && (r.visibility === 'public' || (r.visibility === 'friends' && !!viewerId && relation(viewerId, r.player_id) === 'friends'))));
 
+  const sweepChallenges = () => db.prepare('DELETE FROM challenges WHERE created <= ?').run(Date.now() - CHALLENGE_MS).changes;
   const tx = (fn) => (...args) => {
     db.exec('BEGIN IMMEDIATE');
     try { const r = fn(...args); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; }
@@ -547,10 +549,13 @@ function createDb(dataDir) {
     removeFriend: (me, otherId) => q.friendDel.run(me, otherId, otherId, me).changes > 0,
 
     /* ---- challenges between friends: beat my score on this game. One open challenge per sender, receiver and board
-       (sending another replaces it). Replying (sending one back) removes the one being answered. */
+       (sending another replaces it). Replying (sending one back) removes the one being answered. A challenge lasts
+       CHALLENGE_MS from when it was sent, beaten or not, then it's removed (before every use here, and hourly in index.js). */
+    sweepChallenges,
     challenge: tx((fromId, toId, { game, board, lower, score, reply = null }) => {
       if (relation(fromId, toId) !== 'friends') throw new DbError(403, 'You can only challenge friends', { code: 'not_friends' });
-      if (reply) db.prepare('DELETE FROM challenges WHERE id = ? AND to_id = ?').run(reply, fromId);
+      sweepChallenges();
+      if (reply && !db.prepare('DELETE FROM challenges WHERE id = ? AND to_id = ?').run(reply, fromId).changes) throw new DbError(410, 'That challenge is over, so it can\'t be sent back', { code: 'challenge_over' });
       db.prepare("DELETE FROM challenges WHERE from_id = ? AND to_id = ? AND board = ?").run(fromId, toId, board);
       const id = 'c_' + crypto.randomBytes(9).toString('base64url');
       db.prepare('INSERT INTO challenges (id, from_id, to_id, game, board, lower, score, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
@@ -562,6 +567,7 @@ function createDb(dataDir) {
     // the player's challenges: incoming (to beat) and outgoing (sent), newest first. A game that isn't seeded comes with
     // its published record (and maker), so the app can play it even when it isn't in the player's feed
     challenges(me) {
+      sweepChallenges(); const now = Date.now();
       const rows = db.prepare(`SELECT c.*, f.username AS f_name, f.color AS f_color, f.last_seen AS f_seen, f.premium AS f_premium, f.avatar AS f_avatar,
           t.username AS t_name, t.color AS t_color, t.last_seen AS t_seen, t.premium AS t_premium, t.avatar AS t_avatar
         FROM challenges c JOIN players f ON f.id = c.from_id JOIN players t ON t.id = c.to_id
@@ -579,7 +585,7 @@ function createDb(dataDir) {
       const who = (r, k) => publicOf({ id: r[k + '_id'], username: r[k[0] + '_name'], color: r[k[0] + '_color'], last_seen: r[k[0] + '_seen'], premium: r[k[0] + '_premium'], avatar: r[k[0] + '_avatar'] });
       const out = { incoming: [], outgoing: [] };
       for (const r of rows) {
-        const c = { id: r.id, game: r.game, board: r.board, lower: r.lower === 1, score: r.score, status: r.status, best: r.best, tries: r.tries, created: r.created, played: r.played };
+        const c = { id: r.id, game: r.game, board: r.board, lower: r.lower === 1, score: r.score, status: r.status, best: r.best, tries: r.tries, created: r.created, played: r.played, left: Math.max(0, r.created + CHALLENGE_MS - now) };
         if (r.to_id === me) { const g = recOf(r.game); out.incoming.push({ ...c, from: who(r, 'from'), ...(g ? { rec: g.rec, by: g.by } : {}) }); }
         else out.outgoing.push({ ...c, to: who(r, 'to') });
       }
@@ -587,6 +593,7 @@ function createDb(dataDir) {
     },
     // the challenged player finished a try: keep their best, and mark it beaten once they beat the score
     challengeTry(me, id, value) {
+      sweepChallenges();
       const c = db.prepare('SELECT * FROM challenges WHERE id = ? AND to_id = ?').get(id, me);
       if (!c) return null;
       const better = (a, b) => b == null || (c.lower ? a < b : a > b);

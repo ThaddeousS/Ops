@@ -1,17 +1,14 @@
 // Loading screen for the Phaser games (the level editor, a published level full screen, and levels in the feed).
 //
-// Everything the games use is inside the page, but getting it ready still takes a moment, and doing it while the
+// The games' art is inside the page (or, in the server build, comes as files), and getting it ready takes a moment, and doing it while the
 // player is already moving made the first seconds stutter:
-//   1. the art (character sheets, material tiles, balls and springs) is decoded (loadPhaser)
+//   1. Phaser and the art (character sheets, material tiles, balls and springs) are loaded and decoded (loadPhaser, art.js)
 //   2. the scene is built (createScene: textures, bodies, the level's objects)
 //   3. the first frames are drawn: the GPU compiles shaders and takes the textures in;
 //      meanwhile the sounds and the level's music track are decoded (sfx.js, the scene's s.audioReady)
 // The screen covers the game until all of that is done. During 3 the scene is paused, so physics, the clock and an
 // auto-scroll don't start, and it's let go once frames come out steadily for long enough (or after WARM_MAX ms).
 import { mk } from '../feed.js';
-
-// a loaded image, fully decoded (otherwise the browser may decode it on first use: in the middle of the first frames)
-export const decoded = img => (img.decode ? img.decode().catch(() => {}) : Promise.resolve());
 
 // frames drawn at least; steady frames in a row; ms a steady frame stays under; ms at least (the GPU keeps finishing
 // its setup, shaders above all, for a few hundred ms after frames first look steady: slow frames 100 to 300 ms after a

@@ -11,6 +11,7 @@ import { PICTURES, isWebPic, picImg, picOf } from '../pictured/engine.js';
 import { playSfx } from '../sfx.js';
 import { canvasDensity } from '../density.js';
 import { BACK_ART, SYM_ART } from './pairs-data.js';
+import { loadPic, showWhile } from '../art.js';
 import { PAIRS, backOf, layOut, mix, tidyBase } from './logic.js';
 
 export const BG = ['#17635c', '#0c2f3a'];
@@ -63,8 +64,6 @@ export function pairsSvg(recIn, uid = '', faces = false) {
 
 /* -------------------------------------------------------------------- play */
 const FLIP_MS = 200, LOOK_MS = 900, DEAL_MS = 260, DEAL_STEP = 38, GONE_MS = 320, END_MS = 750;
-const loaded = {};
-const load = src => loaded[src] || (loaded[src] = new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; }));
 // Plays rec in parent (which it fills). opts: top (px kept clear for the feed's score bar), onStart() once the cards are
 // dealt, onTick(ms), onPairs(found, total, tries), onWin(ms, tries). Returns { stop }.
 export function playPairs(parent, recIn, opts = {}) {
@@ -78,9 +77,9 @@ export function playPairs(parent, recIn, opts = {}) {
   const introMs = n * DEAL_STEP + DEAL_MS;
   const art = [], pics = []; let back = null;
   let stopped = false, raf = 0, W = 0, H = 0, dpr = 1, L = null, sprites = null, ready = false, t0 = 0, playAt = 0, wonAt = 0, done = false, dirty = true, lastSec = -1, open = [], downAt = 0, found = 0, tries = 0;
-  Promise.all([load(backSrc(rec.back)).then(i => { back = i; }),
-    ...rec.level.flatMap((o, k) => { const id = pairImg(rec, k); return [load(SYM_ART[o.s]).then(i => { art[k] = i; }), id ? picImg(id).then(i => { pics[k] = i; }, () => {}) : null]; })
-  ]).then(() => { if (stopped) return; ready = true; sprites = null; dirty = true; t0 = performance.now(); playSfx('shuffle', .4); });
+  showWhile(parent, Promise.all([loadPic(backSrc(rec.back)).then(i => { back = i; }),
+    ...rec.level.flatMap((o, k) => { const id = pairImg(rec, k); return [loadPic(SYM_ART[o.s]).then(i => { art[k] = i; }), id ? picImg(id).then(i => { pics[k] = i; }, () => {}) : null]; })
+  ])).then(() => { if (stopped) return; ready = true; sprites = null; dirty = true; t0 = performance.now(); playSfx('shuffle', .4); });
 
   const dens = canvasDensity();                                                  // device px per CSS px, lowered when frames run slow (density.js)
   const layout = () => {

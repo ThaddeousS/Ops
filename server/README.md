@@ -1,6 +1,6 @@
 # Minigame Shorts server
 
-Keeps every player's data in a SQLite database: guests and accounts, saved games, leaderboards and friends. It also serves the built page (`../dist/index.html`), so the app and the API share one origin.
+Keeps every player's data in a SQLite database: guests and accounts, saved games, leaderboards and friends. It also serves the built page (`../dist-server/`, where art and music are separate files that load when needed), so the app and the API share one origin.
 
 Requires Node 22.13 or later. It uses the built-in `node:sqlite`, so there is nothing native to compile. The npm scripts hide Node's "SQLite is experimental" warning.
 
@@ -9,7 +9,7 @@ Requires Node 22.13 or later. It uses the built-in `node:sqlite`, so there is no
 From the repo root: `npm install` (also installs the server's packages), then:
 
 - `npm start`: builds the page and starts the server at http://localhost:3000
-- `npm run server`: starts the server only (run `npm run build:only` first if `dist/` is stale)
+- `npm run server`: starts the server only (run `npm run build:server` first if `dist-server/` is stale or missing)
 - `npm run server:dev`: starts the server and restarts it when its code changes
 - `npm run server:test`: runs the API tests
 
@@ -31,7 +31,7 @@ To try it on a phone on the same network, open `http://<this-PC's-IP>:3000`. It 
 | `PORT` | `3000` | port to listen on |
 | `HOST` | `0.0.0.0` | network interface to listen on |
 | `DATA_DIR` | `server/data` | folder for the database file `mgs.db` |
-| `STATIC_DIR` | `../dist` | folder served at `/`; set it to an empty string to serve the API only |
+| `STATIC_DIR` | `../dist-server`, or `../dist` if that isn't built | folder served at `/`; set it to an empty string to serve the API only |
 | `CORS_ORIGIN` | `*` | browser origin allowed to call the API |
 | `MODERATION` | on | `off` approves recorded runs without the nudity check (see Moderation) |
 | `MOD_REJECT` | `0.6` | nudity score (0 to 1) at which a recording is rejected |
@@ -131,6 +131,7 @@ Every route except `/api/health` and `/api/auth/login` needs either `X-Player-Id
 |---|---|---|
 | `POST /api/scores` | `{scores: [{board, value, lower}]}` | `{improved, rejected: [{board, value, reason}]}`. Keeps only better scores. Implausible scores are left out one by one (see below). Built-in games have a fixed direction; for other boards the first score fixes it (`lower: true` means lower is better) |
 | `GET /api/leaderboard/:board?limit=10&scope=friends` | | `{board, lower, top: [{rank, username, color, value, you, friend}], you: {value, rank} or null}`. Accounts only; tied scores share a rank. For a guest, `you` is where they would place. `scope=friends` (accounts only) limits it to you and your friends |
+| `POST /api/leaderboards` | `{boards: [names], limit}` | the same for up to 200 boards at once, as an array in the same order |
 
 **Players and friends** (accounts only, otherwise 403 with code `login_required`)
 
@@ -143,12 +144,12 @@ Every route except `/api/health` and `/api/auth/login` needs either `X-Player-Id
 | `POST /api/friends/:username/accept` | `{relation: 'friends'}`, or 404 if there's no request |
 | `DELETE /api/friends/:username` | 204: declines a request, cancels your own, or unfriends |
 
-**Challenges** (accounts only). A player challenges a friend to beat a score on one feed game. The app sends one from the feed's end card after a run with a score (a failed platformer or maze run has none), and lists them in the Challenges tab on the profile.
+**Challenges** (accounts only). A player challenges a friend to beat a score on one feed game. The app sends one from the feed's end card after a run with a score (a failed platformer or maze run has none), and lists them in the Challenges tab on the profile. A challenge lasts 48 hours from when it was sent (`CHALLENGE_MS` in `db.js`): if it hasn't been sent back by then it's removed for both players, beaten or not. Sending it back starts a new one with its own 48 hours.
 
 | Method and path | Result |
 |---|---|
-| `GET /api/challenges` | `{incoming: [...], outgoing: [...]}`, newest first. Each is `{id, game, board, lower, score, status, best, tries, created, played}` plus `from` (incoming) or `to` (outgoing) as a player (`{username, color, lastSeen, look, premium, avatar}`). `status` is `open` or `beaten`; `best` and `tries` are the challenged player's. An incoming challenge on a game that isn't seeded also has `rec` (the published record) and `by` (its maker), so the app can play it when it isn't in that player's feed |
-| `POST /api/challenges` | body `{to, game, board, lower, score, reply?}`: `board` is the game's name (a time) or `<name>\|score`, `score` the number to beat. `201 {id}`. Friends only (`403 not_friends`). A newer challenge to the same friend on the same board replaces the older one; `reply` (the id of a challenge you got) removes that one, for sending it back. A player keeps their newest 50 incoming |
+| `GET /api/challenges` | `{incoming: [...], outgoing: [...]}`, newest first. Each is `{id, game, board, lower, score, status, best, tries, created, played, left}` plus `from` (incoming) or `to` (outgoing) as a player (`{username, color, lastSeen, look, premium, avatar}`). `left` is the time it has left in ms. `status` is `open` or `beaten`; `best` and `tries` are the challenged player's. An incoming challenge on a game that isn't seeded also has `rec` (the published record) and `by` (its maker), so the app can play it when it isn't in that player's feed |
+| `POST /api/challenges` | body `{to, game, board, lower, score, reply?}`: `board` is the game's name (a time) or `<name>\|score`, `score` the number to beat. `201 {id}`. Friends only (`403 not_friends`). A newer challenge to the same friend on the same board replaces the older one; `reply` (the id of a challenge you got) removes that one, for sending it back (`410 challenge_over` when it has run out or was taken back). A player keeps their newest 50 incoming |
 | `POST /api/challenges/:id/try` | body `{score}`, the challenged player's finished try: `{beaten, best}`. Keeps their best, and marks it `beaten` once a try beats the score. 404 if it isn't a challenge to you |
 | `DELETE /api/challenges/:id` | 204: the sender takes it back or the challenged player drops it; 404 otherwise |
 
@@ -211,6 +212,7 @@ If the old JSON-file storage (`DATA_DIR/players/*.json`) exists, it's imported o
 
 ## Before deploying publicly
 
+- **Page:** `dist-server/` isn't in git: run `npm run build:server` as part of the deploy. Keep the folder between deploys if you can: it holds the previous builds' files for a week, for players who still have the page open. Without it, their page needs a reload to load games it hasn't used yet.
 - **Email:** there's no email verification and no password reset yet; both need an email-sending service.
 - **Cheating:** scores only get plausibility checks (`src/scores.js`). Every board belongs to a published game (the built-in minigames were removed): a bare name is a time, 0.1 s to 1 hour, lower is better (levels, Pictured, Match); `<name>|score` is a whole number, higher is better (level points, Stack floors, Target hits). A level's points can't exceed what the level gives (1000 for finishing plus every collectable) when the player submitting owns it, and 2,001,000 otherwise. Rejected scores are logged in the server console. These checks stop impossible values, not a careful cheater: the game runs in the browser, so real validation would mean replaying runs on the server.
 - **CORS:** set `CORS_ORIGIN` to the site's real origin.

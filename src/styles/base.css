@@ -9,6 +9,9 @@
 @media (min-width:700px) and (hover:hover){ :root{ --pad:32px; } }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hidden}
+/* text can't be selected anywhere (menus, profiles, cards, the feed), so a drag or long press never highlights it; only text fields and what players write in comments can */
+body{-webkit-user-select:none;user-select:none}
+input,textarea,.ctext{-webkit-user-select:text;user-select:text}
 button{font:inherit;color:inherit}
 .gi{width:1em;height:1em;display:block;margin:auto;fill:currentColor}
 .hidden{display:none!important}

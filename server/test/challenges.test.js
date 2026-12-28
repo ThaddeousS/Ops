@@ -77,6 +77,27 @@ test('sending one back replaces the one answered', async () => {
   assert.strictEqual(a.incoming.length, 1); assert.strictEqual(a.incoming[0].score, 10.2); assert.strictEqual(a.outgoing.length, 0);
 });
 
+test('a challenge lasts 48 hours, beaten or not, then it is gone for both and can\'t be tried or sent back', async () => {
+  const raw = new (require('node:sqlite').DatabaseSync)(path.join(dataDir, 'mgs.db')), H = 3600e3;
+  const age = (id, ms) => raw.prepare('UPDATE challenges SET created = ? WHERE id = ?').run(Date.now() - ms, id);
+  const send = async (game) => (await call('POST', '/api/challenges', { token: A, body: { to: 'Ben', game, board: game, lower: true, score: 9 } })).body.id;
+  const list = async (token, k) => (await call('GET', '/api/challenges', { token })).body[k];
+  const open = await send('Clock One'), beaten = await send('Clock Two');
+  assert.ok(Math.abs((await list(B, 'incoming')).find((c) => c.id === open).left - 48 * H) < 5000);
+  assert.strictEqual((await call('POST', '/api/challenges/' + beaten + '/try', { token: B, body: { score: 5 } })).body.beaten, true);
+  age(open, 47 * H); age(beaten, 47 * H);
+  const left = (await list(A, 'outgoing')).find((c) => c.id === open).left;
+  assert.ok(left > 0.99 * H && left <= H, 'one hour left: ' + left);
+  age(open, 48 * H); age(beaten, 48 * H);
+  assert.strictEqual((await call('POST', '/api/challenges/' + open + '/try', { token: B, body: { score: 5 } })).status, 404);
+  const back = await call('POST', '/api/challenges', { token: B, body: { to: 'Ana', game: 'Clock Two', board: 'Clock Two', lower: true, score: 5, reply: beaten } });
+  assert.strictEqual(back.status, 410); assert.strictEqual(back.body.code, 'challenge_over');
+  assert.ok(!(await list(B, 'incoming')).some((c) => c.id === open || c.id === beaten));
+  assert.ok(!(await list(A, 'outgoing')).some((c) => c.id === open || c.id === beaten));
+  assert.ok(!(await list(A, 'incoming')).some((c) => c.game === 'Clock Two'));
+  raw.close();
+});
+
 test('a player game comes with its record; either side can remove a challenge', async () => {
   await call('PUT', '/api/published/lv1', { token: A, body: { id: 'lv1', mode: 'static', name: 'Ana Level', level: [{ kind: 'floor' }], player: { fx: 0, fy: 0 } } });
   await call('POST', '/api/challenges', { token: A, body: { to: 'Ben', game: 'Ana Level', board: 'Ana Level|score', lower: false, score: 1200 } });

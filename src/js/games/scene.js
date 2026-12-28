@@ -255,7 +255,7 @@ export function createScene() {
     if (p.anims.isPlaying || p.frame.name !== f) { p.anims.stop(); p.setFrame(f); }
   };
   s.setFace = d => { if (!TD || d === s.face) return; s.face = d; if (!s.player.anims.isPlaying) s.player.setFrame(stillFrame()); };   // maze: turn to face d
-  s.setSkin(0);
+  { const p = (s.rec || shared.curPub || {}).player; s.setSkin(p && SKINS[p.skin] ? p.skin : 0); }   // (a level that's only played has just its own skin's sheet loaded)
   s.pb = Mt.Bodies.rectangle(s.player.x, s.player.y, PW, PH, { chamfer: { radius: TD ? 12 : 16 }, label: 'player', density: .004, friction: 0, frictionStatic: 0, frictionAir: 0, restitution: 0,
     collisionFilter: { category: CAT.P, mask: CAT.S | CAT.D, group: 0 } });
   Mt.Body.setInertia(s.pb, Infinity); s.matter.world.add(s.pb);                  // never tips over

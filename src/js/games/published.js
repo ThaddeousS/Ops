@@ -1,7 +1,7 @@
 import { GAMES } from './index.js';
 import { cleanRec, getPubs } from '../store/storage.js';
 import { api, storeMode } from '../store/store.js';
-import { loadPhaser } from './phaser.js';
+import { artOf, loadPhaser } from './phaser.js';
 import { fitScale } from './hidpi.js';
 import { loadingScreen, warmUp } from './loading.js';
 import { collectHud } from './data.js';
@@ -64,7 +64,7 @@ function pubDef1(rec) {                                                         
         stop(); const mine = token; ctx.setScore(auto ? '0 pts' : '0.0s'); ctx.setInfo('');
         const load = loadingScreen(ctx.stage, rec.mode === 'maze');                 // until the level is ready to play (loading.js)
         load.set(0, 'Loading art\u2026');
-        loadPhaser(part => load.set(part * .5)).then(() => {
+        loadPhaser(part => load.set(part * .5), artOf(rec)).then(() => {
           if (mine !== token) return;
           load.set(.55, 'Building the level\u2026');
           let last = 0;

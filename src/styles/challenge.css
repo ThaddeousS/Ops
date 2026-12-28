@@ -28,4 +28,6 @@
 .htabs .fcard.chc .fname small.chg{color:var(--ink);font-weight:700}
 .htabs .fcard.chc .facts{gap:6px}
 .chtag{position:absolute;top:8px;left:8px;z-index:1;padding:2px 8px;border-radius:999px;background:rgba(0,0,0,.4);color:#fff;font-size:10px;font-weight:800;letter-spacing:.02em}
+.chleft{position:absolute;top:8px;right:8px;z-index:1;padding:2px 7px;border-radius:999px;background:rgba(0,0,0,.4);color:#fff;font-size:10px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}   /* time left of its 48 hours */
+.chleft.low{background:#ff4f7b}
 .chtag.new{background:#ffd23f;color:#1b1500}

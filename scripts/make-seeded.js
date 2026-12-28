@@ -320,7 +320,7 @@ function wings(start) {
 // a gallery picture on the object to follow and on a wrong one.
 function shells(start) {
   const makersG = lshuffle(MAKERS);
-  return [['Star Shuffle', 'star', 'gold', 3, 0, 'slow', 3], ['Picture Switch', 'ball', 'marble', 4, 2, 'normal', 4], ['Sleight of Hand', 'gem', 'ice', 6, 4, 'fast', 5]].map(([name, good, tex, cups, wrong, speed, rounds], k) => {
+  return [['Star Shuffle', 'star', 'gold', 3, 0, 'slow', 3], ['Picture Switch', 'ball', 'marble', 4, 2, 'normal', 4], ['Sleight of Hand', 'gem', 'ice', 6, 4, 'fast', 4]].map(([name, good, tex, cups, wrong, speed, rounds], k) => {
     const id = 'seed' + String(start + k + 1).padStart(2, '0'), r = { mode: 'shell', name, cups, wrong, rounds, speed, good, tex, useImgs: k === 1 };
     lshuffle(['ball', 'block', 'star', 'heart', 'gem', 'pyramid', 'moon', 'drop'].filter(o => o !== good)).slice(0, 6).forEach((o, j) => { r['bad' + j] = o; });
     if (r.useImgs) { const ps = lshuffle(PICS); r.img0 = ps[0]; r.img1 = ps[1]; }

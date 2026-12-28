@@ -10,6 +10,7 @@ import { PICTURES, isWebPic, picImg, picOf } from '../pictured/engine.js';
 import { playSfx } from '../sfx.js';
 import { canvasDensity } from '../density.js';
 import { SYM_ART } from '../pairs/pairs-data.js';
+import { loadPic, showWhile } from '../art.js';
 import { layOut } from '../pairs/logic.js';
 import { ASPECT, COUNT, MAX_PTS, SIZE, fitX, fitY, gap, mix, pointsFor, tidyBase } from './logic.js';
 
@@ -59,8 +60,6 @@ export function settle(rec, guess) {
 
 /* -------------------------------------------------------------------- play */
 const IN_MS = 350, OUT_MS = 650, TRAY_MS = 500, STEP_MS = 420, END_MS = 1500;
-const loaded = {};
-const load = src => loaded[src] || (loaded[src] = new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; }));
 // Plays rec in parent (which it fills). opts: top (px kept clear for the feed's score bar), onLook() when the stickers
 // show, onStart() when they can be dragged, onPlaced(n, total), onCount() once Done is tapped, onScore(points) as they're counted,
 // onOver(points, spotOn), onFail(text) (the background can't be loaded: the run never starts). Returns { stop }.
@@ -76,9 +75,9 @@ export function playStickers(parent, recIn, opts = {}) {
   const items = rec.level.map((o, k) => ({ k, slot: slots[k], pos: null, cx: 0, cy: 0, sc: 1 }));
   const art = [], pics = []; let bg = null, order = [...items];                  // order: bottom to top
   let stopped = false, raf = 0, W = 0, H = 0, dpr = 1, L = null, back = null, sprites = null, phase = 'load', at = 0, last = 0, dirty = true, drag = null, result = null, counted = 0, points = 0;
-  Promise.all([picImg(rec.pic).then(i => { bg = i; }, () => {}),
-    ...rec.level.flatMap((o, k) => { const id = stickerImg(rec, k); return [load(SYM_ART[o.s]).then(i => { art[k] = i; }), id ? picImg(id).then(i => { pics[k] = i; }, () => {}) : null]; })
-  ]).then(() => {
+  showWhile(parent, Promise.all([picImg(rec.pic).then(i => { bg = i; }, () => {}),
+    ...rec.level.flatMap((o, k) => { const id = stickerImg(rec, k); return [loadPic(SYM_ART[o.s]).then(i => { art[k] = i; }), id ? picImg(id).then(i => { pics[k] = i; }, () => {}) : null]; })
+  ])).then(() => {
     if (stopped) return;
     if (!bg) { if (opts.onFail) opts.onFail('The background picture couldn\u2019t be loaded.'); return; }
     to('look'); playSfx('pop', .4); if (opts.onLook) opts.onLook();

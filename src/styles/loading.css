@@ -11,3 +11,5 @@
 .gbar{width:100%;height:8px;border-radius:99px;background:rgba(24,50,74,.15);overflow:hidden}
 .gload.dark .gbar{background:rgba(255,255,255,.15)}
 .gbar i{display:block;height:100%;width:0;border-radius:inherit;background:#ffd23f;transition:width .2s ease}
+/* the first loading screen (#boot in index.html): while the page downloads and the profile loads (store.js) */
+.gload.srvwait{position:fixed;inset:0;z-index:30;background:var(--bg);color:var(--ink)}

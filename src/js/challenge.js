@@ -2,10 +2,10 @@
 // or maze run has none) can send it from the feed's end card ("Challenge a friend") to friends; each friend finds it
 // in the Challenges tab on their profile, and Play opens the game first in the feed in challenge mode (feed.js: the
 // slide shows who to beat, a second leaderboard of friends only, and at the end either a celebration with "Send it
-// back", or "Try again" / "Exit challenge"). Server: /api/challenges (server/src/app.js, db.js).
+// back", or "Try again" / "Exit challenge"). A challenge lasts 48 hours from when it was sent; its card counts down. Server: /api/challenges (server/src/app.js, db.js).
 import { shared } from './store/state.js';
 import { getAccount, storeMode } from './store/store.js';
-import { dropChallenge, getChallenges, getFriends, isOnlineNow, sendChallenge } from './social.js';
+import { dropChallenge, getChallenges, getFriends, isOnlineNow, retryLoad, sendChallenge } from './social.js';
 import { lookOf, paintAvatar, paintBadge, paintBg, premiumTag } from './home/looks.js';
 import { avatar, toast } from './home/helpers.js';
 import { challengeGame } from './games/published.js';
@@ -74,8 +74,15 @@ export function challengeFriends(c) {
 // back to the profile page with one of the social tabs open (home/page.js remembers the open tab in shared.homeTab)
 export function openTab(id) { shared.homeTab = id; show('home'); }
 
+export const isOver = c => Date.now() >= c.ends;
+function leftText(ms) {
+  const m = Math.floor(ms / 60000), h = Math.floor(m / 60);
+  return h ? h + 'h ' + m % 60 + 'm left' : m ? m + 'm left' : 'Under 1m left';
+}
+
 // play a challenge: its game first in the feed, in challenge mode
 export function playChallenge(c) {
+  if (isOver(c)) { toast('Time\u2019s up for that challenge'); return; }
   const def = challengeGame(c);
   if (!def) { toast('That game isn\u2019t available any more'); return; }
   shared.challenge = c;                                        // buildFeed (view.js) hands it to the first slide
@@ -97,28 +104,37 @@ export function challengesSection(onCount) {
       try { await dropChallenge(c.id); load(); } catch (e) { b.disabled = false; armed = 0; b.textContent = label; toast(e.status ? e.message : 'Can\u2019t reach the server'); }
     });
   };
-  const card = (p, lines, ...btns) => {
+  let clocks = [];                                              // [challenge, its time-left label]
+  const tick = () => {
+    if (!row.isConnected) { clearInterval(timer); return; }
+    if (clocks.some(([c]) => isOver(c))) { clocks = []; load(); return; }   // run out: the server has removed it
+    clocks.forEach(showLeft);
+  };
+  const showLeft = ([c, el]) => { const ms = c.ends - Date.now(); el.textContent = leftText(ms); el.classList.toggle('low', ms < 3 * 3600e3); };
+  const timer = setInterval(tick, 5000);
+  const card = (ch, p, lines, ...btns) => {
     const c = mk('div', 'fcard chc'), nm = mk('div', 'fname'), acts = mk('div', 'facts'), { av, look } = face(p, 'fav ' + (isOnlineNow(p.lastSeen) ? 'online' : 'offline'));
     paintBg(c, look.bg);
     nm.append(...nameEl(p), ...lines); acts.append(...btns);
     c.append(av, nm, acts);
+    if (ch.ends < Infinity) { const t = mk('span', 'chleft'); clocks.push([ch, t]); showLeft([ch, t]); c.prepend(t); }
     return c;
   };
   async function load() {
     let d;
-    try { d = await getChallenges(); } catch (e) { row.replaceChildren(mk('div', 'sempty', 'Couldn\u2019t load your challenges right now.')); return; }
-    const cards = [];
+    try { d = await getChallenges(); } catch (e) { row.replaceChildren(mk('div', 'sempty', 'Couldn\u2019t load your challenges right now. Trying again\u2026')); retryLoad(e, row, load); return; }
+    const cards = []; clocks = [];
     d.incoming.forEach(c => {
       const def = challengeGame(c), f = boardFmt(def, c.board), beaten = c.status === 'beaten';
       const lines = [mk('small', 'chg', c.game), mk('small', beaten ? 'live' : 'ask', beaten ? 'You beat ' + f(c.score) + '!' : 'Beat ' + f(c.score))];
       const play = btn(beaten ? 'Again' : 'Play', 'fbtn', () => playChallenge(c)); if (!def) { play.disabled = true; lines[1].textContent = 'Not available'; }
-      const el = card(c.from, lines, play, remove(c, 'Drop', 'Drop?')); if (!beaten) el.prepend(mk('span', 'chtag new', 'To beat'));
+      const el = card(c, c.from, lines, play, remove(c, 'Drop', 'Drop?')); if (!beaten) el.prepend(mk('span', 'chtag new', 'To beat'));
       cards.push({ open: !beaten, el });
     });
     d.outgoing.forEach(c => {
       const def = challengeGame(c), f = boardFmt(def, c.board), beaten = c.status === 'beaten';
       const lines = [mk('small', 'chg', c.game), mk('small', beaten ? 'live' : null, beaten ? 'Beat you: ' + f(c.best) : c.tries ? 'Your ' + f(c.score) + ' holds' : 'Your ' + f(c.score) + ' \u00b7 sent')];
-      const el = card(c.to, lines, remove(c, 'Remove', 'Remove?')); el.classList.add('sent'); el.prepend(mk('span', 'chtag', 'Sent'));
+      const el = card(c, c.to, lines, remove(c, 'Remove', 'Remove?')); el.classList.add('sent'); el.prepend(mk('span', 'chtag', 'Sent'));
       cards.push({ open: false, el });
     });
     const waiting = cards.filter(x => x.open).length;

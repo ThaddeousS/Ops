@@ -10,7 +10,8 @@ import { playSfx } from '../sfx.js';
 import { canvasDensity } from '../density.js';
 import { matImg, matSrc, materialsReady } from '../materials.js';
 import { SHELL_ART as ART } from './shell-data.js';
-import { RIGHT, WRONG, WRONGS, bonusAt, objectOf, plan, tenths, speedOf, texOf, tidyBase } from './logic.js';
+import { loadPic, showWhile } from '../art.js';
+import { RIGHT, WRONG, WRONGS, bonusAt, objectOf, plan, tenths, swapTime, texOf, tidyBase } from './logic.js';
 
 export const BG = ['#3a1d5c', '#1f4f4a'];
 export function tidyShell(r) {
@@ -27,7 +28,7 @@ export const kindTex = (r, k) => texOf(k ? kindOf(r, k).tex : r.tex);
 export const kindImg = (r, k) => r.useImgs && k <= r.wrong && r['img' + k] ? r['img' + k] : null;
 export const imgCredits = r => [...new Set(Array.from({ length: r.wrong + 1 }, (_, k) => isWebPic(kindImg(r, k)) && r['imgBy' + k]).filter(Boolean))];
 export const aimText = r => 'the ' + (kindImg(r, 0) ? 'picture ' : kindTex(r, 0).name.toLowerCase() + ' ') + kindOf(r, 0).name.toLowerCase();
-export const overText = (r, right) => right === r.rounds ? 'All ' + r.rounds + ' rounds right!' : right + ' of ' + r.rounds + ' rounds right.';
+export const overText = (r, right) => r.rounds === 1 ? (right ? 'You found it!' : 'Wrong cup this time.') : right === r.rounds ? 'All ' + r.rounds + ' rounds right!' : right + ' of ' + r.rounds + ' rounds right.';
 
 /* ---- art: the cup (an SVG, drawn on the canvas too) and the objects */
 const CW = 100, CH = 116;                                                         // the cup's box
@@ -49,29 +50,28 @@ export function shellSvg(recIn, uid = '') {                                     
 
 /* -------------------------------------------------------------------- play */
 const SHOW_MS = 2100, DROP_MS = 420, WAIT_MS = 260, LIFT_MS = 380, TELL_MS = 700, REST_MS = 1700;   // held up; coming down; before the first swap; lifting; before the other cups lift; the answer on show
-const picture = src => { const im = new Image(); im.src = src; return im.decode().then(() => im, () => null); };
 let art = null;
-const loadArt = () => art || (art = Promise.all([picture(ART.table.src), picture('data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${CW * 4}" height="${CH * 4}" viewBox="0 0 ${CW} ${CH}">${cupIn('c')}</svg>`)), materialsReady()]));
+const loadArt = () => art || (art = Promise.all([loadPic(ART.table.src), loadPic('data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${CW * 4}" height="${CH * 4}" viewBox="0 0 ${CW} ${CH}">${cupIn('c')}</svg>`)), materialsReady()]));
 // playShell(parent, rec, opts) -> { stop }. opts: top (keep clear of a score bar), onStart(), onRound(round, text),
 // onScore(points), onGuess(right so far, was it right), onOver(points, right).
 export function playShell(parent, recIn, opts = {}) {
-  const rec = tidyShell({ ...recIn }), n = rec.cups, swapMs = speedOf(rec.speed).ms, aim = aimText(rec);
+  const rec = tidyShell({ ...recIn }), n = rec.cups, aim = aimText(rec);
   parent.textContent = '';
   const cv = document.createElement('canvas'), g = cv.getContext('2d'), back = document.createElement('canvas');
   cv.style.cssText = 'display:block;width:100%;height:100%;touch-action:none';
   cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'Shell Game: follow ' + aim + ', then tap its cup');
   parent.appendChild(cv);
   let vw = 0, vh = 0, dpr = 1, stopped = false, raf = 0, last = 0, phase = 'load', t = 0, round = 0, points = 0, right = 0, table = null, cupPic = null, cw = 80, ch = 93, chip = 0, hot = -1;
-  let p = null, step = 0, guess = -1, askedAt = 0, took = -1, said = '', wasRight = false, told = false;   // guess: the cup tapped; askedAt: when the shuffle ended; took: ms to the tap, -1 before it
+  let swapMs = swapTime(rec.speed, 1), p = null, step = 0, guess = -1, askedAt = 0, took = -1, said = '', wasRight = false, told = false;   // guess: the cup tapped; askedAt: when the shuffle ended; took: ms to the tap, -1 before it
   let spots = [], cups = [], cupC = null, objs = [];                              // cups[i] = { at: its place, under, lift 0..1 }
   const pics = [], fx = [], dens = canvasDensity();                                // device px per CSS px, lowered when frames run slow (density.js)
-  Promise.all([loadArt().then(a => { table = a[0]; cupPic = a[1]; }), ...Array.from({ length: rec.wrong + 1 }, (_, k) => { const id = kindImg(rec, k); return id ? picImg(id).then(im => { pics[k] = im; }, () => {}) : null; })])
+  showWhile(parent, Promise.all([loadArt().then(a => { table = a[0]; cupPic = a[1]; }), ...Array.from({ length: rec.wrong + 1 }, (_, k) => { const id = kindImg(rec, k); return id ? picImg(id).then(im => { pics[k] = im; }, () => {}) : null; })]))
     .then(() => { if (stopped) return; vw = 0; if (opts.onStart) opts.onStart(); if (opts.onScore) opts.onScore(0); start(); });
 
   const say = text => { if (text !== said) { said = text; if (opts.onRound) opts.onRound(round, text); } };
   const to = ph => { phase = ph; t = 0; };
   const start = () => {                                                           // a new round: everything on show again
-    round++; p = plan(rec); step = 0; guess = -1; askedAt = 0; took = -1; told = false; cups = p.under.map((under, i) => ({ at: i, under, lift: 1 }));
+    round++; swapMs = swapTime(rec.speed, round); p = plan(rec); step = 0; guess = -1; askedAt = 0; took = -1; told = false; cups = p.under.map((under, i) => ({ at: i, under, lift: 1 }));
     to('show'); say('Watch ' + aim); playSfx('pickup', .4);
   };
 
@@ -181,6 +181,6 @@ export function playShell(parent, recIn, opts = {}) {
     if (txt) { let z = chip * .72; g.font = `900 ${z}px system-ui, sans-serif`; z = Math.min(z, z * (vw * .92) / g.measureText(txt).width); outlined(txt, vw / 2, y + chip * 1.45, z, '#fff'); }
   };
   raf = requestAnimationFrame(frame);
-  if (window.__pxTest) cv.shState = () => { const b = cv.getBoundingClientRect(); return { phase, round, points, right, took, step, steps: p ? p.swaps.length : 0, cw, spots, plan: p && p.at, cups: cups.map(c => ({ at: c.at, under: c.under, lift: c.lift, page: spots[c.at] && [b.left + spots[c.at].x, b.top + spots[c.at].y - ch / 2] })) }; };
+  if (window.__pxTest) cv.shState = () => { const b = cv.getBoundingClientRect(); return { phase, round, swapMs, points, right, took, step, steps: p ? p.swaps.length : 0, cw, spots, plan: p && p.at, cups: cups.map(c => ({ at: c.at, under: c.under, lift: c.lift, page: spots[c.at] && [b.left + spots[c.at].x, b.top + spots[c.at].y - ch / 2] })) }; };
   return { stop: () => { stopped = true; cancelAnimationFrame(raf); cv.removeEventListener('pointerdown', down); cv.removeEventListener('pointermove', move); removeEventListener('keydown', key); cv.remove(); } };
 }

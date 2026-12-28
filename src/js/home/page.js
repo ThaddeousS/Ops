@@ -3,7 +3,7 @@ import { GAMES } from '../games/index.js';
 import { ago, gico, mk } from '../feed.js';
 import { gameIcon } from '../games/icons.js';
 import { store, storeMode, getAccount, logOut } from '../store/store.js';
-import { fetchBoards, getFriends, searchPlayers, addFriend, acceptFriend, removeFriend, isOnlineNow } from '../social.js';
+import { fetchBoards, getFriends, searchPlayers, addFriend, acceptFriend, removeFriend, isOnlineNow, retryLoad } from '../social.js';
 import { openAccount } from '../account.js';
 import { recordingsSection } from '../recorder.js';
 import { challengesSection } from '../challenge.js';
@@ -263,7 +263,7 @@ function friendsSection(onFriends) {
   };
   async function load() {
     let d;
-    try { d = await getFriends(); } catch (e) { mine = [mk('div', 'sempty', 'Couldn\u2019t load your friends right now.')]; draw(); return; }
+    try { d = await getFriends(); } catch (e) { mine = [mk('div', 'sempty', 'Couldn\u2019t load your friends right now. Trying again\u2026')]; if (!found) draw(); retryLoad(e, row, load); return; }
     mine = [
       ...d.incoming.map(p => card(p, mk('small', 'ask', 'Wants to be friends'),
         btn('Accept', '', async () => { await acceptFriend(p.username); toast('You and ' + p.username + ' are now friends'); refresh(); }),

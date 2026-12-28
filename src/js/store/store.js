@@ -19,7 +19,7 @@ const FROM_FILE = location.protocol === 'file:';
 const API = (CONFIGURED || (FROM_FILE ? 'http://localhost:3000/api' : '/api')).replace(/\/$/, '');
 const LS = 'mgs:';
 const LIST_CAP = 30;
-const PLAYER_KEY = LS + 'player', TOKEN_KEY = LS + 'token';
+const PLAYER_KEY = LS + 'player', TOKEN_KEY = LS + 'token', SERVER_KEY = LS + 'server';   // SERVER_KEY: the API address that answered this page before (index.html reads it too)
 
 let online = false;
 const NO_LIMITS = { id: 'free', name: 'Free', recordings: 0, seconds: 30, games: Infinity };   // local mode: no plans, nothing leaves the browser
@@ -64,6 +64,33 @@ async function failure(r, method, path) {      // an Error with the server's rep
   const e = new Error(info.error || method + ' ' + path + ': ' + r.status);
   e.status = r.status; e.code = info.code; e.field = info.field; e.info = info;
   return e;
+}
+// worth trying again: no answer, a server error, too many requests, or a refusal that isn't from our API (a tunnel or proxy in between)
+export const passing = e => !e.status || e.status >= 500 || e.status === 408 || e.status === 429 || !(e.info && e.info.error);
+const pause = ms => new Promise(r => setTimeout(r, ms));
+// The profile comes first: every other read waits until it's on the screen (profileShown, called by main.js), and then
+// at most READS of them run at a time, in the order they were asked for.
+const READS = 3;
+let openGate, reading = 0;
+const gate = new Promise(r => { openGate = r; }), line = [];
+export const whenShown = fn => { gate.then(fn); };                               // background work to start after the first screen
+export function profileShown() {
+  const boot = document.getElementById('boot'); if (boot) boot.remove();
+  requestAnimationFrame(() => setTimeout(openGate, 0)); setTimeout(openGate, 500);   // (no animation frames in a background tab)
+}
+async function turn(fn) {
+  await gate;
+  if (reading < READS) reading++; else await new Promise(r => line.push(r));     // the one that finishes hands its place on
+  try { return await fn(); } finally { const next = line.shift(); if (next) next(); else reading--; }
+}
+// a read, tried up to 3 times within about 12 s
+async function read(method, path, body) {
+  await gate;
+  const t0 = Date.now();
+  for (let n = 0; ; n++) {
+    try { return await turn(() => req(method, path, body)); }
+    catch (e) { if (n >= 2 || !passing(e) || Date.now() - t0 > 12000) throw e; await pause(600 * 3 ** n * (.7 + Math.random() * .6)); }
+  }
 }
 // binary bodies (recorded runs): send a Blob as the body and get the JSON reply, or fetch one as a Blob
 async function blobReq(method, path, blob, timeout) {
@@ -117,7 +144,7 @@ function localSnapshot() {                    // what the pre-server builds kept
   try {
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
-      if (!k.startsWith(LS) || k === PLAYER_KEY || k === TOKEN_KEY) continue;
+      if (!k.startsWith(LS) || k === PLAYER_KEY || k === TOKEN_KEY || k === SERVER_KEY) continue;
       const key = k.slice(LS.length), v = ls.get(key);
       if (key in lists) { if (Array.isArray(v)) out[key] = v; } else if (v !== null) out.kv[key] = v;
     }
@@ -126,7 +153,7 @@ function localSnapshot() {                    // what the pre-server builds kept
 }
 
 async function loadMe() {
-  try { return await req('GET', '/me'); }
+  try { return await req('GET', '/me', undefined, 15000); }
   catch (e) {
     if (e.status === 401 && e.code === 'bad_token') { TOKEN = null; raw.set(TOKEN_KEY, null); toast('Your session ended \u2014 please log in again'); return req('GET', '/me'); }
     if (e.status === 401 && e.code === 'not_guest') { PID = newGuestId(); return req('GET', '/me'); }   // that id became an account
@@ -134,10 +161,45 @@ async function loadMe() {
   }
 }
 
+// a page that has had a server here before, or has someone logged in, waits for it (a restart, a slow link) and keeps
+// trying: falling back to local mode would show a guest's profile in place of theirs. "Play offline" goes on without it.
+// The loading screen itself is in index.html (#boot), so it shows while this script is still downloading.
+function waitingScreen() {
+  let skip;
+  const skipped = new Promise(r => { skip = r; }), boot = document.getElementById('boot'), note = boot.querySelector('.glabel');
+  note.textContent = 'Loading your profile\u2026';
+  const offer = () => {
+    clearTimeout(timer); if (boot.querySelector('button')) return;
+    const off = document.createElement('button'); off.type = 'button'; off.className = 'fbtn ghost'; off.textContent = 'Play offline';
+    off.addEventListener('click', () => skip('offline')); note.after(off);
+  };
+  const timer = setTimeout(offer, 4000);
+  return { skipped, failed: () => { note.textContent = 'Can\u2019t reach the server. Trying again\u2026'; offer(); }, close: () => clearTimeout(timer) };
+}
+// the answer to the request index.html made while this script was downloading, if it was for this player
+async function earlyMe() {
+  const e = window.__early; window.__early = null;
+  return e && e.api === API && e.who === (TOKEN || PID) ? Promise.race([e.me, pause(15000)]) : null;
+}
+async function firstLoad() {
+  const known = !!TOKEN || (!FROM_FILE && !!raw.get(SERVER_KEY));
+  if (!known) { await req('GET', '/health', undefined, FROM_FILE ? 1500 : 6000); return loadMe(); }   // no server at all (the Claude artifact) answers this with an error at once
+  const w = waitingScreen();
+  try {
+    for (let n = 0; ; n++) {
+      const r = await Promise.race([(n ? loadMe() : earlyMe().then(me => me || loadMe())).then(me => ({ me }), e => ({ e })), w.skipped]);
+      if (r === 'offline') throw new Error('offline');
+      if (r.me) return r.me;
+      if (!passing(r.e)) throw r.e;
+      w.failed();
+      if (await Promise.race([pause(Math.min(4000, 700 * 2 ** n)), w.skipped]) === 'offline') throw new Error('offline');
+    }
+  } finally { w.close(); }
+}
+
 export async function initStore() {
   try {
-    await req('GET', '/health', undefined, 1500);
-    let me = await loadMe();
+    let me = await firstLoad();
     if (me.empty && !me.account) {            // first visit with a server: bring this browser's old data along
       const old = localSnapshot();
       if (Object.keys(old.kv).length || old.drafts.length || old.published.length) {
@@ -148,7 +210,7 @@ export async function initStore() {
     }
     kv = me.kv || {}; lists.drafts = me.drafts || []; lists.published = me.published || [];
     account = me.account || null; limits = me.limits || NO_LIMITS;
-    online = true;
+    online = true; raw.set(SERVER_KEY, API);
   } catch (e) {
     online = false; account = null; limits = NO_LIMITS; kv = {};
     lists.drafts = Array.isArray(ls.get('drafts')) ? ls.get('drafts') : [];
@@ -188,7 +250,8 @@ export async function logOut() {
 }
 
 /* ---- for the social features (leaderboards, players, friends): returns the parsed reply, throws on errors */
-export const api = (method, path, body) => req(method, path, body);
+export const api = (method, path, body) => (method === 'GET' ? read : req)(method, path, body);
+export const apiRead = read;                                                     // for a POST that only reads
 export const apiSlow = (method, path, body, timeout) => req(method, path, body, timeout);   // for slow calls (the picture search)
 export const apiUrl = path => API + path;                                       // for <img> sources (public routes)
 // a better score for a leaderboard; queued like other writes (one pending update per board)

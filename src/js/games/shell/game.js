@@ -1,6 +1,6 @@
 // A published Shell Game as a feed minigame (published.js calls this for records with mode 'shell').
 // Scored in points, higher is better. def.canvas: a recorded run films the canvas (recorder.js).
-import { BONUS, RIGHT, WRONG, pointsFor, speedOf } from './logic.js';
+import { BONUS, RIGHT, WRONG, pointsFor, roundsText, speedOf } from './logic.js';
 import { BG, aimText, imgCredits, overText, playShell, tidyShell } from './engine.js';
 
 export function shellDef(recIn) {
@@ -10,7 +10,7 @@ export function shellDef(recIn) {
   return {
     name: rec.name, pubId: rec.id, canvas: true, c1: BG[0], c2: BG[1],
     metrics: [{ label: 'Points', key: rec.name + '|score', lower: false, fmt, board }], lower: false, fmt, board, key: rec.name + '|score',   // '|score': the server's higher-is-better boards (scores.js)
-    desc: 'Follow ' + aimText(rec) + ' under one of ' + rec.cups + ' cups while they trade places, then tap its cup. ' + n + ' rounds, ' + speedOf(rec.speed).name.toLowerCase() + ' shuffle. A right guess is ' + RIGHT + ' points plus up to ' + BONUS + ' for speed, a wrong one takes ' + WRONG + ' off.'
+    desc: 'Follow ' + aimText(rec) + ' under one of ' + rec.cups + ' cups while they trade places, then tap its cup. ' + roundsText(n) + ', ' + speedOf(rec.speed).name.toLowerCase() + (n > 1 ? ' shuffle at first, faster each round' : ' shuffle') + '. A right guess is ' + RIGHT + ' points plus up to ' + BONUS + ' for speed, a wrong one takes ' + WRONG + ' off.'
       + (credits.length ? ' Pictures: ' + credits.join('; ') + '.' : ''),         // searched pictures' credits (author, license)
     make(ctx) {
       let run = null;

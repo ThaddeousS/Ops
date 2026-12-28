@@ -18,6 +18,7 @@ import { playSfx } from '../sfx.js';
 import { rampAt } from '../ramp.js';
 import { canvasDensity } from '../density.js';
 import { ARCHERY_ART as ART } from './archery-data.js';
+import { loadPics, showWhile } from '../art.js';
 
 export { COLOURS };
 // v: the bottom track's speed at the start, in medium target radii a second
@@ -81,8 +82,8 @@ export function archerySvg(recIn, uid = '') {
 }
 
 /* ---- the game */
-let artReady = null; const pics = {};
-const loadArt = () => artReady || (artReady = Promise.all(Object.entries(ART).map(([k, a]) => { const im = new Image(); im.src = a.src; pics[k] = im; return im.decode().catch(() => {}); })));
+const pics = {};
+const loadArt = () => loadPics(Object.entries(ART).map(([k, a]) => [k, a.src]), pics);
 const INTRO_MS = 1300, DRAW_MS = 150, RELOAD_MS = 200, FALL_MS = 260;
 const GRIP = [.54, .472], TIPS = [[.012, .035], [.985, .925]];                       // in the bow picture, as fractions of its size
 
@@ -101,7 +102,7 @@ export function playArchery(parent, recIn, opts = {}) {
   const lanes = TRACKS.map((t, i) => ({ ...t, i, dir: i % 2 ? -dir0 : dir0, items: [], run: 0, gap: 0, belt: 0 }));
   const dens = canvasDensity();                                                  // device px per CSS px, lowered when frames run slow (density.js)
   const top = () => Math.max(0, opts.top || 0) + 12, chipH = () => Math.max(34, Math.min(46, H * .06));
-  Promise.all([loadArt(), ...Array.from({ length: rec.objs + 1 }, (_, k) => { const id = kindImg(rec, k); return id ? picImg(id).then(im => { mine[k] = im; }, () => {}) : null; })])
+  showWhile(parent, Promise.all([loadArt(), ...Array.from({ length: rec.objs + 1 }, (_, k) => { const id = kindImg(rec, k); return id ? picImg(id).then(im => { mine[k] = im; }, () => {}) : null; })]))
     .then(() => { if (!stopped) { W = 0; phase = 'intro'; t0 = performance.now(); } });   // W = 0: the background is drawn again, now with its picture
 
   const layout = () => {

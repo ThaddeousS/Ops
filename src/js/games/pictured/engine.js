@@ -3,6 +3,7 @@
 // (pic), how many pieces (pieces, PIECES.min..max) and how big it is drawn (size: an id from PIC_SIZES).
 // The cracks are new on every play (fracture() with a random seed); thumbnails use a fixed seed so they don't change.
 import { PICTURES } from './pictures-data.js';
+import { loadPic, showWhile } from '../art.js';
 import { playSfx } from '../sfx.js';
 import { apiUrl } from '../../store/store.js';
 import { canvasDensity } from '../density.js';
@@ -27,8 +28,9 @@ export { PICTURES };
 const imgs = {};
 export function picImg(id) {                                                     // the picture, decoded (cached)
   const p = picOf(id);
+  if (!p.web) return loadPic(p.src);
   if (!imgs[p.id]) imgs[p.id] = new Promise((res, rej) => {
-    const im = new Image(); if (p.web) im.crossOrigin = 'anonymous';             // (the creator's cards ask the same way, so the cached copy fits)
+    const im = new Image(); im.crossOrigin = 'anonymous';             // (the creator's cards ask the same way, so the cached copy fits)
     im.onload = () => (im.decode ? im.decode().catch(() => {}) : Promise.resolve()).then(() => res(im)); im.onerror = rej; im.src = p.src;
   });
   imgs[p.id].catch(() => { delete imgs[p.id]; });                                   // a failed load is tried again next time
@@ -308,7 +310,7 @@ export function playPictured(parent, rec, opts = {}) {
     }
   };
   if (window.__pxTest) cv.pxState = () => L && pieces.map(p => ({ x: p.x, y: p.y, home: home(p), locked: p.locked, playing: !!playAt }));   // headless tests only
-  picImg(rec.pic).then(im => {
+  showWhile(parent, picImg(rec.pic)).then(im => {
     if (stopped) return; img = im; L = null; layout(); t0 = performance.now(); raf = requestAnimationFrame(frame);
   }, () => { if (!stopped && opts.onFail) opts.onFail('Couldn\u2019t load the picture.'); });
   return { stop() { stopped = true; cancelAnimationFrame(raf); cv.remove(); peekBtn.remove(); }, canvas: cv };

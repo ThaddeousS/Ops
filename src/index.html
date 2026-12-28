@@ -7,8 +7,31 @@
 <title>Minigame Shorts</title>
 <meta name="claude:search" content="A vertical swipe feed of tiny minigames, like short-video apps but every card is a playable game: tap targets, reaction tests, stacking, flapping, memory and number games with best scores and leaderboards. A profile page tracks your runs, and a built-in level creator lets you make and publish your own platformer and top-down maze levels with walls, slopes, springs, liquids, enemies and collectables. Dark, colourful mobile-style cards.">
 
+<script>
+/* ask for the player's profile now, while the rest of this (large) page is still downloading: store.js firstLoad picks
+   it up. Only where a server has answered before (mgs:server keeps its API address) */
+(function () {
+  try {
+    var a = localStorage.getItem('mgs:server'), t = localStorage.getItem('mgs:token'), p = localStorage.getItem('mgs:player');
+    if (!a || a.length < 2 || !(t || p)) return;
+    var r = fetch(a + '/me', { headers: t ? { Authorization: 'Bearer ' + t } : { 'X-Player-Id': p } }).then(function (x) { return x.ok ? x.json() : null; }, function () { return null; });
+    window.__early = { api: a, who: t || p, me: r };
+  } catch (e) {}
+})();
+/* the server build's script is a file: ask for it again if it doesn't arrive (webpack fetches the others itself) */
+(function () {
+  var n = 0;
+  addEventListener('error', function (e) {
+    var s = e.target;
+    if (!s || s.tagName !== 'SCRIPT' || !/assets\/main\./.test(s.src)) return;
+    if (++n > 6) { var l = document.querySelector('#boot .glabel'); if (l) l.textContent = 'Could not load the games. Check your connection and reload.'; return; }
+    setTimeout(function () { var x = document.createElement('script'); x.src = s.src; document.body.appendChild(x); }, 500 * n);
+  }, true);
+})();
+</script>
 </head>
 <body>
+<div class="gload dark srvwait" id="boot"><div class="gbox"><div class="gspin"></div><div class="glabel" role="status">Loading&hellip;</div></div></div>
 <div class="home hidden" id="home"></div>
 <div class="create hidden" id="create"></div>
 <div class="feed hidden" id="feed"></div>

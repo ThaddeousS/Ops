@@ -6,7 +6,8 @@
 // Record: { id, mode: 'sling', shots, height, mat, dist, level: [{kind: 'block', c, r, m}], updated, name, player: {} }:
 // blocks sit on a COLS x ROWS grid over the platform (c from the left, r from the platform up); m is each block's
 // material (MATS id). rec.mat is the creator's material for new blocks, and the material of older blocks without m.
-import PhaserLib from 'phaser-prebuilt';
+import { PhaserLib, loadPic, loadPics, phaserLib, showWhile } from '../art.js';
+import { loadingScreen } from '../loading.js';
 import { matSrc } from '../materials.js';
 import { SLING_ART } from './sling-data.js';
 import { playSfx } from '../sfx.js';
@@ -117,7 +118,13 @@ const slingShape = dx => `<image href="${SLING_ART.src}" x="${(SX + dx).toFixed(
 
 // playSling(parent, rec, opts) -> { stop }. opts: top (keep clear of a score bar), verify (the publish check first),
 // onStart(), onScore(points), onShot(left), onWin(points), onOver(points, knocked), onFell().
-export function playSling(parent, recIn, opts = {}) {
+export function playSling(parent, rec, opts = {}) {
+  let run = null, stopped = false;
+  const need = Promise.all([phaserLib(), loadPic(SLING_ART.src)]);
+  showWhile(parent, need).then(() => { if (!stopped) run = playNow(parent, rec, opts); }, () => { if (!stopped) loadingScreen(parent, true).fail('Couldn\u2019t load the game.'); });
+  return { stop: () => { stopped = true; if (run) run.stop(); } };
+}
+function playNow(parent, recIn, opts) {
   const M = PhaserLib.Physics.Matter.Matter, { Engine, Bodies, Body, Composite, Events } = M;
   const rec = tidySling({ ...recIn, level: (recIn.level || []).slice() }), top = FLOOR - heightOf(rec.height).h;
   const A = { x: distOf(rec.dist).x, y: ANCHOR.y }, DXS = A.x - ANCHOR.x;           // the slingshot's anchor, and how far it is from Close
@@ -128,12 +135,12 @@ export function playSling(parent, recIn, opts = {}) {
   view.style.cssText = 'display:block;width:100%;height:100%;touch-action:none';
   parent.appendChild(view);
   const g = cv.getContext('2d');
-  const imgs = {}; ['dirt', 'stone', ...MATS.map(x => x.id)].forEach(k => { const im = new Image(); im.src = matSrc(k); imgs[k] = im; });
-  const frameImg = new Image(); frameImg.src = SLING_ART.src;
+  const imgs = {}; loadPics([...new Set(['dirt', 'stone', ...MATS.map(x => x.id)])].map(k => [k, matSrc(k)]), imgs);
+  let frameImg = null; loadPic(SLING_ART.src).then(im => { frameImg = im; });
   let fcv = null, fcScale = 0;
   const frameCanvas = sc => {                                                     // the frame at its size on screen, in device px (made again on resize)
     if (fcv && fcScale === sc) return fcv;
-    if (!frameImg.complete || !frameImg.naturalWidth) return null;
+    if (!frameImg) return null;
     const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(SW * sc)); c.height = Math.max(1, Math.round(SH * sc));
     const cg = c.getContext('2d'); cg.imageSmoothingQuality = 'high'; cg.drawImage(frameImg, 0, 0, c.width, c.height);
     fcv = c; fcScale = sc; return c;

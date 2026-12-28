@@ -4,7 +4,7 @@ import { GAMES } from './games/index.js';
 import { gameIcon } from './games/icons.js';
 import { store, storeMode, getAccount, submitScore } from './store/store.js';
 import { cachedBoard, challengeTry, fetchBoard, fetchFriendsBoard, sendChallenge } from './social.js';
-import { canChallenge, celebrate, challengeFriends, openTab } from './challenge.js';
+import { canChallenge, celebrate, challengeFriends, isOver, openTab } from './challenge.js';
 import { toast } from './home/helpers.js';
 import { recAvailable, recButtonHtml, recFinish, recHalt, recStart, recordedPlay } from './recorder.js';
 
@@ -141,6 +141,10 @@ export function addSlide(def, ch = null) {                                   // 
     if (v != null) challengeTry(c.id, v).catch(() => {});                       // the sender sees tries and when it's beaten
     if (v != null && S.loadF) setTimeout(S.loadF, 1500);                         // the friends board, once the new score has reached the server
     cta.hidden = true;
+    if (isOver(c)) {                                                             // its 48 hours ran out: nothing to beat or send back any more
+      h2.textContent = 'Time\u2019s up'; pEl.textContent = from + '\u2019s challenge ran out before this run ended.';
+      chBtn('Exit challenge', 'main', exitChallenge); return;
+    }
     if (won) {
       icoEl.innerHTML = gico('trophy'); h2.textContent = 'You beat ' + from + '!';
       pEl.textContent = chFmt(v) + ' beats their ' + chFmt(c.score) + '. Send it back and see if they can beat yours.';

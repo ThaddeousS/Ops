@@ -3,7 +3,8 @@
 //   PORT         port to listen on (default 3000)
 //   HOST         interface (default 0.0.0.0, so phones on the same network can connect)
 //   DATA_DIR     folder for the SQLite database mgs.db (default server/data)
-//   STATIC_DIR   folder served at / (default ../dist, the built page); set to "" to serve the API only
+//   STATIC_DIR   folder served at / (default ../dist-server, the server build, or ../dist, the single-file page, when
+//                that hasn't been built); set to "" to serve the API only
 //   CORS_ORIGIN  allowed browser origin for the API (default *)
 //   MODERATION   "off" publishes recorded runs without the nudity check (default: on)
 //   MOD_REJECT   score (0..1) at which a recording is rejected (default 0.6)
@@ -13,6 +14,7 @@
 //   BILLING_FAKE "on" sells plans with pretend payments (fakepay.js), until there's a STRIPE_SECRET_KEY; never with NODE_ENV=production
 //   STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, PUBLIC_URL, BILLING_LIVE   selling plans: see .env.example
 // npm's start scripts also read them from server/.env.
+const fs = require('fs');
 const path = require('path');
 const { createDb } = require('./db');
 const { createApp } = require('./app');
@@ -26,9 +28,10 @@ const { createFakePay } = require('./fakepay');
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '0.0.0.0';
 const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(__dirname, '..', 'data'));
-const STATIC_DIR = process.env.STATIC_DIR === '' ? null : path.resolve(process.env.STATIC_DIR || path.join(__dirname, '..', '..', 'dist'));
+const STATIC_DIR = process.env.STATIC_DIR === '' ? null : path.resolve(process.env.STATIC_DIR || ['dist-server', 'dist'].map((d) => path.join(__dirname, '..', '..', d)).find((d, i) => i || fs.existsSync(path.join(d, 'index.html'))));
 
 const db = createDb(DATA_DIR);
+{ const sweep = () => { try { db.sweepChallenges(); } catch (e) { console.error('Challenge cleanup failed:', e.message); } }; sweep(); setInterval(sweep, 3600e3).unref(); }   // challenges last 48 hours
 // recorded runs are checked for nudity and bad language on this server before others can see them
 // (MODERATION=off approves them unchecked; MOD_AUDIO=off skips the speech check)
 const moderation = process.env.MODERATION === 'off' ? null : createModerator({

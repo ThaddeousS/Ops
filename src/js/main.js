@@ -1,6 +1,7 @@
 import '../styles/index.css';                       // every stylesheet, in cascade order (src/styles/)
 import { shared } from './store/state.js';
-import { initStore } from './store/store.js';
+import { initStore, profileShown, whenShown } from './store/store.js';
+import { fetchSfx } from './games/sfx.js';
 import { backfillScores } from './social.js';
 import { GAMES } from './games/index.js';
 import { getDrafts, getPubs } from './store/storage.js';
@@ -54,7 +55,12 @@ initStore().then(() => {                                  // player data first (
       return;
     }
     const [v, a, id, pid, bl, sc] = fromHash(); if (v !== shared.view || (v === 'player' && a !== shared.playerName) || (v === 'setup' && a !== setupMode) || (v === 'template' && a !== templateMode) || (v === 'platformer' && (a !== shared.scrollMode || (!!bl && !shared.curDraft.id) !== curBlank || (!shared.curDraft.id && !pid && a !== 'static' && a !== 'maze' && sc !== curScroll) || (id || null) !== shared.curDraft.id || (pid || null) !== (shared.curPub && shared.curPub.id || null))) || (PUZ_VIEWS.includes(v) && ((id || null) !== shared.curDraft.id || (pid || null) !== (shared.curPub && shared.curPub.id || null)))) show(v, a, true, id, pid, bl, sc); });
-  syncPubGames(); loadShared();                          // everyone's published games arrive in the background
-  backfillScores(GAMES);                                  // put bests this player already had on the leaderboards
+  syncPubGames();
   const [v, a, id, pid, bl, sc] = fromHash(); show(v, a, true, id, pid, bl, sc);
+  profileShown();                                         // the first screen is up: everything else loads in the background from here
+  whenShown(() => {
+    fetchSfx().catch(() => {});                           // the sounds, ready for the first game (server build)
+    loadShared();                                         // everyone's published games
+    backfillScores(GAMES);                                // put bests this player already had on the leaderboards
+  });
 });

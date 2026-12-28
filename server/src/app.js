@@ -17,6 +17,7 @@ const { ID_RE: AVATAR_RE } = require('./avatars');
 const { PLANS, OFFERS, CURRENCY, planOf } = require('./plans');
 const { premiumIn, newPremium } = require('./premium');
 const { BillingError } = require('./billing');
+const { cacheAssets, compressedPage } = require('./page');
 
 const PLAYER_RE = /^[A-Za-z0-9_-]{8,64}$/;
 const REC_RE = /^[A-Za-z0-9_-]{1,64}$/;
@@ -189,6 +190,14 @@ function createApp({ db, billing = null, billingLimit = { max: 30, windowMs: 10 
     if (friendsOnly && req.player.kind !== 'user') return fail(res, 403, 'Log in to see friends', { code: 'login_required' });
     const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 10));
     res.json(db.leaderboard(req.params.board, req.player.id, { limit, friendsOnly }));
+  });
+
+  // many boards at once (the profile page asks for every game's)
+  app.post('/api/leaderboards', (req, res) => {
+    const { boards, limit } = req.body || {};
+    if (!Array.isArray(boards) || boards.length > 200 || boards.some((b) => typeof b !== 'string' || !b || b.length > MAX_KEY)) return fail(res, 400, 'body must be {"boards": [names]} (at most 200)');
+    const n = Math.min(50, Math.max(1, Number(limit) || 10));
+    res.json(boards.map((b) => db.leaderboard(b, req.player.id, { limit: n })));
   });
 
   /* ---- players and friends (accounts only) */
@@ -430,14 +439,14 @@ function createApp({ db, billing = null, billingLimit = { max: 30, windowMs: 10 
 
   app.use('/api', (req, res) => fail(res, 404, 'not found'));
 
-  // the built page (dist/index.html), so one server serves app and API from the same origin
-  if (staticDir && fs.existsSync(staticDir)) app.use(express.static(staticDir));
+  // the built page (dist-server/ or dist/), so one server serves app and API from the same origin
+  if (staticDir && fs.existsSync(staticDir)) { app.use(compressedPage(staticDir)); app.use(express.static(staticDir, { setHeaders: cacheAssets(staticDir) })); }
 
   // errors (bad JSON, too large, conflicts from the database, disk problems)
   app.use((err, req, res, next) => {
     const status = err.status || err.statusCode || 500;
     if (status >= 500) console.error(err);
-    res.status(status).json({ error: status >= 500 ? 'server error' : err.message, ...(err.field ? { field: err.field } : {}) });
+    res.status(status).json({ error: status >= 500 ? 'server error' : err.message, ...(err.field ? { field: err.field } : {}), ...(status < 500 && err.code ? { code: err.code } : {}) });
   });
 
   return app;

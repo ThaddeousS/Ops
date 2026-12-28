@@ -4,8 +4,8 @@ export const RIGHT = 100, WRONG = 50;                                           
 export const BONUS = 100;                                                         // on top of a right guess: 1 less for every tenth of a second since the shuffle ended
 export const tenths = ms => Math.floor(Math.max(0, ms) / 100);
 export const bonusAt = ms => Math.max(0, BONUS - tenths(ms));
-export const CUPS = { min: 3, max: 7, def: 3 }, ROUNDS = { min: 2, max: 5, def: 3 }, WRONGS = 6;   // WRONGS: the most wrong objects; always at most one less than the cups
-export const SPEEDS = [                                                           // ms: one swap; n: swaps in a round, one more for each cup over 3
+export const CUPS = { min: 3, max: 7, def: 3 }, ROUNDS = { min: 1, max: 4, def: 3 }, WRONGS = 6;   // WRONGS: the most wrong objects; always at most one less than the cups
+export const SPEEDS = [                                                           // ms: one swap in the first round; n: swaps in a round, one more for each cup over 3
   { id: 'slow', name: 'Slow', ms: 640, n: 6 }, { id: 'normal', name: 'Normal', ms: 450, n: 8 }, { id: 'fast', name: 'Fast', ms: 310, n: 10 }, { id: 'crazy', name: 'Crazy', ms: 215, n: 13 }];
 // the objects: an outline on a 100 x 100 square, filled with a material tile or a picture; tex: what it's made of as a wrong object
 const STAR = 'M' + Array.from({ length: 10 }, (_, i) => { const a = Math.PI * (i / 5 - .5), r = i % 2 ? 22 : 48; return (50 + r * Math.cos(a)).toFixed(1) + ' ' + (53 + r * Math.sin(a)).toFixed(1); }).join('L') + 'z';
@@ -24,6 +24,9 @@ export const TEXTURES = [                                                       
 export const objectOf = id => OBJECTS.find(o => o.id === id) || OBJECTS[0];
 export const texOf = id => TEXTURES.find(t => t.id === id) || TEXTURES[0];
 export const speedOf = id => SPEEDS.find(s => s.id === id) || SPEEDS[1];
+export const FASTER = .2;                                                         // each round shuffles this much faster than the one before
+export const swapTime = (id, round) => speedOf(id).ms / Math.pow(1 + FASTER, Math.max(0, round - 1));   // ms a swap takes in this round (from 1)
+export const roundsText = n => n + (n === 1 ? ' round' : ' rounds');
 const whole = (n, lo, hi, def) => { const v = n == null ? NaN : Math.round(+n); return Math.max(lo, Math.min(hi, Number.isFinite(v) ? v : def)); };
 export function tidyBase(r) {                                                     // everything but the pictures (engine.js tidyShell does those too)
   r.cups = whole(r.cups, CUPS.min, CUPS.max, CUPS.def); r.rounds = whole(r.rounds, ROUNDS.min, ROUNDS.max, ROUNDS.def); r.wrong = whole(r.wrong, 0, r.cups - 1, 0);

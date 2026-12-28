@@ -10,7 +10,7 @@
 // Record: { id, mode: 'dropcatch', catcher, speed, size, mat, useImgs, img0..img3, imgBy0..3, music, updated, name,
 // level: [], player: {} }. tidyDropCatch(rec) clamps a record.
 // Screen density: hidpi.js, as the Phaser levels (fillScale: K device px per CSS px, lowered while frames run slow).
-import PhaserLib from 'phaser-prebuilt';
+import { PhaserLib, phaserLib, showWhile } from '../art.js';
 import { PICTURES, isWebPic, picImg, picOf } from '../pictured/engine.js';
 import { playSfx } from '../sfx.js';
 import { rampAt } from '../ramp.js';
@@ -101,7 +101,13 @@ export const matIconSvg = m => `<svg viewBox="0 0 48 24"><defs><pattern id="dcmi
 
 // playDropCatch(parent, rec, opts) -> { stop }. opts: top (px kept free at the top, under the feed's score bar), onStart(),
 // onScore(blocks), onOver(blocks). The only control is dragging: the catcher glides to the finger (or the mouse).
-export function playDropCatch(parent, recIn, opts = {}) {
+export function playDropCatch(parent, rec, opts = {}) {
+  let run = null, stopped = false;
+  if (PhaserLib) return playNow(parent, rec, opts);
+  showWhile(parent, phaserLib()).then(() => { if (!stopped) run = playNow(parent, rec, opts); }, () => { if (!stopped) loadingScreen(parent, true).fail('Couldn\u2019t load the game.'); });
+  return { stop: () => { stopped = true; if (run) run.stop(); } };
+}
+function playNow(parent, recIn, opts) {
   const rec = tidyDropCatch({ ...recIn }), sp = speedOf(rec.speed), bk = blockOf(rec.size), ck = catcherOf(rec.catcher), mat = matOf(rec.mat);
   const M = PhaserLib.Physics.Matter.Matter, { Engine, Bodies, Body, Composite, Events } = M;
   parent.textContent = '';
@@ -115,7 +121,7 @@ export function playDropCatch(parent, recIn, opts = {}) {
   engine.gravity.y = GRAVITY;                                                     // 2000 px/s/s: piles of 40 to 80 px blocks sit firm (a falling block's speed is set, not gravity's)
 
   // the art: Phaser and the material tiles (loadPhaser), the pictures, then the game
-  Promise.all([loadPhaser(p => load.set(p * .7)), ...usedImgs(rec).map(id => picImg(id).then(im => im, () => null))]).then(([, ...ims]) => {
+  Promise.all([loadPhaser(p => load.set(p * .7), { skins: [] }), ...usedImgs(rec).map(id => picImg(id).then(im => im, () => null))]).then(([, ...ims]) => {
     if (stopped) return;
     ims.forEach(im => { if (im) pics.push(im); });
     load.set(.85, 'Getting ready\u2026');

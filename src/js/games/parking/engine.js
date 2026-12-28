@@ -5,6 +5,7 @@
 import { playSfx } from '../sfx.js';
 import { canvasDensity } from '../density.js';
 import { PARKING_ART as ART } from './parking-data.js';
+import { loadPics, showWhile } from '../art.js';
 import { DIRS4, SIDES, cellsOf, exitCell, findPath, gridOf, isAcross, lenOf, paintOf, tidyParking } from './logic.js';
 
 export const BG = ['#3f7f4a', '#2c3444'];
@@ -60,8 +61,8 @@ export function parkingSvg(recIn, uid = '', edit = false, sel = -1) {
 }
 
 /* ---- the game's pictures: decoded once, each vehicle tinted once per colour */
-let artReady = null; const pics = {}, tints = {};
-const loadArt = () => artReady || (artReady = Promise.all(Object.entries(ART).flatMap(([k, a]) => [['src', k], ['over', k + '+']].filter(([f]) => a[f]).map(([f, key]) => { const im = new Image(); im.src = a[f]; pics[key] = im; return im.decode().catch(() => {}); }))));
+const pics = {}, tints = {};
+const loadArt = () => loadPics(Object.entries(ART).flatMap(([k, a]) => [['src', k], ['over', k + '+']].filter(([f]) => a[f]).map(([f, key]) => [key, a[f]])), pics);
 const tinted = (t, col) => {
   const key = t + col; if (tints[key]) return tints[key];
   const a = ART[t], c = document.createElement('canvas'), x = c.getContext('2d'); c.width = a.w; c.height = a.h;
@@ -98,7 +99,7 @@ export function playParking(parent, recIn, opts = {}) {
   const cars = rec.level.filter(o => o.kind === 'car').map(o => ({ o, x: o.c, y: o.r, ease: null })), walls = rec.level.filter(o => o.kind === 'wall');   // x, y: where it's drawn, in squares
   const dens = canvasDensity();
   let stopped = false, raf = 0, W = 0, H = 0, d = 1, L = null, ready = false, playAt = 0, clearAt = 0, moves = 0, lastTick = -1, drag = null, drive = null, won = false, driveOff = false, hero = { x: rec.sc + .5, y: rec.sr + .5, a: face0 };
-  loadArt().then(() => {
+  showWhile(parent, loadArt()).then(() => {
     if (stopped) return;
     ready = true;
     if (findPath(rec, gridOf(rec))) { if (opts.onFail) opts.onFail('The way out is already clear. Park some cars in it first.'); return; }

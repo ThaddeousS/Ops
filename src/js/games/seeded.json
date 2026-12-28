@@ -12919,7 +12919,7 @@
   "name": "Sleight of Hand",
   "cups": 6,
   "wrong": 4,
-  "rounds": 5,
+  "rounds": 4,
   "speed": "fast",
   "good": "gem",
   "tex": "ice",

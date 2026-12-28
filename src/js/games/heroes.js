@@ -3,19 +3,16 @@
 // skins that have them an idle cycle (HERO_ART[id].anims.idle, animation idle_<id>) and a rising and a falling jump frame (.anims.jump).
 // Mazes use a second, top-down sheet per skin (HERO_ART[id].td): for each of TD_DIRS a still and an 8-frame walk.
 import { HERO_ART } from './heroes-data.js';
-import { decoded } from './loading.js';
+import { loadPics } from './art.js';
 
 export const HERO_H = 56;                                         // on-screen height of the standing figure in a platformer (the body is 48 tall)
 export const TD_H = 46;                                           // on-screen height of the top-down figure in a maze (a cell is 40)
 export const TD_DIRS = ['south', 'east', 'north', 'west'];       // the top-down sheet's direction order
 const imgs = {};
-let ready = null;
-export function heroesReady() {                                   // decodes the sheets once; loadPhaser waits for it, so createScene can use them at once
-  if (!ready) ready = Promise.all(Object.entries(HERO_ART).flatMap(([id, a]) => [[id, a.sheet], a.td && ['td_' + id, a.td.sheet]].filter(Boolean)).map(([k, src]) => new Promise(ok => {
-    const i = new Image(); i.onload = () => decoded(i).then(ok); i.onerror = () => ok(); i.src = src; imgs[k] = i;
-  })));
-  return ready;
-}
+// loads the sheets; loadPhaser waits for it, so createScene can use them at once. need: only these skins ({ skins: [id],
+// td: true for the top-down sheets instead of the side views); without it all of them (the editor)
+export const heroesReady = need => loadPics(Object.entries(HERO_ART).flatMap(([id, a]) => (!need ? [[id, a.sheet], a.td && ['td_' + id, a.td.sheet]]
+  : !need.skins.includes(id) ? [] : [need.td && a.td ? ['td_' + id, a.td.sheet] : [id, a.sheet]]).filter(Boolean)), imgs);
 export function heroTextures(s) {                                 // createScene: each skin's sheet and walk animation, once per game
   Object.entries(HERO_ART).forEach(([id, a]) => {
     const key = 'hero_' + id;

@@ -90,6 +90,15 @@ test('login attempts are rate limited', async () => {
   assert.deepStrictEqual(codes, [401, 401, 401, 429, 429]);
 });
 
+test('many leaderboards in one request are the same as one by one', async () => {
+  const id = G(51), names = ['Sky Tower|score', 'Galaxy Glue', 'No Such Board'];
+  const many = await call('POST', '/api/leaderboards', { id, body: { boards: names, limit: 5 } });
+  assert.strictEqual(many.status, 200);
+  for (let i = 0; i < names.length; i++) assert.deepStrictEqual(many.body[i], (await call('GET', '/api/leaderboard/' + encodeURIComponent(names[i]) + '?limit=5', { id })).body);
+  assert.strictEqual((await call('POST', '/api/leaderboards', { id, body: { boards: 'x' } })).status, 400);
+  assert.strictEqual((await call('POST', '/api/leaderboards', { id, body: { boards: Array(201).fill('x') } })).status, 400);
+});
+
 test('leaderboards: direction, only improvements, accounts only, ranks', async () => {
   const mochi = await signUp(2, 'Mochi'), luna = await signUp(3, 'LunaByte');
   const nova = (await call('POST', '/api/auth/login', { body: { email: 'novafox@example.com', password: 'password123' } })).body.token;

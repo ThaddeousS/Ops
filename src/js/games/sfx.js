@@ -1,9 +1,11 @@
 // Character sounds (footsteps and jumps per skin) and the background music loops. The audio is sfx-data.js, built by
-// scripts/make-sfx.js from assets/sfx and assets/music.
+// scripts/make-sfx.js from assets/sfx and assets/music. In the server build they aren't in the page: SFX is the address of
+// one file with all the short sounds, and each of MUSIC an address (scripts/asset-loader.js).
 // One shared Web Audio context, made on first use; each sound is decoded once. Every play gets a little random pitch and
 // volume, so repeated footsteps don't sound mechanical. Browsers only start audio after a tap or key press: the context
 // is resumed on the first one.
 import { MUSIC, MUSIC_LEN, SFX } from './sfx-data.js';
+import { loadFile } from './art.js';
 
 // background music for every game: a level or puzzle saves one of these ids, or 'none' (old platformer levels without
 // one get the first; old puzzle and reflex games get defaultMusic(mode))
@@ -44,15 +46,22 @@ function audio() {
   if (ctx.state === 'suspended') ctx.resume().catch(() => {});
   return ctx;
 }
-function buffer(name, from = SFX) {                                 // a promise of the decoded sound (null if it can't be)
-  if (!bufs[name]) {
-    const b64 = from[name];
-    if (!b64) return Promise.resolve(null);
-    const bin = atob(b64), bytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    bufs[name] = new Promise(ok => ctx.decodeAudioData(bytes.buffer, ok, () => ok(null))).catch(() => null);
+let pack = null;
+export function fetchSfx() {                                        // a promise of the short sounds, name -> base64
+  if (typeof SFX !== 'string') return Promise.resolve(SFX);
+  if (!pack) { pack = loadFile(SFX, r => r.json()); pack.catch(() => { pack = null; }); }
+  return pack;
+}
+const decode = data => new Promise(ok => ctx.decodeAudioData(data, ok, () => ok(null))).catch(() => null);
+const bytesOf = b64 => { const bin = atob(b64), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i); return bytes.buffer; };
+// a promise of the decoded sound or, with track, music loop (null if it can't be; one that didn't arrive is asked for again next time)
+function buffer(name, track) {
+  const key = (track ? 'music:' : '') + name;
+  if (!bufs[key]) {
+    const data = track ? (MUSIC[name].startsWith('assets/') ? loadFile(MUSIC[name], r => r.arrayBuffer()) : Promise.resolve(bytesOf(MUSIC[name]))) : fetchSfx().then(all => all[name] && bytesOf(all[name]));
+    bufs[key] = data.then(d => d ? decode(d) : null, () => { delete bufs[key]; return null; });
   }
-  return bufs[name];
+  return bufs[key];
 }
 // a plain synthesized tone (Copy Cat's pads): freq Hz for dur seconds, with short fades so it doesn't click
 export function playTone(freq, dur, type = 'triangle', vol = .35) {
@@ -81,12 +90,14 @@ export function playPiano(freq, dur = .5, vol = .3) {
   });
   return () => damp.gain.setTargetAtTime(0, c.currentTime, .04);
 }
+const LATE_MS = 600;                                                // a sound still loading this long after its moment isn't played
 export function playSfx(name, vol = 1, rate = 1) {
   if (window.__pxTest) (window.__sfxLog = window.__sfxLog || []).push(name);   // tests: which sounds played, in order
   const c = audio();
   if (!c || document.hidden) return;
+  const asked = performance.now();
   buffer(name).then(b => {
-    if (!b || c.state !== 'running') return;
+    if (!b || c.state !== 'running' || performance.now() - asked > LATE_MS) return;
     const src = c.createBufferSource(), g = c.createGain();
     src.buffer = b; src.playbackRate.value = rate * (1 + (Math.random() - .5) * .12);    // +-6% pitch
     g.gain.value = vol * (.9 + Math.random() * .2);
@@ -102,7 +113,7 @@ export function playMusic(id, owner) {
   stopMusic(); const seq = ++musicSeq;
   cur = { id, owner, src: null, g: null };
   const me = cur;
-  buffer('music:' + id, { ['music:' + id]: MUSIC[id] }).then(b => {
+  buffer(id, true).then(b => {
     if (!b || seq !== musicSeq) return;
     const src = c.createBufferSource(), g = c.createGain(), t = c.currentTime;
     src.buffer = b; src.loop = true; src.loopStart = 0; src.loopEnd = Math.min(b.duration, MUSIC_LEN[id] || b.duration);   // the exact loop length (no codec padding)
@@ -118,11 +129,11 @@ export function stopMusic(owner) {
 export const musicPlaying = () => cur && cur.id;
 if (typeof window !== 'undefined' && window.__pxTest) window.__music = () => cur && cur.id;   // tests: the track playing now
 export function preloadMusic(id) {                                 // decode a track ahead of time (the loading screen waits for it)
-  return audio() && MUSIC[id] ? buffer('music:' + id, { ['music:' + id]: MUSIC[id] }) : Promise.resolve(null);
+  return audio() && MUSIC[id] ? buffer(id, true) : Promise.resolve(null);
 }
 export function preloadSfx() {                                      // decode every sound ahead of time (the loading screen)
   if (!audio()) return Promise.resolve();
-  return Promise.all(Object.keys(SFX).map(n => buffer(n)));
+  return fetchSfx().then(all => Promise.all(Object.keys(all).map(n => buffer(n))), () => {});
 }
 // a skin's sound: kind 'step', 'jump' or 'land' (a footstep, louder and lower)
 export function skinSfx(id, kind) {

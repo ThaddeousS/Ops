@@ -4,7 +4,7 @@
 // height in device px, then its mirror image beside it, so it repeats sideways without a seam), behind the level, moving
 // slower than the level (parallax), see addBackdrop.
 import { BG_ART } from './backgrounds-data.js';
-import { decoded } from '../loading.js';
+import { loadPics } from '../art.js';
 
 export const BACKDROPS = [
   { id: 'clouds', label: 'Clouds', desc: 'Blue sky and soft clouds' },
@@ -14,13 +14,8 @@ export const BACKDROPS = [
 export const DEFAULT_BG = 'clouds';
 export const PARALLAX_X = .3, PARALLAX_Y = .2;                    // how far the backdrop moves for each px the level scrolls
 const imgs = {}, tops = {};
-let ready = null;
-export function backdropsReady() {                                // decodes the pictures once; loadPhaser waits for it
-  if (!ready) ready = Promise.all(Object.entries(BG_ART).map(([k, src]) => new Promise(ok => {
-    const i = new Image(); i.onload = () => decoded(i).then(ok); i.onerror = () => ok(); i.src = src; imgs[k] = i;
-  })));
-  return ready;
-}
+// loads the pictures; loadPhaser waits for it. need.bg: only that one (a level that's just played); without need all of them
+export const backdropsReady = need => loadPics(Object.entries(BG_ART).filter(([k]) => !need || need.bg === k), imgs);
 export const bgSrc = id => BG_ART[id];
 export const isPicture = id => Object.prototype.hasOwnProperty.call(BG_ART, id);
 function topColour(img) {                                           // the colour along the picture's top edge, to fill above it
