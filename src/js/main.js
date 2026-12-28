@@ -14,6 +14,7 @@ const fromHash = () => {                                  // -> [view, argument]
   if (g) { const fp = shared.friendPub, pb = getPubs().find(x => x.id === g[1]) || (fp && fp.id === g[1] ? fp : null); if (pb) return [viewOf(pb), pb.mode, null, pb.id]; }
   if (pr) return ['player', pr[1]];
   if (h === '#profile-edit') return ['editprofile'];
+  if (h === '#plans' || h === '#plans-thanks') return ['plans', h === '#plans-thanks' ? 'thanks' : null];   // thanks: back from paying
   if (h === '#runs') return ['runs'];
   if (e) { const dr = getDrafts().find(x => x.id === e[1]); if (dr) return [viewOf(dr), dr.mode, dr.id]; }
   if (h === '#build-pictured') return ['pictured', 'pictured'];

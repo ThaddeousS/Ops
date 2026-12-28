@@ -7,6 +7,7 @@ import { getDrafts, getPubs } from './store/storage.js';
 import { renderHome } from './home/page.js';
 import { renderPlayer } from './home/player.js';
 import { renderEditProfile } from './home/editprofile.js';
+import { renderPlans } from './home/plans.js';
 import { MODES, renderDirections, renderPicker, renderPuzzles, renderReflexes, renderSetup, renderTemplates } from './picker.js';
 import { startPictured, stopPictured } from './games/pictured/creator.js';
 import { startMatch, stopMatch } from './games/match/creator.js';
@@ -64,7 +65,7 @@ export function show(v, def, silent, draftId, pubId, blank, scroll) {
   if (shared.view === 'parking' && v !== 'parking') stopParking();
   if (shared.view === 'copycat' && v !== 'copycat') stopCopycat();
   shared.view = v;
-  const f = v === 'feed', pk = v === 'create' || v === 'direction' || v === 'template' || v === 'setup' || v === 'puzzle' || v === 'reflex', pl = v === 'platformer', px = PUZ_VIEWS.includes(v), c = pk || pl || px, pr = v === 'player', ep = v === 'editprofile', h = v === 'home' || pr || ep;
+  const f = v === 'feed', pk = v === 'create' || v === 'direction' || v === 'template' || v === 'setup' || v === 'puzzle' || v === 'reflex', pl = v === 'platformer', px = PUZ_VIEWS.includes(v), c = pk || pl || px, pr = v === 'player', ep = v === 'editprofile', pn = v === 'plans', h = v === 'home' || pr || ep || pn;
   if (px) { shared.curPub = pb; shared.curDraft = { id: dr ? dr.id : null }; }
   if (pl) {
     shared.curPub = pb || null;
@@ -78,14 +79,14 @@ export function show(v, def, silent, draftId, pubId, blank, scroll) {
   feed.classList.toggle('hidden', !f); home.classList.toggle('hidden', !h);
   createView.classList.toggle('hidden', !c); createView.classList.toggle('picker', pk);
   if (f) loadShared(120000);                                                    // the shared feed, if it's over 2 minutes old: new games come in later batches
-  if (f) buildFeed(def); else if (rv) openRuns(); else if (pl) startCreate(); else if (px) (v === 'match' ? startMatch : v === 'stack' ? startStack : v === 'target' ? startTarget : v === 'sling' ? startSling : v === 'parking' ? startParking : v === 'copycat' ? startCopycat : v === 'archery' ? startArchery : v === 'bricks' ? startBricks : v === 'balloon' ? startBalloon : v === 'notedrop' ? startNoteDrop : v === 'dropcatch' ? startDropCatch : startPictured)(); else if (v === 'direction') renderDirections(); else if (v === 'puzzle') renderPuzzles(); else if (v === 'reflex') renderReflexes(); else if (v === 'template') renderTemplates(def); else if (v === 'setup') renderSetup(def); else if (pk) renderPicker(); else if (pr) { renderPlayer(def); home.scrollTop = 0; } else if (ep) { renderEditProfile(); home.scrollTop = 0; } else { renderHome(); home.scrollTop = 0; }
+  if (f) buildFeed(def); else if (rv) openRuns(); else if (pl) startCreate(); else if (px) (v === 'match' ? startMatch : v === 'stack' ? startStack : v === 'target' ? startTarget : v === 'sling' ? startSling : v === 'parking' ? startParking : v === 'copycat' ? startCopycat : v === 'archery' ? startArchery : v === 'bricks' ? startBricks : v === 'balloon' ? startBalloon : v === 'notedrop' ? startNoteDrop : v === 'dropcatch' ? startDropCatch : startPictured)(); else if (v === 'direction') renderDirections(); else if (v === 'puzzle') renderPuzzles(); else if (v === 'reflex') renderReflexes(); else if (v === 'template') renderTemplates(def); else if (v === 'setup') renderSetup(def); else if (pk) renderPicker(); else if (pr) { renderPlayer(def); home.scrollTop = 0; } else if (pn) { renderPlans(def); home.scrollTop = 0; } else if (ep) { renderEditProfile(); home.scrollTop = 0; } else { renderHome(); home.scrollTop = 0; }
   if (pk && v !== 'create') {                                                    // a back arrow on every picker screen, to the screen before
     const to = v === 'template' && def !== 'maze' || v === 'setup' ? 'direction' : v === 'template' ? 'puzzle' : 'create';
     const bb = mk('button', 'homebtn pkback'); bb.type = 'button'; bb.setAttribute('aria-label', 'Back');
     bb.innerHTML = '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>';     // static trusted markup
     bb.addEventListener('click', () => show(to)); createView.appendChild(bb);
   }
-  if (!silent) { try { const want = f ? '#play' : rv ? '#runs' : v === 'create' ? '#create' : v === 'direction' ? '#create-platformer' : v === 'puzzle' ? '#create-puzzle' : v === 'reflex' ? '#create-reflex' : v === 'template' ? (def === 'maze' ? '#create-maze' : '#create-static') : v === 'setup' ? '#setup-' + def : pr ? '#player-' + def : ep ? '#profile-edit' : px ? (shared.curPub ? '#game-' + shared.curPub.id : shared.curDraft.id ? '#edit-' + shared.curDraft.id : '#build-' + v) : pl ? (shared.curPub ? '#game-' + shared.curPub.id : shared.curDraft.id ? '#edit-' + shared.curDraft.id : '#build-' + shared.scrollMode + (curBlank ? '-blank' : '') + (curScroll === 'auto' ? '-auto' : '')) : '#home'; if (location.hash !== want) location.hash = want; } catch (e) {} }
+  if (!silent) { try { const want = f ? '#play' : rv ? '#runs' : v === 'create' ? '#create' : v === 'direction' ? '#create-platformer' : v === 'puzzle' ? '#create-puzzle' : v === 'reflex' ? '#create-reflex' : v === 'template' ? (def === 'maze' ? '#create-maze' : '#create-static') : v === 'setup' ? '#setup-' + def : pr ? '#player-' + def : ep ? '#profile-edit' : pn ? '#plans' : px ? (shared.curPub ? '#game-' + shared.curPub.id : shared.curDraft.id ? '#edit-' + shared.curDraft.id : '#build-' + v) : pl ? (shared.curPub ? '#game-' + shared.curPub.id : shared.curDraft.id ? '#edit-' + shared.curDraft.id : '#build-' + shared.scrollMode + (curBlank ? '-blank' : '') + (curScroll === 'auto' ? '-auto' : '')) : '#home'; if (location.hash !== want) location.hash = want; } catch (e) {} }
 }
 export const createView = document.getElementById('create');
 

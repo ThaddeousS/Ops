@@ -47,7 +47,7 @@ test('sign up keeps the guest data and returns a session', async () => {
   await call('PUT', '/api/kv/' + encodeURIComponent('runs:Stack'), { id: G(1), body: { value: 9 } });
   const token = await signUp(1, 'NovaFox');
   const me = await call('GET', '/api/me', { token });
-  assert.deepStrictEqual(me.body.account, { username: 'NovaFox', email: 'novafox@example.com', color: me.body.account.color, premium: false, avatar: null, strikes: 0, canRecord: true });
+  assert.deepStrictEqual(me.body.account, { username: 'NovaFox', email: 'novafox@example.com', color: me.body.account.color, premium: false, plan: 'free', avatar: null, strikes: 0, canRecord: true });
   assert.strictEqual(me.body.kv['runs:Stack'], 9);
   // the old guest id now belongs to an account and can't be used as a guest
   const asGuest = await call('GET', '/api/me', { id: G(1) });
@@ -220,6 +220,7 @@ test('profiles: friends and yourself only; stats, ranked scores, published level
 
 test('shared feed: every account\u2019s published games, newest first, with the maker; names stay unique', async () => {
   const ann = await signUp(90, 'FeedAnn'), bo = await signUp(91, 'FeedBo');
+  db.setPremium(db.userByUsername('FeedAnn').id, true);                                             // more than one game needs a plan
   const pub = (opts, id, name, updated, extra = {}) => call('PUT', '/api/published/' + id, { ...opts, body: { id, name, mode: 'stack', updated, level: [], player: {}, ...extra } });
   assert.strictEqual((await pub({ token: ann }, 'fa1', 'Ann Tower', 1000)).status, 204);
   assert.strictEqual((await pub({ token: ann }, 'fa2', 'Ann Targets', 3000, { mode: 'target' })).status, 204);

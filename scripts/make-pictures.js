@@ -1,7 +1,7 @@
 // Builds src/js/games/pictured/pictures-data.js from assets/pictures/<id>.webp: the gallery of pictures a Pictured puzzle
 // can break apart (made with the local ComfyUI image workflow, Z-Image Turbo, 960 x 720 WebP, quality 82).
 // The order and names below are the order and names players see; a picture missing here is left out.
-// PREMIUM ones can only be picked in the creator by players with Premium (anyone can play a published one).
+// (PREMIUM ids are also listed in server/src/premium.js) PREMIUM ones can only be picked in the creator by players with Premium (anyone can play a published one).
 // Usage: node scripts/make-pictures.js
 const fs = require('fs');
 const path = require('path');

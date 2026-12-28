@@ -29,7 +29,7 @@ const block = (x, y, s, src, rim, turn = 0) => `<g${turn ? ` transform="rotate($
 const strip = (id, src, x, y, w, h, t = 10) => `<defs><pattern id="${id}" patternUnits="userSpaceOnUse" x="${x}" y="${y}" width="${t}" height="${t}"><image href="${src}" width="${t}" height="${t}"/></pattern></defs><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#${id})"/>`;
 const checks = (x, y, s, n) => Array.from({ length: n * n }, (_, i) => `<rect x="${x + (i % n) * s}" y="${y + (i / n | 0) * s}" width="${s}" height="${s}" fill="${(i % n + (i / n | 0)) % 2 ? '#1b1500' : '#fff'}"/>`).join('');
 const copy = r => ({ ...r, level: (r.level || []).slice() });
-const skinOf = r => { const k = SKINS[r.player && r.player.skin]; return k && !k.premium ? k : SKINS[0]; };
+const skinOf = r => { const k = SKINS[r.player && r.player.skin]; return k || SKINS[0]; };
 // the material a level uses most, for the kinds given
 const topMat = (r, kinds, def) => {
   const n = {}; (r.level || []).forEach(o => { if (kinds.includes(o.kind) && isMat(o.tex)) n[o.tex] = (n[o.tex] || 0) + 1; });

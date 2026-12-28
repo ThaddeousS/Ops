@@ -14,22 +14,25 @@ const { hasBadWords } = require('./badwords');
 const { createQueue } = require('./moderation');
 const { STRIKES_TO_BAN } = require('./db');
 const { ID_RE: AVATAR_RE } = require('./avatars');
+const { PLANS, OFFERS, CURRENCY, planOf } = require('./plans');
+const { premiumIn, newPremium } = require('./premium');
+const { BillingError } = require('./billing');
 
 const PLAYER_RE = /^[A-Za-z0-9_-]{8,64}$/;
 const REC_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/;
 const USERNAME_RE = /^[A-Za-z0-9_]{3,20}$/;
 const MAX_KEY = 200;
-const MAX_REC_SECONDS = 30;
 
 // moderator: { check(videoFile) } from moderation.js (or a stand-in in tests). Without one, recordings are approved at once.
 // pictures: pictures.js createPictures() for the Premium picture search; without one the search answers 503.
-function createApp({ db, staticDir, corsOrigin = '*', bodyLimit = '2mb', videoLimit = '20mb', authLimit = { max: 20, windowMs: 15 * 60e3 }, moderator = null,
+// billing: billing.js createBilling() for buying plans; without one the plans are listed but can't be bought.
+function createApp({ db, billing = null, billingLimit = { max: 30, windowMs: 10 * 60e3 }, staticDir, corsOrigin = '*', bodyLimit = '2mb', videoLimit = '20mb', authLimit = { max: 20, windowMs: 15 * 60e3 }, moderator = null,
   pictures = null, searchLimit = { max: 20, windowMs: 10 * 60e3 }, avatars = null, avatarLimit = { max: 20, windowMs: 10 * 60e3 } }) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 'loopback');
-  const limited = createLimiter(authLimit), searchLimited = createLimiter(searchLimit), avatarLimited = createLimiter(avatarLimit);
+  const limited = createLimiter(authLimit), searchLimited = createLimiter(searchLimit), avatarLimited = createLimiter(avatarLimit), billingLimited = createLimiter(billingLimit);
 
   // the page records runs with the camera and microphone (src/js/recorder.js): say so explicitly, so no proxy or
   // host default can switch either off. "self" = this site, including the page served from here.
@@ -44,10 +47,20 @@ function createApp({ db, staticDir, corsOrigin = '*', bodyLimit = '2mb', videoLi
     if (req.method === 'OPTIONS') return res.sendStatus(204);
     next();
   });
+  // payment events from the provider. The signature covers the exact bytes, so this comes before the JSON parser.
+  // Any failure but a bad signature answers 500, and the provider sends the event again later.
+  app.post('/api/billing/webhook', express.raw({ type: () => true, limit: '1mb' }), async (req, res) => {
+    if (!billing) return res.status(503).json({ error: 'billing is off' });
+    try { await billing.event(req.body, req.get('Stripe-Signature')); res.json({ received: true }); }
+    catch (e) {
+      if (e.badSignature) return res.status(400).json({ error: 'bad signature' });
+      console.error('Payment event failed:', e.message); res.status(500).json({ error: 'try again' });
+    }
+  });
   app.use('/api', express.json({ limit: bodyLimit }));
 
   const fail = (res, status, error, extra = {}) => res.status(status).json({ error, ...extra });
-  const account = (p) => (p.kind === 'user' ? { username: p.username, email: p.email, color: p.color, premium: p.premium === 1, avatar: p.premium === 1 ? p.avatar || null : null, strikes: p.strikes || 0, canRecord: p.rec_banned !== 1 } : null);
+  const account = (p) => (p.kind === 'user' ? { username: p.username, email: p.email, color: p.color, premium: p.premium === 1, plan: planOf(p.plan).id, avatar: p.premium === 1 ? p.avatar || null : null, strikes: p.strikes || 0, canRecord: p.rec_banned !== 1 } : null);
   // recorded runs are checked one at a time in the background; app.locals.moderation lets tests wait for it
   const queue = moderator ? createQueue({ db, moderator }) : null;
   if (queue) queue.start();
@@ -125,8 +138,24 @@ function createApp({ db, staticDir, corsOrigin = '*', bodyLimit = '2mb', videoLi
   // everything for the caller, used by the client at startup
   app.get('/api/me', (req, res) => {
     const d = db.getAll(req.player.id);
-    res.json({ playerId: req.player.id, account: account(req.player), kv: d.kv, drafts: d.drafts, published: d.published, empty: d.empty });
+    res.json({ playerId: req.player.id, account: account(req.player), limits: planOf(req.player.plan), kv: d.kv, drafts: d.drafts, published: d.published, empty: d.empty });
   });
+
+  /* ---- plans (plans.js) and buying them (billing.js) */
+  app.get('/api/plans', (req, res) => res.json({ plans: PLANS, offers: OFFERS, currency: CURRENCY, open: !!billing, test: !!billing && !!billing.test }));
+  const needBilling = (req, res, next) => (!billing ? fail(res, 503, 'Plans can\'t be bought yet', { code: 'billing_off' })
+    : req.method !== 'GET' || req.query.refresh ? (billingLimited(req.player.id) ? next() : fail(res, 429, 'Too many tries. Wait a few minutes.')) : next());
+  const billed = (fn) => async (req, res) => {
+    try { res.json(await fn(req)); }
+    catch (e) {
+      if (!(e instanceof BillingError)) { console.error('Billing failed:', e.message); return fail(res, 502, 'The payment service didn\'t answer. Try again in a minute.', { code: 'provider' }); }
+      fail(res, e.status, e.message, { code: e.code });
+    }
+  };
+  // what the caller holds; ?refresh=1 asks the provider first (after coming back from paying)
+  app.get('/api/billing', needUser, needBilling, billed(async (req) => { if (req.query.refresh) await billing.sync(req.player.id); return billing.summary(req.player.id); }));
+  app.post('/api/billing/checkout', needUser, needBilling, billed(async (req) => ({ url: await billing.checkout(req.player, String((req.body || {}).offer || '')) })));
+  app.post('/api/billing/portal', needUser, needBilling, billed(async (req) => ({ url: await billing.portal(req.player) })));
 
   /* ---- small values: run counts, last played, likes, comments, best scores */
   app.put('/api/kv/:key', (req, res) => {
@@ -216,10 +245,12 @@ function createApp({ db, staticDir, corsOrigin = '*', bodyLimit = '2mb', videoLi
   });
   app.delete('/api/challenges/:id', needUser, (req, res) => res.sendStatus(db.removeChallenge(req.player.id, req.params.id) ? 204 : 404));
 
-  /* ---- recorded runs (accounts only): a video of at most 30 s, kept on the player's profile for friends to watch */
+  /* ---- recorded runs (accounts only): a video as long as the player's plan allows, kept on the player's profile for friends to watch */
   const VIDEO_TYPES = ['video/webm', 'video/mp4'];
   const VISIBILITY = ['private', 'friends', 'public'];   // who may watch: only you, your friends, anyone
-  const rawVideo = express.raw({ type: VIDEO_TYPES, limit: videoLimit });
+  // the size cap grows with the plan's length (the app records about 0.2 MB a second)
+  const rawVideos = new Map(PLANS.map((p) => [p.id, express.raw({ type: VIDEO_TYPES, limit: p.seconds > 40 ? p.seconds * 5e5 : videoLimit })]));
+  const rawVideo = (req, res, next) => rawVideos.get(planOf(req.player.plan).id)(req, res, next);
   const cleanText = (v, max) => String(v == null ? '' : v).replace(/[<>&"'`\u0000-\u001f]/g, '').trim().slice(0, max);
   // what the file really is, from its first bytes: WebM (EBML header) or MP4 ("ftyp" box)
   const sniff = (b) => (b.length > 12 && b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3 ? 'video/webm'
@@ -236,12 +267,12 @@ function createApp({ db, staticDir, corsOrigin = '*', bodyLimit = '2mb', videoLi
     if (!mime || mime !== type) return fail(res, 400, 'That isn\'t a WebM or MP4 video');
     const game = cleanText(req.query.game, 60), score = cleanText(req.query.score, 40), duration = Number(req.query.duration);
     if (!game) return fail(res, 400, 'game is required');
-    if (!Number.isFinite(duration) || duration <= 0 || duration > MAX_REC_SECONDS + 1) return fail(res, 400, `A recording can be at most ${MAX_REC_SECONDS} seconds`);
+    if (!Number.isFinite(duration) || duration <= 0 || duration > planOf(req.player.plan).seconds + 1) return fail(res, 400, `On your plan a recording can be at most ${planOf(req.player.plan).seconds} seconds`);
     const replace = req.query.replace ? String(req.query.replace) : null;
     const visibility = req.query.visibility == null ? 'friends' : String(req.query.visibility);
     if (!VISIBILITY.includes(visibility)) return fail(res, 400, 'visibility must be private, friends or public');
     try {
-      const rec = db.addRecording(req.player.id, { game, score, duration: Math.min(duration, MAX_REC_SECONDS), mime, visibility }, buf, replace);
+      const rec = db.addRecording(req.player.id, { game, score, duration: Math.min(duration, planOf(req.player.plan).seconds), mime, visibility }, buf, replace);
       if (queue) queue.add(rec.id); else db.moderate(rec.id, { status: 'approved' });   // no moderator: nothing to wait for
       res.status(201).json({ ...recState(db.player(req.player.id)), recording: recState(db.player(req.player.id)).recordings.find((r) => r.id === rec.id) });
     } catch (e) {
@@ -367,6 +398,14 @@ function createApp({ db, staticDir, corsOrigin = '*', bodyLimit = '2mb', videoLi
     if (!rec || typeof rec !== 'object' || rec.id !== id || !Array.isArray(rec.level)) return fail(res, 400, 'body must be a level record with a matching id');
     if (list === 'published' && hasBadWords(rec.name)) return fail(res, 400, 'That name isn\u2019t allowed', { code: 'bad_name', field: 'name' });
     if (list === 'published' && typeof rec.name === 'string' && db.nameTaken(rec.name, req.player.id)) return fail(res, 409, 'Another player\u2019s game already has that name', { code: 'name_taken', field: 'name' });
+    if (list === 'published') {                              // publishing one that's already up again is always fine, also over the limit after a downgrade
+      const up = db.publishedIds(req.player.id), max = planOf(req.player.plan).games;
+      if (!up.includes(id) && up.length >= max) return fail(res, 403, `Your plan allows ${max} published game${max === 1 ? '' : 's'}. Unpublish one, or get a bigger plan.`, { code: 'plan_limit', limit: max });
+      if (req.player.premium !== 1) {                        // premium materials, objects and pictures need a paid plan (premium.js); what the published version already has may stay
+        const items = newPremium(rec, up.includes(id) ? db.publishedRecord(req.player.id, id) : null);
+        if (items.length) return fail(res, 403, `This game uses Premium items: ${items.join(', ')}. Get a paid plan, or take them out, to publish it.`, { code: 'premium_required', items });
+      }
+    }
     db.putRecord(req.player.id, list, rec);
     res.sendStatus(204);
   });
@@ -380,6 +419,11 @@ function createApp({ db, staticDir, corsOrigin = '*', bodyLimit = '2mb', videoLi
     const b = req.body || {};
     const data = { kv: b.kv && typeof b.kv === 'object' && !Array.isArray(b.kv) ? b.kv : {} };
     for (const l of LISTS) data[l] = Array.isArray(b[l]) ? b[l].filter((r) => r && typeof r === 'object' && REC_RE.test(r.id || '') && !(l === 'published' && hasBadWords(r.name))) : [];
+    // published games over the plan's limit, or with premium things the plan doesn't have, come along as drafts, so nothing is lost
+    const locked = req.player.premium === 1 ? [] : data.published.filter((r) => premiumIn(r).size);
+    data.published = data.published.filter((r) => !locked.includes(r));
+    const extra = [...locked, ...data.published.splice(planOf(req.player.plan).games)];
+    data.drafts.push(...extra.filter((r) => !data.drafts.some((d) => d.id === r.id)));
     const done = db.importAll(req.player.id, data);
     res.status(done ? 200 : 409).json({ imported: done });
   });
@@ -399,4 +443,4 @@ function createApp({ db, staticDir, corsOrigin = '*', bodyLimit = '2mb', videoLi
   return app;
 }
 
-module.exports = { createApp, MAX_REC_SECONDS };
+module.exports = { createApp };

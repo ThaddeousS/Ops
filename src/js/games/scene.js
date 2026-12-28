@@ -34,7 +34,7 @@ export function createScene() {
   const gen = (key, w, h) => g.generateTexture(key, w * R, h * R);
   g.fillStyle(0x8b5a2b, 1); g.fillRect(0, 0, 4, 4); gen('dirt', 4, 4); g.clear();
   g.fillStyle(0x7b8394, 1); g.fillRect(0, 0, 4, 4); gen('stone', 4, 4); g.clear();
-  [['water', 0x3fa7ff], ['slime', 0x6fd04a], ['sand', 0xe3c77a], ['ice', 0x9fdcf0], ['wood', 0xa0703a], ['brick', 0xb5523b]].forEach(([k, c]) => { g.fillStyle(c, 1); g.fillRect(0, 0, 4, 4); gen(k, 4, 4); g.clear(); });
+  [['water', 0x3fa7ff], ['slime', 0x6fd04a], ['oil', 0x2b2433], ['sand', 0xe3c77a], ['ice', 0x9fdcf0], ['wood', 0xa0703a], ['brick', 0xb5523b]].forEach(([k, c]) => { g.fillStyle(c, 1); g.fillRect(0, 0, 4, 4); gen(k, 4, 4); g.clear(); });
   materialTextures(s);                                                         // floors, walls, slopes and the ground: repeating PixelLab tiles
   heroTextures(s);                                                             // the character skins: sprite sheets with a walk cycle
   interTextures(s);                                                            // ball sprites (interactables.js); springs are drawn per object by springTex
@@ -78,7 +78,7 @@ export function createScene() {
   gen('flag', 32, 72); g.clear();
   for (let i = 0; i < 16; i++) { g.fillStyle((i % 4 + (i >> 2)) % 2 ? 0x1b1500 : 0xffffff, 1); g.fillRect((i % 4) * 10, (i >> 2) * 10, 10, 10); }
   g.lineStyle(2, 0x1b1500, 1); g.strokeRect(1, 1, 38, 38); gen('finish_tile', 40, 40); g.clear();       // maze finish: a 1 x 1 checkerboard tile
-  ['jump', 'walk', 'static'].forEach(ty => ENEMY_SKINS[ty].forEach((k, n) => { if (k.premium) return; drawEnemy(g, ty, k); gen('enemy_' + ty + '_' + n, 40, 40); g.clear(); }));   // one texture per free enemy skin
+  ['jump', 'walk', 'static'].forEach(ty => ENEMY_SKINS[ty].forEach((k, n) => { drawEnemy(g, ty, k); gen('enemy_' + ty + '_' + n, 40, 40); g.clear(); }));   // one texture per enemy skin
   g.destroy();
   const WL = 44, HL = 34;                                                      // default spring box (older levels keep the 44 x 24 they were saved with)
 
@@ -203,12 +203,12 @@ export function createScene() {
         }
         return;
       }
-      const c1 = crest(0), c2 = crest(2);
-      g.fillStyle(0xffffff, .22); g.beginPath(); g.moveTo(c1[0].x, c1[0].y); c1.forEach(q => g.lineTo(q.x, q.y));
+      const c1 = crest(0), c2 = crest(2), oil = o.tex === 'oil';                 // oil: the same waves, slower, with a pink and teal sheen
+      g.fillStyle(oil ? 0xe07bc0 : 0xffffff, .22); g.beginPath(); g.moveTo(c1[0].x, c1[0].y); c1.forEach(q => g.lineTo(q.x, q.y));
       for (let i = n; i >= 0; i--) { const lx = -o.w / 2 + o.w * i / n, q = pt(lx, top + 9); g.lineTo(q.x, q.y); }
       g.closePath(); g.fillPath();
       g.lineStyle(2.5, lq.crest, .9); g.beginPath(); g.moveTo(c1[0].x, c1[0].y); c1.forEach(q => g.lineTo(q.x, q.y)); g.strokePath();
-      g.lineStyle(1.5, 0xffffff, .45); g.beginPath(); g.moveTo(c2[0].x, c2[0].y + 4); c2.forEach(q => g.lineTo(q.x, q.y + 4)); g.strokePath();
+      g.lineStyle(1.5, oil ? 0x5fd6d0 : 0xffffff, .45); g.beginPath(); g.moveTo(c2[0].x, c2[0].y + 4); c2.forEach(q => g.lineTo(q.x, q.y + 4)); g.strokePath();
     });
   });
   s.events.on('postupdate', () => { if (!s.editing && !s.finished) { s.syncPhys(); s.pollHits(); if (s.finished) return; if (s.auto) s.autoStep(); else s.follow(); } });   // after physics has moved the sprite, so the camera never trails it by a frame
@@ -419,12 +419,12 @@ export function createScene() {
   };
   const mkImg = o => s.add.image(0, 0, o.kind === 'collectable' ? 'col_' + o.ctype : o.kind === 'ball' ? 'ball_' + o.btype : o.kind === 'finish' ? (TD ? 'finish_tile' : 'flag') : o.tex);   // the picture; place() builds the Matter body
   const makeObj = (kind, x, y, v = {}) => {
-    const d = DEF[kind], ang0 = v.ang ?? (v.rot ?? d.rot) * 90, o = { kind, x, y, w: v.w || d.w, h: v.h || d.h, ang: ((ang0 % 360) + 360) % 360, rot: 0, tex: kind === 'liquid' ? (LIQUIDS.some(l => l.tex === v.tex && !l.premium) ? v.tex : 'water') : v.tex || (kind === 'wall' ? 'stone' : 'dirt'), plain: !!v.plain, solid: true, stat: kind === 'liquid' || (kind === 'ball' ? v.stat === true : v.stat !== false) };
+    const d = DEF[kind], ang0 = v.ang ?? (v.rot ?? d.rot) * 90, o = { kind, x, y, w: v.w || d.w, h: v.h || d.h, ang: ((ang0 % 360) + 360) % 360, rot: 0, tex: kind === 'liquid' ? (LIQUIDS.some(l => l.tex === v.tex) ? v.tex : 'water') : v.tex || (kind === 'wall' ? 'stone' : 'dirt'), plain: !!v.plain, solid: true, stat: kind === 'liquid' || (kind === 'ball' ? v.stat === true : v.stat !== false) };
     o.rot = rotOf(o);
-    if (kind === 'ball') { o.btype = BALLS.some(b => b.key === v.btype && !b.premium) ? v.btype : 'soccer'; o.h = o.w; }
-    if (kind === 'collectable') { o.ctype = COLLECTS.some(c => c.key === v.ctype && !c.premium) ? v.ctype : 'coin'; o.pts = Number.isFinite(+v.pts) && v.pts != null ? Math.max(0, Math.min(10000, Math.round(+v.pts))) : collectOf(o.ctype).pts; }
+    if (kind === 'ball') { o.btype = BALLS.some(b => b.key === v.btype) ? v.btype : 'soccer'; o.h = o.w; }
+    if (kind === 'collectable') { o.ctype = COLLECTS.some(c => c.key === v.ctype) ? v.ctype : 'coin'; o.pts = Number.isFinite(+v.pts) && v.pts != null ? Math.max(0, Math.min(10000, Math.round(+v.pts))) : collectOf(o.ctype).pts; }
     if (kind === 'enemy') {                                                      // jumps on a timer / patrols / sits still
-      o.type = v.type || 'walk'; o.axis = v.axis === 'y' ? 'y' : 'x'; o.dir = 1; o.nextJump = null; o.skin = ENEMY_SKINS[o.type][v.skin] && !ENEMY_SKINS[o.type][v.skin].premium ? v.skin : 0;
+      o.type = v.type || 'walk'; o.axis = v.axis === 'y' ? 'y' : 'x'; o.dir = 1; o.nextJump = null; o.skin = ENEMY_SKINS[o.type][v.skin] ? v.skin : 0;
       o.spr = s.add.image(0, 0, 'enemy_' + o.type + '_' + o.skin);
       return o;
     }
@@ -447,7 +447,7 @@ export function createScene() {
     const at = (fx, fy) => [fx * sW + dx, fy * sH + dy];
     s.level = saved.level.map(d => { const [x, y] = at(d.fx, d.fy); return makeObj(d.kind, x, y, d); });
     s.player.setPosition(...at(saved.player.fx, saved.player.fy));
-    s.setSkin(SKINS[saved.player.skin] && !SKINS[saved.player.skin].premium ? saved.player.skin : 0);
+    s.setSkin(SKINS[saved.player.skin] ? saved.player.skin : 0);
     if (saved.player.jump) s.jumpH = saved.player.jump === 143 ? 172 : saved.player.jump; if (saved.player.speed) s.speed = saved.player.speed === 260 ? 221 : saved.player.speed;   // old defaults (jump 143, speed 260) map to the current ones
   } else s.level = TD ? mazeTemplate(s, makeObj, curBlank) : platformerTemplate(s, { makeObj, MODE, HZ, W0, H0, k, step, pw, gh, wb, DEF, blank: curBlank });   // platformer/templates.js
   s.grid = s.add.grid(0, 0, 10, 10, 40, 40, 0xffffff, 0, 0xffffff, .16).setDepth(-0.5).setVisible(false);

@@ -141,6 +141,7 @@ test('unused pictures are cleaned up after a day; ones a saved record uses stay'
 
 test('the player who searched a picture can delete it, unless another saved record uses it', async () => {
   const tok = await signUp('Deleter'), other = await signUp('Other'), me = db.userByEmail('deleter@example.com').id;
+  db.setPremium(me, true);                                  // searching and publishing a web picture need a paid plan
   results = [cand('blue.png'), cand('green.png'), cand('yellow.png')];
   const [a, b, c] = (await pictures.find('things', me)).map(p => p.id);       // straight to find(): no search rate limit
   const del = (id, token, draft) => call('DELETE', '/api/pictures/' + id + (draft ? '?draft=' + draft : ''), { token });

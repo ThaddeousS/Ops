@@ -6,6 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { DatabaseSync } = require('node:sqlite');
+const { planOf, rankOf } = require('./plans');
 
 const LIST_CAP = 30;
 const LISTS = ['drafts', 'published'];
@@ -15,7 +16,6 @@ const SEEDED_NAMES = (() => {
   catch (e) { return new Set(); }                                     // deployed without the app's source: only players' names count
 })();
 const SESSION_DAYS = 30;
-const REC_LIMIT = { free: 1, premium: 3 };   // stored recordings per player (rejected ones don't count)
 const STRIKES_TO_BAN = 3;                     // rejected recordings before a player can't record any more
 const REPORTS_TO_HIDE = 3;                    // reports from different players that hide a run until someone reviews it
 const COLORS = ['#e0457b', '#2f8f5b', '#7b3fa0', '#1d7a8c', '#5b6bd0', '#d9822b', '#c0392b', '#0e7c86'];
@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS players (
   color     TEXT NOT NULL,
   created   INTEGER NOT NULL,
   last_seen INTEGER NOT NULL,
-  premium   INTEGER NOT NULL DEFAULT 0,  -- Premium unlocked (premium profile looks). No subscription yet: only the seed script sets it
+  premium   INTEGER NOT NULL DEFAULT 0,  -- 1 on any paid plan (kept in step with plan by setPlan)
   strikes   INTEGER NOT NULL DEFAULT 0,  -- recordings rejected by moderation
   rec_banned INTEGER NOT NULL DEFAULT 0  -- 1 once strikes reach STRIKES_TO_BAN: no more recording
 );
@@ -74,7 +74,7 @@ CREATE TABLE IF NOT EXISTS friendships (
   PRIMARY KEY (requester, addressee)
 );
 CREATE INDEX IF NOT EXISTS friendships_by_addressee ON friendships (addressee);
-CREATE TABLE IF NOT EXISTS recordings (   -- recorded runs (camera + game video, at most 30 s); the video is DATA_DIR/videos/<id>.<webm|mp4>
+CREATE TABLE IF NOT EXISTS recordings (   -- recorded runs (camera + game video; how long depends on the plan); the video is DATA_DIR/videos/<id>.<webm|mp4>
   id        TEXT PRIMARY KEY,
   player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
   game      TEXT NOT NULL,
@@ -109,6 +109,21 @@ CREATE TABLE IF NOT EXISTS challenges (    -- a friend challenged to beat a scor
 );
 CREATE INDEX IF NOT EXISTS challenges_to ON challenges (to_id, created);
 CREATE INDEX IF NOT EXISTS challenges_from ON challenges (from_id, created);
+CREATE TABLE IF NOT EXISTS billing_customers (   -- the payment provider's id for a player who has been to a checkout
+  player_id   TEXT PRIMARY KEY REFERENCES players(id) ON DELETE CASCADE,
+  customer_id TEXT NOT NULL UNIQUE
+);
+CREATE TABLE IF NOT EXISTS entitlements (        -- a copy of what the provider says each customer holds (billing.js)
+  id        TEXT PRIMARY KEY,                    -- the provider's id of the subscription or checkout
+  player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  kind      TEXT NOT NULL CHECK (kind IN ('subscription', 'purchase')),
+  plan      TEXT NOT NULL,
+  status    TEXT NOT NULL,
+  granted   INTEGER NOT NULL,                    -- 1 while it gives the player its plan
+  ends      INTEGER,                             -- a subscription's next renewal, or its end when cancel_at_end
+  cancel_at_end INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS entitlements_by_player ON entitlements (player_id);
 `;
 
 const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
@@ -124,8 +139,9 @@ function createDb(dataDir) {
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
   db.exec(SCHEMA);
   // columns added after the first release (CREATE TABLE IF NOT EXISTS doesn't add them to an existing table)
-  const addColumn = (table, name, def) => { if (!db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${def}`); };
+  const addColumn = (table, name, def) => { const isNew = !db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === name); if (isNew) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${def}`); return isNew; };
   addColumn('players', 'premium', 'INTEGER NOT NULL DEFAULT 0');
+  if (addColumn('players', 'plan', "TEXT NOT NULL DEFAULT 'free'")) db.exec("UPDATE players SET plan = 'plus' WHERE premium = 1");   // Premium from before there were plans
   addColumn('players', 'strikes', 'INTEGER NOT NULL DEFAULT 0');
   addColumn('players', 'rec_banned', 'INTEGER NOT NULL DEFAULT 0');
   addColumn('players', 'avatar', 'TEXT');             // profile picture id (avatars.js), shown only while the player has Premium
@@ -182,14 +198,15 @@ function createDb(dataDir) {
   prep('recRemove', 'DELETE FROM recordings WHERE id = ? AND player_id = ?');
   prep('friendRows', 'SELECT * FROM friendships WHERE requester = ? OR addressee = ?');
 
-  // recorded videos are files beside the database, not in it (a 30 s video is a few MB)
+  // recorded videos are files beside the database, not in it (30 s of video is a few MB)
   const videoDir = path.join(dataDir, 'videos');
   fs.mkdirSync(videoDir, { recursive: true });
   const videoPath = (row) => path.join(videoDir, row.id + (row.mime === 'video/mp4' ? '.mp4' : '.webm'));
   const unlink = (file) => { try { fs.unlinkSync(file); } catch (e) { if (e.code !== 'ENOENT') console.warn('Could not delete', file, e.message); } };
-  const recLimit = (id) => { const p = q.player.get(id); return p && p.premium === 1 ? REC_LIMIT.premium : REC_LIMIT.free; };
+  const recLimit = (id) => planOf((q.player.get(id) || {}).plan).recordings;
+  const setPlan = (id, plan) => { const p = planOf(plan).id; db.prepare('UPDATE players SET plan = ?, premium = ? WHERE id = ?').run(p, p === 'free' ? 0 : 1, id); };
   const recPublic = (r) => ({ id: r.id, game: r.game, score: r.score, duration: r.duration, created: r.created, size: r.size, visibility: r.visibility, status: r.status, reason: r.reason || null });
-  const counts = (r) => r.status !== 'rejected';      // toward the 1 / 3 limit
+  const counts = (r) => r.status !== 'rejected';      // toward the plan's limit
   // who may watch a recording: its owner (unless it was rejected: the video is gone); others only once it's approved,
   // then friends unless it's private, and anyone (guests too) if it's public
   const canWatch = (r, viewerId) => !!r && r.status !== 'rejected' && (r.player_id === viewerId || (r.status === 'approved' && (r.visibility === 'public' || (r.visibility === 'friends' && !!viewerId && relation(viewerId, r.player_id) === 'friends'))));
@@ -198,6 +215,7 @@ function createDb(dataDir) {
     db.exec('BEGIN IMMEDIATE');
     try { const r = fn(...args); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; }
   };
+  const entitlementsOf = (id) => db.prepare('SELECT * FROM entitlements WHERE player_id = ?').all(id).map((r) => ({ id: r.id, kind: r.kind, plan: r.plan, status: r.status, granted: r.granted === 1, ends: r.ends, cancelAtEnd: r.cancel_at_end === 1 }));
   const pickColor = () => COLORS[crypto.randomInt(COLORS.length)];
   // what other players may see of a player: name, colour, last seen, and their profile look (card background and
   // avatar badge ids, chosen on the Edit profile page; the client ignores unknown ids, and premium ones without premium)
@@ -281,7 +299,38 @@ function createDb(dataDir) {
     setStrikes(id, n) { db.prepare('UPDATE players SET strikes = ?, rec_banned = ? WHERE id = ?').run(n, n >= STRIKES_TO_BAN ? 1 : 0, id); },
     setPassword(id, passHash) { db.prepare('UPDATE players SET pass_hash = ? WHERE id = ? AND kind = \'user\'').run(passHash, id); },
     setAvatar(id, avatarId) { const old = (q.player.get(id) || {}).avatar || null; db.prepare('UPDATE players SET avatar = ? WHERE id = ?').run(avatarId || null, id); return old; },   // -> the old picture's id
-    setPremium(id, on) { db.prepare('UPDATE players SET premium = ? WHERE id = ?').run(on ? 1 : 0, id); },
+    setPlan,
+    setPremium(id, on) { setPlan(id, on ? 'plus' : 'free'); },                         // given, not bought (the seed script, tests)
+
+    /* ---- paid plans (billing.js) */
+    customerOf: (id) => (db.prepare('SELECT customer_id FROM billing_customers WHERE player_id = ?').get(id) || {}).customer_id || null,
+    playerOfCustomer: (customerId) => (db.prepare('SELECT player_id FROM billing_customers WHERE customer_id = ?').get(customerId) || {}).player_id || null,
+    setCustomer(id, customerId) {
+      if (customerId) db.prepare('INSERT INTO billing_customers (player_id, customer_id) VALUES (?, ?) ON CONFLICT (player_id) DO UPDATE SET customer_id = excluded.customer_id').run(id, customerId);
+      else db.prepare('DELETE FROM billing_customers WHERE player_id = ?').run(id);
+    },
+    entitlements: (id) => entitlementsOf(id),
+    // replaces what the player holds; their plan becomes the best one granted. A given plan (setPremium) stays while they've never bought anything
+    setEntitlements: tx((id, held) => {
+      if (!held.length && !entitlementsOf(id).length) return;
+      db.prepare('DELETE FROM entitlements WHERE player_id = ?').run(id);
+      const add = db.prepare('INSERT INTO entitlements (id, player_id, kind, plan, status, granted, ends, cancel_at_end) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+      for (const h of held) add.run(h.id, id, h.kind, h.plan, h.status, h.granted ? 1 : 0, h.ends ?? null, h.cancelAtEnd ? 1 : 0);
+      setPlan(id, held.filter((h) => h.granted).reduce((best, h) => (rankOf(h.plan) > rankOf(best) ? h.plan : best), 'free'));
+    }),
+    // takes back what was "bought" with pretend payments (fakepay.js). Returns how many players had some
+    clearTestPlans: tx(() => {
+      const ids = db.prepare("SELECT DISTINCT player_id FROM entitlements WHERE id LIKE 'test!_%' ESCAPE '!'").all().map((r) => r.player_id);
+      for (const id of ids) {
+        const real = entitlementsOf(id).filter((h) => !h.id.startsWith('test_'));
+        db.prepare("DELETE FROM entitlements WHERE player_id = ? AND id LIKE 'test!_%' ESCAPE '!'").run(id);
+        setPlan(id, real.filter((h) => h.granted).reduce((best, h) => (rankOf(h.plan) > rankOf(best) ? h.plan : best), 'free'));
+      }
+      db.prepare("DELETE FROM billing_customers WHERE customer_id LIKE 'test!_%' ESCAPE '!'").run();
+      return ids.length;
+    }),
+    publishedRecord: (id, recId) => { const r = db.prepare("SELECT data FROM records WHERE player_id = ? AND list = 'published' AND id = ?").get(id, recId); return r ? parse(r.data) : null; },
+    publishedIds: (id) => db.prepare("SELECT id FROM records WHERE player_id = ? AND list = 'published'").all(id).map((r) => r.id),
     deletePlayer(id) {                                     // everything of theirs goes too (cascade), and their video files
       const vids = q.recOf.all(id);
       const gone = db.prepare('DELETE FROM players WHERE id = ?').run(id).changes > 0;
@@ -448,7 +497,7 @@ function createDb(dataDir) {
       };
     },
 
-    /* ---- recorded runs. Free players keep 1, Premium players 3; at the limit a new one must name one to replace. */
+    /* ---- recorded runs. How many are kept depends on the plan (plans.js); at the limit a new one must name one to replace. */
     recLimit,
     recordings: (id) => q.recOf.all(id).map(recPublic),    // your own, every status
     recording: (recId) => q.recGet.get(recId) || null,
@@ -551,4 +600,4 @@ function createDb(dataDir) {
   };
 }
 
-module.exports = { createDb, LISTS, DbError, REC_LIMIT, STRIKES_TO_BAN, REPORTS_TO_HIDE };
+module.exports = { createDb, LISTS, DbError, STRIKES_TO_BAN, REPORTS_TO_HIDE };

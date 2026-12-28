@@ -2,7 +2,8 @@
 // puzzle page (puzzshell.js) and laid out like the Sling Shot creator: the preview is the wall editor (tap a spot, or
 // drag over several, to add bricks of the picked colour or take them away), ready-made walls, the bricks' colour and
 // size, how many balls, the paddle's size, the ball's starting speed, Use Images (games/faces.js: a slot per colour on
-// the wall). It can't be beaten, so publishing needs one finished run (anyRun). Saved as a draft on every change.
+// the wall). Publishing needs a run that hits at least one brick: the check run goes on until it
+// ends, then the name dialog opens (as in Balloon Pop). Saved as a draft on every change.
 import { shared } from '../../store/state.js';
 import { RAMP_TEXT } from '../ramp.js';
 import { mk } from '../../feed.js';
@@ -22,16 +23,24 @@ export function startBricks() {
   const rec = tidyBricks({ mode: 'bricks', brick: 'medium', paddle: 'medium', speed: 'normal', balls: BALLS.def, col: 'red', level: layoutLevel('rainbow', 'medium', 'red'), player: {}, ...(pub || dr || {}) });
   let over = '';
   const sh = puzzleShell({
-    rec, cls: 'bkview', startText: '0 pts', anyRun: true,
-    play: (stage, r, cbs) => playBricks(stage, r, {
-      onStart: cbs.onStart, onScore: n => cbs.onScore(n + ' pts'), onBall: n => cbs.onFail(ballsLeft(n)), onClear: () => cbs.onFail('Wall cleared!'), onFail: cbs.onFail,
-      onOver: (n, broken, walls) => { over = overText(n, broken, walls); cbs.onWin(n); }
-    }),
+    rec, cls: 'bkview', startText: '0 pts',
+    play: (stage, r, cbs) => {
+      let hit = false;                                                         // a brick was hit
+      return playBricks(stage, r, {
+        onStart: cbs.onStart,
+        onScore: n => { cbs.onScore(n + ' pts'); if (n > 0 && !hit) { hit = true; if (cbs.verifying) cbs.onFail('Check passed! Keep going, it publishes when the run ends'); } },
+        onBall: n => cbs.onFail(ballsLeft(n) + (cbs.verifying ? hit ? ' \u00b7 check passed!' : ' \u00b7 hit a brick to publish' : '')),
+        onClear: () => cbs.onFail('Wall cleared!'), onFail: cbs.onFail,
+        onOver: (n, broken, walls) => { over = overText(n, broken, walls); if (cbs.verifying && !hit) cbs.onLose(); else cbs.onWin(n); }
+      });
+    },
+    loseTitle: () => 'Not yet', loseText: () => 'You didn\u2019t hit a brick. Hit at least 1 brick to publish.',
+    verifyMsg: 'Publish check: hit at least 1 brick',
     winTitle: n => n + ' points!', winText: () => over + ' How many can you get?',
     playMsg: () => rec.balls > 1 ? 'Keep the balls up' : 'Keep the ball up',
     title: 'Make a Brick Buster game', sub: 'Build a wall of bricks. Players slide a paddle to bounce the ball up at it, and every brick it hits breaks. When the last ball gets past the paddle, the game is over.',
-    askText: 'Play your game once to publish it. It publishes when the run ends, whatever the score.',
-    notPub: 'Not published. Finish a run to publish it.', unchanged: 'Not published. Your game is unchanged.',
+    askText: 'To publish, play your game and hit at least 1 brick. It publishes when the run ends.',
+    notPub: 'Not published. Hit at least 1 brick to publish it.', unchanged: 'Not published. Your game is unchanged.',
     namePh: 'e.g. Wall Wrecker', defName: 'My brick buster'
   });
   if (!sh) return;

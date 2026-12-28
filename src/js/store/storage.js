@@ -1,4 +1,4 @@
-import { records } from './store.js';
+import { getLimits, records } from './store.js';
 import { syncPubGames } from '../games/published.js';
 
 /* ---- in-progress creations: saved after every edit, listed on the home page.
@@ -23,4 +23,6 @@ export const saveDraft = dr => drafts().put(dr);
 export const deleteDraft = id => drafts().remove(id);
 export const getPubs = () => pubs().all().filter(okRec);
 export const savePub = rec => { pubs().put(rec); syncPubGames(); };                      // keyed by the draft it came from: publishing again replaces the old version
+// may this creation go live? One that's already published may always be published again
+export const canPublish = id => pubs().all().some(r => r.id === id) || pubs().all().length < getLimits().games;
 export const deletePub = id => { pubs().remove(id); syncPubGames(); };

@@ -80,7 +80,7 @@ export function draftThumb(dr, uid = '') {                                      
     }
   });
   const px = dr.player.fx * W, py = dr.player.fy * H;
-  g += skinSvg((SKINS[dr.player.skin] && !SKINS[dr.player.skin].premium && SKINS[dr.player.skin]) || SKINS[0], px, py, 1, mz);   // a maze shows the top-down figure
+  g += skinSvg(SKINS[dr.player.skin] || SKINS[0], px, py, 1, mz);   // a maze shows the top-down figure
   return `<svg viewBox="${x0} ${y0} ${vw} ${vh}" preserveAspectRatio="xMidYMid ${sc || mz ? 'meet' : 'slice'}" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="dk${uid}${dr.id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6ec3ff"/><stop offset="1" stop-color="#e3f6ff"/></linearGradient>${[...used].map(t => `<pattern id="${pid}${t}" patternUnits="userSpaceOnUse" width="${mz ? 40 : 32}" height="${mz ? 40 : 32}"><image href="${matSrc(t)}" width="${mz ? 40 : 32}" height="${mz ? 40 : 32}"/></pattern>`).join('')}</defs>${g}</svg>`;
 }
 // what kind of game a saved record is, for its tile
@@ -129,6 +129,8 @@ function profileCard(played, online, acct) {
   if (online) {                                    // accounts need the server
     const btns = mk('div', 'pbtns');
     if (acct) {
+      const plan = mk('button', 'pbtn' + (acct.premium ? '' : ' main'), acct.premium ? 'Your plan' : 'Get Premium'); plan.type = 'button';
+      plan.addEventListener('click', () => show('plans')); btns.appendChild(plan);
       const edit = mk('button', 'pbtn', 'Edit'), out = mk('button', 'pbtn', 'Log out'); edit.type = out.type = 'button';
       edit.addEventListener('click', () => show('editprofile'));
       out.addEventListener('click', () => { out.disabled = true; out.textContent = 'Logging out\u2026'; logOut(); });

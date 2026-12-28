@@ -4,6 +4,8 @@ import { mk } from '../feed.js';
 import { toast } from '../home/helpers.js';
 import { nameProblem } from './pubname.js';
 import { getPubs, savePub } from '../store/storage.js';
+import { hasPremium } from '../home/looks.js';
+import { mayPublish } from './premium.js';
 import { createView, show } from '../view.js';
 import { buildPanel } from './panel.js';
 import { BALLS, COLLECTS, ENEMY_SKINS, LIQUIDS, MATS, SKINS, SKIN_MENU, SPRING_DIRS, preview, pvIcon } from './data.js';
@@ -70,7 +72,8 @@ export function buildToolbar(hint, playHint) {
     else { el.style.left = Math.max(8, Math.min(mr.left, innerWidth - 196)) + 'px'; el.style.top = Math.max(8, Math.min(mr.bottom + 6, innerHeight - h)) + 'px'; }
     el.classList.add('open');
   };
-  const lockOpt = b => { b.classList.add('locked'); b.setAttribute('aria-disabled', 'true'); b.addEventListener('click', () => toast('That one is a premium option.')); };
+  const lk = o => !!o.premium && !hasPremium();                                  // a premium option this player can't use yet
+  const lockOpt = b => { b.classList.add('locked'); b.setAttribute('aria-disabled', 'true'); b.addEventListener('click', () => toast('That one needs Premium. Every paid plan unlocks it.')); };
   const addIt = (kind, v) => {                                                   // from the panel: the new object lands in the middle of the view...
     const sc = shared.pscene; if (sc) sc.api.addObject(kind, sc.VW / 2, sc.VH / 2, v);   // (view px; addObject adds the camera's scroll)
     shared.editState.tool = 'select'; apply();                                          // ...selected, and the pointer tool takes over so it can be dragged right away
@@ -101,12 +104,12 @@ export function buildToolbar(hint, playHint) {
   cobjSty.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.7 0 2-1.2 1.3-2.3-.8-1.4.1-2.7 1.7-2.7H17a4 4 0 0 0 4-4c0-4.9-4-9-9-9z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10.5" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/></svg><span>Style</span><i class="cmarr">\u203a</i>';   // static trusted markup
   objStyle = o => {                                                              // what a right-clicked object can be switched to (null = nothing)
     const sc = shared.pscene; if (!sc) return null;
-    if (o === sc.player || o.kind === 'player') return { title: 'Skin', items: SKIN_MENU.filter(i => SKINS[i]).map(i => { const k = SKINS[i]; return { label: k.label, icon: pvIcon('player', k), premium: k.premium, v: { skin: i }, cur: sc.skin === i }; }) };
-    if (o.kind === 'floor' || o.kind === 'wall' || o.kind === 'triangle') return { title: 'Material', items: MATS[o.kind].map(m => ({ label: m.label, icon: pvIcon(o.kind, { w: Math.min(o.w, 160), tex: m.tex, grass: m.grass, premium: m.premium }), premium: m.premium, v: { tex: m.tex, plain: !m.grass }, cur: o.tex === m.tex && !!o.plain === !m.grass })) };
-    if (o.kind === 'collectable') return { title: 'Type', items: COLLECTS.map(c => ({ label: c.label, icon: pvIcon('collectable', { ctype: c.key, premium: c.premium }), premium: c.premium, v: { ctype: c.key }, cur: o.ctype === c.key })) };
-    if (o.kind === 'ball') return { title: 'Ball', items: BALLS.map(b => ({ label: b.label, icon: pvIcon('ball', { btype: b.key, premium: b.premium }), premium: b.premium, v: { btype: b.key }, cur: o.btype === b.key })) };
-    if (o.kind === 'liquid') return { title: 'Liquid', items: LIQUIDS.map(l => ({ label: l.label, icon: pvIcon('liquid', { tex: l.tex, premium: l.premium }), premium: l.premium, v: { tex: l.tex }, cur: o.tex === l.tex })) };
-    if (o.kind === 'enemy') return { title: 'Skin', items: ENEMY_SKINS[o.type].map((k, i) => ({ label: k.label, icon: pvIcon('enemy', { type: o.type, sk: k, premium: k.premium }), premium: k.premium, v: { skin: i }, cur: o.skin === i })) };
+    if (o === sc.player || o.kind === 'player') return { title: 'Skin', items: SKIN_MENU.filter(i => SKINS[i]).map(i => { const k = SKINS[i]; return { label: k.label, icon: pvIcon('player', { ...k, premium: lk(k) }), premium: lk(k), v: { skin: i }, cur: sc.skin === i }; }) };
+    if (o.kind === 'floor' || o.kind === 'wall' || o.kind === 'triangle') return { title: 'Material', items: MATS[o.kind].map(m => ({ label: m.label, icon: pvIcon(o.kind, { w: Math.min(o.w, 160), tex: m.tex, grass: m.grass, premium: lk(m) }), premium: lk(m), v: { tex: m.tex, plain: !m.grass }, cur: o.tex === m.tex && !!o.plain === !m.grass })) };
+    if (o.kind === 'collectable') return { title: 'Type', items: COLLECTS.map(c => ({ label: c.label, icon: pvIcon('collectable', { ctype: c.key, premium: lk(c) }), premium: lk(c), v: { ctype: c.key }, cur: o.ctype === c.key })) };
+    if (o.kind === 'ball') return { title: 'Ball', items: BALLS.map(b => ({ label: b.label, icon: pvIcon('ball', { btype: b.key, premium: lk(b) }), premium: lk(b), v: { btype: b.key }, cur: o.btype === b.key })) };
+    if (o.kind === 'liquid') return { title: 'Liquid', items: LIQUIDS.map(l => ({ label: l.label, icon: pvIcon('liquid', { tex: l.tex, premium: lk(l) }), premium: lk(l), v: { tex: l.tex }, cur: o.tex === l.tex })) };
+    if (o.kind === 'enemy') return { title: 'Skin', items: ENEMY_SKINS[o.type].map((k, i) => ({ label: k.label, icon: pvIcon('enemy', { type: o.type, sk: k, premium: lk(k) }), premium: lk(k), v: { skin: i }, cur: o.skin === i })) };
     if (o.kind === 'spring') return { title: 'Direction', items: SPRING_DIRS.map(d => ({ label: d.label, icon: preview('spring', d), v: { rot: d.rot }, cur: Math.round(o.ang) === d.rot * 90 })) };
     return null;
   };
@@ -219,6 +222,7 @@ export function buildToolbar(hint, playHint) {
   };
   pubBtn.addEventListener('click', () => {
     if (!shared.pscene) return;
+    if (!mayPublish(shared.curDraft.id, () => shared.pscene.api.snapshot())) return;   // premium.js: the plan's games, premium things
     const c = shared.pscene.api.check();
     if (!c.ok) { dialog('Can\u2019t publish yet', c.msg, [['OK', true]]); return; }
     dialog('One more step', 'You have to complete your minigame before it can be published. Play it through to the finish line to publish.', [

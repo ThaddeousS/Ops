@@ -7,10 +7,12 @@
 //           > Interactables > Springs > direction | Balls > type             (platformers only)
 //           > Character > skin                                              (changes the player, adds nothing)
 // A new object lands in the middle of the level view above, selected, with the select tool on (addIt from toolbar.js),
-// and the panel stays where it is, so more of the same can be added. Premium options show the Premium badge, locked.
+// and the panel stays where it is, so more of the same can be added. Premium options show the Premium badge,
+// and are locked for players without Premium (any paid plan has it).
 import { shared } from '../store/state.js';
 import { mk } from '../feed.js';
 import { toast } from '../home/helpers.js';
+import { hasPremium } from '../home/looks.js';
 import { MUSIC_TRACKS } from './sfx.js';
 import { BACKDROPS, bgSrc } from './platformer/backgrounds.js';
 import { ADDABLE, BALLS, COLLECTS, ENEMIES, ENEMY_SKINS, LIQUIDS, MATS, MAZE_ENEMIES, OBJECTIVES, SKINS, SKIN_MENU, SPRING_DIRS, liquidH, mazeNow, preview, sizesOf, triH } from './data.js';
@@ -33,15 +35,16 @@ export function buildPanel(addIt) {
 
   // a card: picture (trusted SVG / markup from the data tables), label, optional note; more: it opens a further menu
   const card = ({ pic, label, note, more, premium, cur, onPick, bg }) => {
-    const b = mk('button', 'cpcard' + (premium ? ' lock' : '') + (cur ? ' sel' : '')); b.type = 'button';
+    const locked = !!premium && !hasPremium();
+    const b = mk('button', 'cpcard' + (locked ? ' lock' : '') + (cur ? ' sel' : '')); b.type = 'button';
     const p = mk('span', 'cppic'); if (bg) p.style.backgroundImage = bg; else p.innerHTML = pic;   // static trusted markup
     b.append(p, mk('span', 'cplbl', label)); if (note) b.appendChild(mk('small', 'cpnote', note));
     if (more) { const m = mk('i', 'cpmore'); m.innerHTML = '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>'; b.appendChild(m); }   // static trusted markup
-    if (premium) { const t = mk('em', 'pxprem'); t.innerHTML = LOCK + 'Premium'; b.appendChild(t); }   // static trusted markup
-    b.setAttribute('aria-label', label + (note ? ', ' + note : '') + (premium ? ' (Premium, locked)' : '') + (more ? '' : ''));
+    if (premium) { const t = mk('em', 'pxprem'); t.innerHTML = (locked ? LOCK : '') + 'Premium'; b.appendChild(t); }   // static trusted markup
+    b.setAttribute('aria-label', label + (note ? ', ' + note : '') + (premium ? locked ? ' (Premium, locked)' : ' (Premium)' : ''));
     if (cur) b.setAttribute('aria-pressed', 'true');
     b.addEventListener('click', () => {
-      if (premium) { toast(label + ' is a Premium option.'); return; }
+      if (locked) { toast(label + ' needs Premium. Every paid plan unlocks it.'); return; }
       onPick(b);
     });
     return b;
@@ -74,7 +77,7 @@ export function buildPanel(addIt) {
         onPick: () => go(sizesMenu(k, label, !!fl)) }))
     }),
     liquid: () => ({
-      title: 'Liquids', head: 'Water slows you down, slime is sticky', cards: () => LIQUIDS.map(v => ({ pic: preview('liquid', { tex: v.tex }), label: v.label, premium: v.premium, more: true,
+      title: 'Liquids', head: maze ? 'Water sinks you, slime and oil slow you down' : 'Water slows you down, slime is sticky, oil is thicker still', cards: () => LIQUIDS.map(v => ({ pic: preview('liquid', { tex: v.tex }), label: v.label, premium: v.premium, more: true,
         onPick: () => go({ title: v.label, head: 'Pick a size \u00b7 tap to add', cards: () => sizesOf('liquid').map(sz => ({ pic: preview('liquid', { tex: v.tex }), label: sz[0],
           onPick: spawn('liquid', { w: sz[1], h: maze ? sz[1] : liquidH(sz[1]), tex: v.tex }) })) }) }))
     }),

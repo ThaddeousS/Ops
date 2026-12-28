@@ -1,8 +1,8 @@
 // Profile card looks: a background for the card and a badge on the letter avatar.
 // Chosen on the Edit profile page (#profile-edit), saved in the player's store under 'profile' ({bg, badge}),
 // and shown on your own profile card and on your friends' view of your profile.
-// Premium items can be previewed on the Edit profile page but only applied with Premium unlocked. There is no
-// subscription yet: hasPremium() reads a 'premium' flag on the account, which the server doesn't set so far.
+// Premium items can be previewed on the Edit profile page but only applied with Premium unlocked. 
+// hasPremium() reads the account's 'premium' flag, which the server sets on any paid plan.
 // A premium id saved without Premium is ignored, the same as an unknown one.
 import { store, getAccount, apiUrl } from '../store/store.js';
 

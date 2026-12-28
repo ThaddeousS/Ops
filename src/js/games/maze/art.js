@@ -1,6 +1,6 @@
 // the maze's own drawing, seen from above.
 
-// a pool's surface: no wavy top edge, but ripple rings (water) or rising bubbles (slime) in every cell. g is the pool's
+// a pool's surface: no wavy top edge, but ripple rings (water), rising bubbles (slime) or a drifting sheen (oil) in every cell. g is the pool's
 // graphics (cleared already), pt(lx, ly) a point in the pool's turned frame, T the time in the liquid's own rate.
 export function mazePool(g, o, pt, T) {
   const cols = Math.max(1, Math.round(o.w / 40)), rows = Math.max(1, Math.round(o.h / 40));
@@ -10,6 +10,11 @@ export function mazePool(g, o, pt, T) {
       const p = (T * .35 + h) % 1, q = pt(-o.w / 2 + 20 + i * 40 + (h - .5) * 14, -o.h / 2 + 20 + j * 40 + (((i + j) % 3) - 1) * 6);
       g.fillStyle(0x3f9a2a, .16 + .06 * Math.sin(T * 1.2 + h * 6)); g.fillCircle(c.x + (h - .5) * 8, c.y, 11 + 2 * Math.sin(T * 1.4 + h * 9));   // slow dark blotch
       g.lineStyle(2, 0xf4ffe6, .9 * (1 - p * p)); g.strokeCircle(q.x, q.y, 2 + 7 * p);                                                          // bubble grows and pops
+    } else if (o.tex === 'oil') {
+      const r = 8 + 2.5 * Math.sin(T * 1.6 + h * 9), dx = (h - .5) * 10;
+      const x0 = -o.w / 2 + i * 40, y0 = -o.h / 2 + j * 40;
+      g.fillStyle(0x08060d, .8); g.fillPoints([pt(x0, y0), pt(x0 + 40, y0), pt(x0 + 40, y0 + 40), pt(x0, y0 + 40)], true);   // near black, or it's lost on the dark arena
+      [[0xe07bc0, 0], [0xf5c542, 2.5], [0x5fd6d0, 5]].forEach(([col, d]) => { g.lineStyle(2, col, .6 + .2 * Math.sin(T * 2 + h * 7 + d)); g.strokeCircle(c.x + dx, c.y, r + d); });   // rainbow film
     } else {
       const p = (T * .45 + h) % 1;
       g.lineStyle(1.5, 0xffffff, .6 * (1 - p)); g.strokeCircle(c.x, c.y, 3 + 14 * p);                                                          // ring spreading out

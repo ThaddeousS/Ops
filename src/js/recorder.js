@@ -1,10 +1,10 @@
 // Recorded runs: the player films themselves playing a feed game with the camera and microphone. The video
-// (at most 30 seconds) is kept on their profile, where friends can watch it. Accounts only, server mode only.
-// Free players keep 1 recording, Premium players 3; at the limit the player picks one to replace, or throws
+// is kept on their profile, where friends can watch it. Accounts only, server mode only.
+// How long it may be and how many are kept depends on the player's plan (getLimits()); at the limit the player picks one to replace, or throws
 // the new one away.
 //
 // Flow: "Recorded play" (under Tap to play on each slide) asks for the camera and mic, then starts a run with a
-// round camera preview on the slide. The run is recorded from start to finish, stopping the moment it ends (on a result card); recording stops at 30 s even
+// round camera preview on the slide. The run is recorded from start to finish, stopping the moment it ends (on a result card); recording stops at the plan's length even
 // if the run goes on. Then a dialog plays it back with Save / Throw away. Leaving the slide mid-run throws the
 // recording away. The camera is switched off after every recording.
 //
@@ -18,10 +18,10 @@ import { shared } from './store/state.js';
 import { GAMES } from './games/index.js';
 import { ago, mk } from './feed.js';
 import { gameIcon } from './games/icons.js';
-import { api, apiBlob, apiUpload, getAccount, store, storeMode } from './store/store.js';
+import { api, apiBlob, apiUpload, getAccount, getLimits, store, storeMode } from './store/store.js';
 import { toast } from './home/helpers.js';
 
-const MAX = 30, W = 540, H = 960, TAIL = 200;         // seconds; output size; ms to let the last frame (the result card) reach the recording
+const W = 540, H = 960, TAIL = 200;                   // output size; ms to let the last frame (the result card) reach the recording
 const CAM_SVG = '<svg viewBox="0 0 24 24"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>';
 export const recButtonHtml = `<button class="recplay" type="button">${CAM_SVG}<span>Recorded play</span></button>`;   // under Tap to play on each slide
 
@@ -187,7 +187,7 @@ export function recStart(S) {                          // a run starts
     try { mr = new MediaRecorder(out); }                    // the browser's own default format
     catch (e2) { console.warn('MediaRecorder failed:', e.name, e.message, e2.name, e2.message); toast('This browser can\u2019t record video'); release(); return; }
   }
-  const r = run = { S, mr, g, chunks: [], t0: performance.now(), phase: 'rec', end: null, label: null, secs: 0, visibility: armedVis };
+  const r = run = { S, mr, g, chunks: [], t0: performance.now(), phase: 'rec', end: null, label: null, secs: 0, max: getLimits().seconds, visibility: armedVis };
   mr.ondataavailable = e => { if (e.data && e.data.size) r.chunks.push(e.data); };
   mr.onstop = () => stopped(r);
   draw(r);                                                     // the first frame is ready before recording begins
@@ -195,17 +195,17 @@ export function recStart(S) {                          // a run starts
   const frame = () => { if (r.phase === 'rec' || r.phase === 'tail') { draw(r); r.raf = requestAnimationFrame(frame); } };
   r.raf = requestAnimationFrame(frame);
   r.tick = setInterval(() => {
-    const s = Math.min(MAX, (performance.now() - r.t0) / 1000);
-    if (pill) pill.textContent = 'REC ' + clock(s) + ' / ' + clock(MAX);
-    if (s >= MAX) stopRec(r);                                  // the 30 s cap: the run may go on, unfilmed
+    const s = Math.min(r.max, (performance.now() - r.t0) / 1000);
+    if (pill) pill.textContent = 'REC ' + clock(s) + ' / ' + clock(r.max);
+    if (s >= r.max) stopRec(r);                                // the plan's cap: the run may go on, unfilmed
   }, 200);
-  if (pill) { pill.classList.add('live'); pill.textContent = 'REC 0:00 / ' + clock(MAX); }
+  if (pill) { pill.classList.add('live'); pill.textContent = 'REC 0:00 / ' + clock(r.max); }
 }
 export function recFinish(S, res, label) {             // the run ended (res: the result shown on the slide)
   const r = run; if (!r || r.S !== S) return;
   r.label = label;
   if (r.phase === 'rec') { r.phase = 'tail'; r.end = { title: res.title || '', detail: res.detail || '' }; draw(r); setTimeout(() => stopRec(r), TAIL); }   // stops as the run ends, on the result card
-  else if (r.phase === 'stopped') review(r);                 // it had already stopped at 30 s
+  else if (r.phase === 'stopped') review(r);                 // it had already stopped at the plan's cap
 }
 export function recHalt(S) {                           // the slide stops (swiped away, left the feed, comments opened)
   if (armedS === S && !run) { release(); return; }
@@ -218,7 +218,7 @@ export function recHalt(S) {                           // the slide stops (swipe
 
 function stopRec(r) {
   if (r.phase !== 'rec' && r.phase !== 'tail') return;
-  r.secs = Math.min(MAX, (performance.now() - r.t0) / 1000);
+  r.secs = Math.min(r.max, (performance.now() - r.t0) / 1000);
   if (!r.label) r.label = r.S.el.querySelector('.score').textContent;
   r.phase = 'stopping'; clearInterval(r.tick); cancelAnimationFrame(r.raf);
   try { r.mr.stop(); } catch (e) { stopped(r); }
@@ -275,7 +275,7 @@ function draw(r) {
   g.fillText((getAccount() || {}).username || '', 22, 64);
   g.textAlign = 'right'; g.fillStyle = '#fff'; g.font = '800 36px system-ui, -apple-system, Segoe UI, sans-serif'; g.fillText(score, W - 22, 34);
   if (info && info.length < 24) { g.font = '500 20px system-ui, -apple-system, Segoe UI, sans-serif'; g.fillStyle = 'rgba(255,255,255,.75)'; g.fillText(info, W - 22, 64); }
-  const s = Math.min(MAX, (performance.now() - r.t0) / 1000);   // recording dot and time
+  const s = Math.min(r.max, (performance.now() - r.t0) / 1000);   // recording dot and time
   g.fillStyle = '#ff3b4f'; g.beginPath(); g.arc(W - 74, 112, 8, 0, Math.PI * 2); g.fill();
   g.fillStyle = '#fff'; g.font = '700 20px system-ui, -apple-system, Segoe UI, sans-serif'; g.textAlign = 'left'; g.fillText(clock(s), W - 60, 113);
   if (r.end) {                                                 // the result, held for a moment at the end
@@ -368,9 +368,8 @@ function pickReplace(card, list, limit) {
   return new Promise(res => {
     const old = [...card.children], box = mk('div', 'rpick');
     old.forEach(c => { c.style.display = 'none'; });
-    const prem = limit > 1;
     box.append(mk('h2', null, 'Replace a run?'),
-      mk('p', null, 'You can keep ' + limit + ' recorded run' + (limit === 1 ? '' : 's') + (prem ? '.' : ' (3 with Premium).') + ' Pick one to replace with the new recording.'));
+      mk('p', null, 'You can keep ' + limit + ' recorded run' + (limit === 1 ? '' : 's') + ' on your plan. Pick one to replace with the new recording.'));
     const end = v => { box.remove(); old.forEach(c => { c.style.display = ''; }); res(v); };
     list.forEach(rec => {
       const row = mk('button', 'rrow'); row.type = 'button';
@@ -428,7 +427,7 @@ const STATUS = {
   rejected: { cls: 'bad', text: 'Rejected' },
 };
 const statusText = rec => rec.status === 'review' && rec.reason === 'reported' ? 'Hidden after reports: under review'
-  : rec.status === 'rejected' ? (rec.reason === 'nudity' ? 'Rejected: nudity detected' : rec.reason === 'language' ? 'Rejected: bad language' : rec.reason === 'unreadable' ? 'Rejected: the video couldn\u2019t be read' : 'Rejected by a reviewer')
+  : rec.status === 'rejected' ? (rec.reason === 'nudity' ? 'Rejected: nudity detected' : rec.reason === 'language' ? 'Rejected: bad language' : rec.reason === 'too_long' ? 'Rejected: longer than your plan allows' : rec.reason === 'unreadable' ? 'Rejected: the video couldn\u2019t be read' : 'Rejected by a reviewer')
   : (STATUS[rec.status] || STATUS.approved).text;
 const banText = max => 'Recording is turned off for your account: ' + max + ' of your runs were removed by moderation.';
 let recBanned = false;                                // learned from the server (the account at startup may be older)
@@ -453,7 +452,7 @@ export function recordingsSection(p) {
       note.textContent = !st.canRecord ? banText(st.maxStrikes) : st.strikes + ' of your runs ' + (st.strikes === 1 ? 'was' : 'were') + ' removed by moderation. At ' + st.maxStrikes + ', recording is turned off for your account.';
     }
     if (!recs.length) {
-      list.appendChild(mk('div', 'sempty', own ? (recAvailable() ? 'Tap Recorded play on a game in the feed to film a run (up to ' + MAX + ' seconds). Others can watch it once it\u2019s been checked.' : 'Recording needs a browser with camera access.') : p.username + ' hasn\u2019t shared any recorded runs yet.'));
+      list.appendChild(mk('div', 'sempty', own ? (recAvailable() ? 'Tap Recorded play on a game in the feed to film a run (up to ' + getLimits().seconds + ' seconds). Others can watch it once it\u2019s been checked.' : 'Recording needs a browser with camera access.') : p.username + ' hasn\u2019t shared any recorded runs yet.'));
       return;
     }
     recs.forEach(rec => {

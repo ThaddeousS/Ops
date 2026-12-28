@@ -22,6 +22,8 @@ const LIST_CAP = 30;
 const PLAYER_KEY = LS + 'player', TOKEN_KEY = LS + 'token';
 
 let online = false;
+const NO_LIMITS = { id: 'free', name: 'Free', recordings: 0, seconds: 30, games: Infinity };   // local mode: no plans, nothing leaves the browser
+let limits = NO_LIMITS;                        // what the player's plan allows (server/src/plans.js)
 let account = null;                            // { username, email, color } when logged in
 let kv = {};                                   // server mode: all key/values; local mode: lazy cache
 const lists = { drafts: [], published: [] };
@@ -72,7 +74,7 @@ async function blobReq(method, path, blob, timeout) {
     return blob ? r.json() : r.blob();
   } finally { clearTimeout(t); }
 }
-export const apiUpload = (path, blob) => blobReq('POST', path, blob, 120000);
+export const apiUpload = (path, blob) => blobReq('POST', path, blob, 300000);
 export const apiBlob = (path) => blobReq('GET', path, null, 60000);
 
 /* ---- write queue: in order, retried while the server is down */
@@ -96,6 +98,7 @@ async function pump() {
     } catch (e) {
       if (e.status === 401 && e.code === 'bad_token') { sessionEnded(); return; }
       if (e.status && e.status < 500 && e.status !== 408 && e.status !== 429) {   // rejected for good (or already deleted): drop it
+        if (e.code === 'plan_limit' || e.code === 'premium_required') { toast(e.message); lists.published = lists.published.filter(r => r !== op.body); }   // the plan changed, or was used up in another tab, since the creator checked
         if (e.status !== 404) console.warn('Save rejected by server', e.message);
         queue.shift(); continue;
       }
@@ -144,10 +147,10 @@ export async function initStore() {
       }
     }
     kv = me.kv || {}; lists.drafts = me.drafts || []; lists.published = me.published || [];
-    account = me.account || null;
+    account = me.account || null; limits = me.limits || NO_LIMITS;
     online = true;
   } catch (e) {
-    online = false; account = null; kv = {};
+    online = false; account = null; limits = NO_LIMITS; kv = {};
     lists.drafts = Array.isArray(ls.get('drafts')) ? ls.get('drafts') : [];
     lists.published = Array.isArray(ls.get('published')) ? ls.get('published') : [];
     if (CONFIGURED || FROM_FILE) toast('Server not reachable \u2014 saving on this device only');
@@ -156,6 +159,11 @@ export async function initStore() {
 
 export const storeMode = () => (online ? 'server' : 'local');
 export const getAccount = () => account;
+export const getLimits = () => limits;
+export async function refreshAccount() {       // after buying or changing a plan
+  const me = await req('GET', '/me');
+  account = me.account || null; limits = me.limits || NO_LIMITS;
+}
 
 /* ---- account. Each of these reloads the page so everything starts again as the new player. */
 function sessionEnded() { TOKEN = null; raw.set(TOKEN_KEY, null); queue.length = 0; location.reload(); }

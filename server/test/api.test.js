@@ -37,7 +37,7 @@ test('player id is required and validated', async () => {
 
 test('new player is empty', async () => {
   const me = await (await call('GET', '/api/me')).json();
-  assert.deepStrictEqual(me, { playerId: P, account: null, kv: {}, drafts: [], published: [], empty: true });
+  assert.deepStrictEqual(me, { playerId: P, account: null, limits: { id: 'free', name: 'Free', recordings: 1, seconds: 30, games: 1 }, kv: {}, drafts: [], published: [], empty: true });
 });
 
 test('kv set, overwrite, delete; keys with spaces and colons', async () => {

@@ -12,7 +12,7 @@ import { show } from '../view.js';
 import { BADGES, BGS, LOCK, applyLook, hasPremium, isPremium, myLook, paintAvatar, paintBadge, paintBg, premiumTag, saveLook } from './looks.js';
 
 // a small "are you sure" dialog: resolves true for the first (main) button
-function ask(title, text, yes, no) {
+export function ask(title, text, yes, no) {
   return new Promise(done => {
     const back = mk('div', 'lkdlg'), card = mk('div', 'cwcard'), btns = mk('div', 'cwbtns');
     back.setAttribute('role', 'dialog'); back.setAttribute('aria-modal', 'true'); back.setAttribute('aria-label', title);

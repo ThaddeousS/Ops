@@ -7,6 +7,7 @@ import { mk } from '../feed.js';
 import { toast } from '../home/helpers.js';
 import { newDraftId } from '../home/page.js';
 import { getPubs, saveDraft, savePub } from '../store/storage.js';
+import { mayPublish } from './premium.js';
 import { createView } from '../view.js';
 import { nameProblem } from './pubname.js';
 import { MUSIC_TRACKS, musicOf, playMusic, stopMusic } from './sfx.js';
@@ -72,7 +73,7 @@ export function puzzleShell(o) {
   const closePlay = () => { endRun(); play.hidden = true; winDlg.hidden = true; createView.classList.remove('pxplaying'); };
   again.addEventListener('click', startRun);
   back.addEventListener('click', () => close.click());
-  endPub.addEventListener('click', () => { closePlay(); save(); askName(); });   // anyRun: this run counts
+  endPub.addEventListener('click', () => { if (!mayPublish(rec.id, () => rec)) return; closePlay(); save(); askName(); });   // anyRun: this run counts
   close.addEventListener('click', () => { if (verifying) { verifying = false; toast(o.notPub || 'Not published. Solve your puzzle to publish it.'); } closePlay(); });
   keyFn = e => { if (e.key === 'Escape' && !play.hidden && !pub) close.click(); };
   addEventListener('keydown', keyFn);
@@ -166,7 +167,7 @@ export function puzzleShell(o) {
     const btns = mk('div', 'pxbtns'), test = pbtn('pxgo', 'Test play'), pubBtn = pbtn('pxgo main', 'Publish');
     btns.append(test, pubBtn); wrap.appendChild(btns);
     test.addEventListener('click', () => { verifying = false; openPlay(); });
-    pubBtn.addEventListener('click', () => { if (played) { save(); askName(); } else ask.hidden = false; });
+    pubBtn.addEventListener('click', () => { if (!mayPublish(rec.id, () => rec)) return; if (played) { save(); askName(); } else ask.hidden = false; });
     createView.append(wrap, play, ask, nameDlg);
   };
   return { wrap, prev, sec, save, finish };

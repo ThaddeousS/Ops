@@ -28,7 +28,7 @@ export const ENEMY_SKINS = {                                                    
   static: [{ label: 'Spikes', body: '#4a5568', dark: '#2d3748', core: '#ff6b6b' }, { label: 'Frost', body: '#8fd3f4', dark: '#4a8fb0', core: '#ffffff' }, { label: 'Lava', body: '#e0622d', dark: '#7a2d10', core: '#ffd23f' },
     { label: 'Gold', body: '#d4a017', dark: '#8a6a0b', core: '#ffffff', premium: true }, { label: 'Void', body: '#6b4aa3', dark: '#1b1230', core: '#e0457b', premium: true }]
 };
-export const enemySkin = (type, i) => { const l = ENEMY_SKINS[type] || ENEMY_SKINS.walk, k = l[i]; return k && !k.premium ? k : l[0]; };
+export const enemySkin = (type, i) => { const l = ENEMY_SKINS[type] || ENEMY_SKINS.walk, k = l[i]; return k || l[0]; };   // premium ones too: only the creator's menus lock them, anyone can play a level that has them
 export function enemyArt(type, k) {                                                     // enemy as SVG in the same 40x40 space as the in-game texture
   if (type === 'static') {
     return `<g fill="${k.body}">${Array.from({ length: 8 }, (_, i) => `<polygon points="20,1 15,11 25,11" transform="rotate(${i * 45} 20 20)"/>`).join('')}</g><circle cx="20" cy="20" r="11" fill="${k.dark}"/><circle cx="20" cy="20" r="4" fill="${k.core}"/>`;
@@ -55,7 +55,12 @@ export function drawEnemy(g, type, k) {                                         
   g.fillStyle(c(k.dark), 1);
   if (w) { g.fillRoundedRect(7, 31, 10, 8, 3); g.fillRoundedRect(23, 31, 10, 8, 3); } else { g.fillRect(8, 32, 8, 6); g.fillRect(24, 32, 8, 6); }
   if (k.acc === 'horns') { g.fillTriangle(6, top + 6, 11, 0, 17, top + 4); g.fillTriangle(34, top + 6, 29, 0, 23, top + 4); }
+  if (k.acc === 'antenna') { g.fillRect(19, 1, 2.4, top + 4); g.fillStyle(0xe0457b, 1); g.fillCircle(20.2, 3, 3); }
   g.fillStyle(c(k.body), 1); g.fillRoundedRect(w ? 3 : 4, top, w ? 34 : 32, h, 12);
+  if (k.acc === 'crown') {                                                              // (kept inside the 40 x 40 texture)
+    const pts = [[9, top + 3], [10, 1], [15, top - 1], [20, .5], [25, top - 1], [30, 1], [31, top + 3]].map(([x, y]) => ({ x, y }));
+    g.fillStyle(0xf5c542, 1); g.fillPoints(pts, true); g.lineStyle(1, 0xb8860b, 1); g.strokePoints(pts, true);
+  }
   if (k.acc === 'cyclops') { g.fillStyle(0xffffff, 1); g.fillCircle(20, 17, 8.5); g.fillStyle(0x1b1500, 1); g.fillCircle(21, 18, 4); }
   else { const ey = w ? 16 : 18; g.fillStyle(0xffffff, 1); g.fillCircle(14, ey, 6); g.fillCircle(26, ey, 6); g.fillStyle(0x1b1500, 1); g.fillCircle(15, ey + 1, 3); g.fillCircle(27, ey + 1, 3); }
   if (w) { g.lineStyle(3, 0x1b1500, 1); g.lineBetween(7, 7, 18, 11); g.lineBetween(33, 7, 22, 11); }
@@ -104,7 +109,8 @@ export const sizesOf = kind => mazeNow() && kind !== 'floor' ? MAZE_SIZES : SIZE
 export const LIQUIDS = [{ label: 'Water', tex: 'water' }, { label: 'Slime', tex: 'slime' }, { label: 'Oil', tex: 'oil', premium: true }];
 export const LQ = {                                                                     // how each liquid slows things: sink = max fall speed px/s, spd = walk speed, jmp = jump strength, dmp/vd = damping for loose objects
   water: { sink: 90, spd: .7, jmp: .6, dmp: .95, vd: .9, a: .55, crest: 0xe6f6ff, rate: 1 },
-  slime: { sink: 40, spd: .45, jmp: .5, dmp: .88, vd: .8, a: .72, crest: 0xe2ffc9, rate: .55 }
+  slime: { sink: 40, spd: .45, jmp: .5, dmp: .88, vd: .8, a: .72, crest: 0xe2ffc9, rate: .55 },
+  oil: { sink: 28, spd: .35, jmp: .5, dmp: .84, vd: .75, a: .74, crest: 0xb9a3e0, rate: .4 }   // the thickest one
 };
 export const triH = w => Math.round(w * .6);                                           // triangle height from its width
 export const MATS = {                                                                   // look only: every material collides the same

@@ -1,7 +1,8 @@
 // The Arrow Alley creator (view 'archery', #build-archery / #edit-<id>; a published one, #game-<id>, just plays). The
 // same page as the Balloon Pop creator (puzzshell.js): a preview, how fast the tracks start, target size, the target's
 // colour, the difficulty (how many objects against targets), which objects, and (Premium) pictures (games/faces.js: slot 0 is the target, 1..
-// the objects). It can't be beaten, so publishing needs one finished run (anyRun). Saved as a draft on every change.
+// the objects). Publishing needs a run that hits at least
+// one target: the check run goes on until it ends, then the name dialog opens (as in Balloon Pop). Saved as a draft on every change.
 import { shared } from '../../store/state.js';
 import { RAMP_TEXT } from '../ramp.js';
 import { mk } from '../../feed.js';
@@ -19,16 +20,23 @@ export function startArchery() {
   const rec = tidyArchery({ mode: 'archery', speed: 'normal', size: 'medium', mix: 'some', good: 'red', objs: OBJ_N.def, level: [], player: {}, ...(pub || dr || {}) });
   let hits = 0, timeUp = false;
   const sh = puzzleShell({
-    rec, cls: 'arview', startText: '0 pts', anyRun: true,
-    play: (stage, r, cbs) => playArchery(stage, r, {
-      onStart: cbs.onStart, onScore: n => cbs.onScore(n + ' pts'), onStrike: (n, t) => cbs.onFail(t + ' Strike ' + n + ' of ' + STRIKES),
-      onOver: (n, h, t) => { hits = h; timeUp = t; cbs.onWin(n); }
-    }),
+    rec, cls: 'arview', startText: '0 pts',
+    play: (stage, r, cbs) => {
+      let hit = false;                                                         // a target was hit (points can go back down to 0)
+      return playArchery(stage, r, {
+        onStart: cbs.onStart,
+        onScore: n => { cbs.onScore(n + ' pts'); if (n > 0 && !hit) { hit = true; if (cbs.verifying) cbs.onFail('Check passed! Keep going, it publishes when the run ends'); } },
+        onStrike: (n, t) => cbs.onFail(t + ' Strike ' + n + ' of ' + STRIKES + (cbs.verifying ? hit ? ' \u00b7 check passed!' : ' \u00b7 hit a target to publish' : '')),
+        onOver: (n, h, t) => { hits = h; timeUp = t; if (cbs.verifying && !h) cbs.onLose(); else cbs.onWin(n); }
+      });
+    },
+    loseTitle: () => 'Not yet', loseText: () => 'You didn\u2019t hit a target. Hit at least 1 target to publish.',
+    verifyMsg: 'Publish check: hit at least 1 target',
     winTitle: n => n + ' points!', winText: () => (timeUp ? 'Time\u2019s up! ' : 'Three strikes. ') + hits + (hits === 1 ? ' target' : ' targets') + ' hit. How many can you get?',
     playMsg: () => 'Shoot only ' + aimText(rec),
     title: 'Make an Arrow Alley game', sub: 'A shooting gallery with a bow and arrow. Targets ride three tracks, each faster than the one below. Pick the target, and the objects mixed in that players must not shoot. A run lasts ' + TIME_MS / 1000 + ' seconds, or until ' + STRIKES + ' strikes.',
-    askText: 'Play your game once to publish it. It publishes when the run ends, whatever the score.',
-    notPub: 'Not published. Finish a run to publish it.', unchanged: 'Not published. Your game is unchanged.',
+    askText: 'To publish, play your game and hit at least 1 target. It publishes when the run ends.',
+    notPub: 'Not published. Hit at least 1 target to publish it.', unchanged: 'Not published. Your game is unchanged.',
     namePh: 'e.g. Teddy Bear Trouble', defName: 'My arrow alley'
   });
   if (!sh) return;

@@ -15,6 +15,7 @@
     "server:seed": "npm --prefix server run seed --",
     "server:samples": "node server/scripts/make-sample-runs.js",
     "server:review": "npm --prefix server run review --",
+    "billing:setup": "npm --prefix server run billing:setup --",
     "postinstall": "npm --prefix server install",
     "heroes": "node scripts/make-heroes.js",
     "materials": "node scripts/make-materials.js",

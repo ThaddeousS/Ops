@@ -40,6 +40,43 @@ To try it on a phone on the same network, open `http://<this-PC's-IP>:3000`. It 
 | `MOD_LANG_REJECT` | `2` | bad words heard in a run's speech at which it's rejected; fewer (but at least 1) hold it for review |
 | `PICTURE_SEARCH` | on | `off` turns off the Premium picture search (see Picture search). It's also off when `MODERATION=off`, because every picture it finds must pass the nudity check |
 | `WHISPER_MODEL` | `onnx-community/whisper-base.en` | Hugging Face id of the Whisper model (ONNX); e.g. `onnx-community/whisper-small.en` is more accurate but about 3 times slower |
+| `BILLING_FAKE` | off | `on` sells plans with pretend payments (see Plans and payments). Ignored with a `STRIPE_SECRET_KEY` or `NODE_ENV=production` |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | none | turn on selling plans (see Plans and payments) |
+| `PUBLIC_URL` | `http://localhost:PORT` | the site's own address, where players come back to after paying |
+| `BILLING_LIVE` | off | must be `on` before a live Stripe key is accepted |
+
+`npm start` and `npm run dev` also read these from `server/.env` (copy `.env.example`; git ignores it).
+
+## Plans and payments
+
+`src/plans.js` holds every plan's limits and price; the app reads them from `GET /api/plans`.
+
+| Plan | Price | Recorded runs | Longest recording | Published games |
+|---|---|---|---|---|
+| Free | $0 | 1 | 30 s | 1 |
+| Plus | $5.99 a month | 3 | 1 min | 5 |
+| Pro | $7.99 a month | 6 | 2 min | 15 |
+| Max | $9.99 a month, or $100 once | 10 | 3 min | 30 |
+
+Players pay on Stripe's own pages, so card details never reach this server. It stores Stripe's customer id (`billing_customers`) and a copy of what the customer holds (`entitlements`); `players.plan` is the best plan among those, and `players.premium` is 1 on any paid plan. `src/billing.js` has the rules and knows nothing about Stripe; `src/stripe.js` is the Stripe side. On every event it asks Stripe for the customer's current state instead of trusting the event's contents, so repeated or out-of-order events do no harm.
+
+- Every paid plan unlocks all Premium options: the level creators' premium materials, objects and enemy skins, puzzle pictures and Use Images, profile looks and the profile picture. The tiers differ only in the limits above.
+- Publishing a game with premium things (level materials and objects, a premium or searched picture in a Pictured puzzle, Use Images) needs a paid plan (`src/premium.js`). A game that's already published keeps the ones it has, also when it's published again after the plan ended.
+- A subscriber picking another tier goes to Stripe's page that confirms the change, so nobody pays for two subscriptions.
+- Buying Max for life cancels a running subscription at once (the rest of that month isn't refunded).
+- A cancelled plan lasts until the paid month ends; a failed renewal keeps it while Stripe retries. A full refund or a bank dispute on the one-time purchase takes it back; if you win the dispute, it isn't given back by itself.
+- On a smaller plan nothing is deleted: games and runs over the limit stay, but no new ones can be added.
+
+**Without a Stripe account:** `BILLING_FAKE=on` in `server/.env` makes every purchase succeed at once, with no payment page and no money (`src/fakepay.js`; the rest of the code is what Stripe uses). "End your test plan" on the Plans page puts you back on Free. The pretend purchases are taken back the first time the server starts without it.
+
+**Set up the sandbox:**
+
+1. Make a Stripe account and copy the sandbox secret key (`sk_test_...`) into `server/.env`.
+2. `npm run billing:setup` (from the repo root) makes the products, prices and customer portal. Run it again after changing a price.
+3. Install the Stripe CLI, `stripe login`, then keep `stripe listen --forward-to localhost:3000/api/billing/webhook` running and copy its `whsec_...` into `server/.env`.
+4. `npm start`, log in, Get Premium, and pay with card `4242 4242 4242 4242`, any future date and any CVC. Test clocks in the Stripe dashboard skip ahead to renewals.
+
+**Going live:** the same with the live key (`npm run billing:setup -- --live`), a webhook endpoint in the Stripe dashboard for `https://<site>/api/billing/webhook` with the events `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `charge.refunded` and `charge.dispute.created`, then `PUBLIC_URL` and `BILLING_LIVE=on`. Sales tax isn't handled yet.
 
 ## Players, guests and accounts
 
@@ -61,7 +98,12 @@ Every route except `/api/health` and `/api/auth/login` needs either `X-Player-Id
 | `POST /api/auth/register` | `{email, username, password}` | 201 `{token, account}`. Must be called as a guest. Username: 3 to 20 letters, numbers or `_`. Password: at least 8 characters. 409 with `field` if the email or username is taken |
 | `POST /api/auth/login` | `{email, password}` | 200 `{token, account}` or 401 |
 | `POST /api/auth/logout` | | 204; ends the session |
-| `GET /api/me` | | `{playerId, account, kv, drafts, published, empty}`: everything for the caller, loaded once at startup. `account` is `{username, email, color, premium, strikes, canRecord}`, or `null` for a guest |
+| `GET /api/plans` | | `{plans, offers, currency, open}`; `open` is false when nothing can be bought |
+| `GET /api/billing` | `?refresh=1` asks Stripe first | accounts only: `{plan, lifetime, hasCustomer, subscription: {plan, status, ends, cancelAtEnd} or null}` |
+| `POST /api/billing/checkout` | `{offer}`: `plus`, `pro`, `max` or `lifetime` | accounts only: `{url}`, Stripe's page to go to. 409 `already` |
+| `POST /api/billing/portal` | | accounts only: `{url}`, Stripe's page to change the card, cancel or see receipts |
+| `POST /api/billing/webhook` | | payment events from Stripe (signature checked) |
+| `GET /api/me` | | `{playerId, account, limits (the plan), kv, drafts, published, empty}`: everything for the caller, loaded once at startup. `account` is `{username, email, color, premium, strikes, canRecord}`, or `null` for a guest |
 
 **Saved data** (guests and accounts)
 
@@ -70,7 +112,7 @@ Every route except `/api/health` and `/api/auth/login` needs either `X-Player-Id
 | `PUT /api/kv/:key` | `{value}` | 204. Small values: a best score (key = game name or metric key), `runs:<game>`, `last:<game>`, `react:<game>`, `comments:<game>`. A `null` value deletes the key |
 | `DELETE /api/kv/:key` | | 204 |
 | `GET /api/drafts`, `GET /api/published` | | level records, newest first |
-| `PUT /api/drafts/:id`, `PUT /api/published/:id` | level record (`id` must match, and it needs a `level` array) | 204 (a published name with bad words: 400 `bad_name`; taken, as in check-name: 409 `name_taken`). Inserts or replaces it and moves it to the front. Each list keeps at most 30 records. A published record whose `name` has cursing or slurs gets 400 `bad_name` (`src/badwords.js`) |
+| `PUT /api/drafts/:id`, `PUT /api/published/:id` | level record (`id` must match, and it needs a `level` array) | 204 (a published name with bad words: 400 `bad_name`; taken, as in check-name: 409 `name_taken`; over the plan's games: 403 `plan_limit`; a game with premium things on the free plan: 403 `premium_required`, with `items`). Inserts or replaces it and moves it to the front. Each list keeps at most 30 records. A published record whose `name` has cursing or slurs gets 400 `bad_name` (`src/badwords.js`) |
 | `POST /api/check-name` | `{name}` | `{ok}`, and when false a `reason`: `bad_name` (cursing or slurs) or `taken` (a seeded game's name, or another player's published game has it, any case). The creator's name dialog asks this before it enables Publish |
 | `GET /api/feed` | | The shared feed: every account's published games (guests' stay private), newest first, at most 150, each record with `by` (the maker's username); not the caller's own. The app adds them to its feed after its own and the seeded games |
 | `POST /api/pictures/search` | `{q}` (1 to 80 characters) | Premium accounts only (403 `premium_required`). `{pictures: [{id, title, credit, license, source}]}`: at most 3 web pictures, safe-searched and passed by the nudity check (see Picture search). 400 `bad_words` for a search with cursing or slurs, 429 after 20 searches in 10 minutes, 503 `no_search` when it's turned off. Takes a few seconds (about 10 s for the first one after a start, while the model loads) |
@@ -110,13 +152,13 @@ Every route except `/api/health` and `/api/auth/login` needs either `X-Player-Id
 | `POST /api/challenges/:id/try` | body `{score}`, the challenged player's finished try: `{beaten, best}`. Keeps their best, and marks it `beaten` once a try beats the score. 404 if it isn't a challenge to you |
 | `DELETE /api/challenges/:id` | 204: the sender takes it back or the challenged player drops it; 404 otherwise |
 
-**Recorded runs.** A video of the player playing a game, filmed in the browser (camera bubble plus game, or camera only), at most 30 seconds. Free players keep 1, Premium players 3. Each has a `visibility`: `private` (only its owner), `friends` (the owner's friends too) or `public` (anyone, guests included). Recording, listing your own and changing them need an account; the feed and public videos don't.
+**Recorded runs.** A video of the player playing a game, filmed in the browser (camera bubble plus game, or camera only), as long and as many as the player's plan allows (see Plans and payments). Each has a `visibility`: `private` (only its owner), `friends` (the owner's friends too) or `public` (anyone, guests included). Recording, listing your own and changing them need an account; the feed and public videos don't.
 
 | Method and path | Result |
 |---|---|
 | `GET /api/recordings` | your own: `{recordings: [{id, game, score, duration, created, size, visibility, status, reason}], limit, strikes, maxStrikes, canRecord}`, newest first. `status` is `pending`, `review`, `approved` or `rejected` (see Moderation); rejected ones stay listed (without their video) and don't count towards the limit |
 | `GET /api/recordings/feed?before=&limit=` | the Watch runs feed: other players' recordings you may watch (public ones, and your friends' `friends` ones; guests get public only), newest first, at most 20 (default 10). Each has `by: {username, color, lastSeen, look, premium, friend}`. For the next page pass the last one's `created` as `before` |
-| `POST /api/recordings?game=&score=&duration=[&replace=id]` | the body is the video itself, `Content-Type: video/webm` or `video/mp4` (checked against the file's first bytes), at most 20 MB. `game` (up to 60 characters) and `score` (display text, up to 40) lose any markup characters; `duration` is in seconds, at most 30 (as reported by the browser; the size cap bounds the rest). `visibility` is `private`, `friends` (the default) or `public`. `201 {recording, recordings, limit, strikes, maxStrikes, canRecord}`; the new recording is `pending` until the check has run. `403 recording_banned` once the account has 3 strikes. At the limit: `409` with code `limit`, plus `limit` and your `recordings`, unless `replace` names one of yours, which is deleted in the same step (`404 no_such_recording` if it isn't yours or is gone) |
+| `POST /api/recordings?game=&score=&duration=[&replace=id]` | the body is the video itself, `Content-Type: video/webm` or `video/mp4` (checked against the file's first bytes), at most 20 MB on Free, and 0.5 MB per allowed second on the paid plans. `game` (up to 60 characters) and `score` (display text, up to 40) lose any markup characters; `duration` is in seconds, at most the plan's length (as reported by the browser; a video that turns out longer is rejected as `too_long` when it's checked, without a strike). `visibility` is `private`, `friends` (the default) or `public`. `201 {recording, recordings, limit, strikes, maxStrikes, canRecord}`; the new recording is `pending` until the check has run. `403 recording_banned` once the account has 3 strikes. At the limit: `409` with code `limit`, plus `limit` and your `recordings`, unless `replace` names one of yours, which is deleted in the same step (`404 no_such_recording` if it isn't yours or is gone) |
 | `GET /api/recordings/:id/video` | the video file (range requests work): for its owner (unless rejected), and, once approved, for their friends unless it's private and for anyone if it's public; 404 otherwise |
 | `POST /api/recordings/:id/report` | body `{reason}`: `nudity`, `violence`, `hate` or `other`. Accounts only, not your own run. 204; reporting the same run twice counts once. At 3 reports the run is hidden (status `review`, reason `reported`) until someone approves it with the review script |
 | `PUT /api/recordings/:id` | body `{visibility}`: change who can watch one of yours. 204, or 404 if it isn't yours |

@@ -10,12 +10,18 @@
 //   MOD_REVIEW   score at which it's held for a person to look at (default 0.3)
 //   PICTURE_SEARCH  "off" turns off the Premium picture search (pictures.js; also off when MODERATION=off,
 //                because every found picture must pass the same nudity check)
+//   BILLING_FAKE "on" sells plans with pretend payments (fakepay.js), until there's a STRIPE_SECRET_KEY; never with NODE_ENV=production
+//   STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, PUBLIC_URL, BILLING_LIVE   selling plans: see .env.example
+// npm's start scripts also read them from server/.env.
 const path = require('path');
 const { createDb } = require('./db');
 const { createApp } = require('./app');
 const { createModerator } = require('./moderation');
 const { createPictures } = require('./pictures');
 const { createAvatars } = require('./avatars');
+const { createBilling } = require('./billing');
+const { createStripe } = require('./stripe');
+const { createFakePay } = require('./fakepay');
 
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '0.0.0.0';
@@ -40,7 +46,21 @@ if (pictures) {                                           // pictures found but 
 // Premium profile pictures: photos from the player's camera, each checked by the same model before it can be published
 const avatars = moderation ? createAvatars({ dataDir: DATA_DIR, moderator: moderation }) : null;
 if (avatars) { const sweep = () => { try { avatars.sweep(); } catch (e) { console.error('Profile picture cleanup failed:', e.message); } }; sweep(); setInterval(sweep, 3600e3).unref(); }
-const app = createApp({ db, staticDir: STATIC_DIR, corsOrigin: process.env.CORS_ORIGIN || '*', moderator: moderation, pictures, avatars });
+// selling plans through Stripe: off without a key, and a live key also needs BILLING_LIVE=on
+const { STRIPE_SECRET_KEY: stripeKey, STRIPE_WEBHOOK_SECRET: webhookSecret } = process.env;
+let billing = null;
+const fakePay = process.env.BILLING_FAKE === 'on' && !stripeKey && process.env.NODE_ENV !== 'production';
+if (!fakePay) { const n = db.clearTestPlans(); if (n) console.log(`  plans:  took back the pretend purchases of ${n} player${n === 1 ? '' : 's'}`); }
+if (stripeKey && /_live_/.test(stripeKey) && process.env.BILLING_LIVE !== 'on') console.warn('Plans can\'t be bought: STRIPE_SECRET_KEY is a live key, and BILLING_LIVE isn\'t "on".');
+else if (stripeKey && !webhookSecret) console.warn('Plans can\'t be bought: STRIPE_WEBHOOK_SECRET is missing.');
+else if (stripeKey) {
+  billing = createBilling({ db, provider: createStripe({ secretKey: stripeKey, webhookSecret }), publicUrl: process.env.PUBLIC_URL || `http://localhost:${PORT}` });
+  console.log(`  plans:  on sale through Stripe (${/_live_/.test(stripeKey) ? 'LIVE' : 'sandbox'})`);
+} else if (fakePay) {
+  billing = createBilling({ db, provider: createFakePay({ db }), publicUrl: '', test: true });   // no address: the page goes straight to what comes after paying
+  console.warn('  plans:  BILLING_FAKE=on: anyone can "buy" a plan, no money is taken');
+}
+const app = createApp({ db, billing, staticDir: STATIC_DIR, corsOrigin: process.env.CORS_ORIGIN || '*', moderator: moderation, pictures, avatars });
 if (moderation) moderation.warm().then(() => console.log('  moderation: ready (self-hosted nudity' + (process.env.MOD_AUDIO !== 'off' ? ' and speech' : '') + ' check of recorded runs)'), (e) => console.error('  moderation: the model failed to load:', e.message));
 
 // (Express 5 calls this callback with the error when listening fails.)

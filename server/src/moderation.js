@@ -24,12 +24,13 @@ const fs = require('fs');
 const path = require('path');
 const { badWordCount } = require('./badwords');
 
+const { MAX_SECONDS } = require('./plans');            // the checks must cover the longest recording a plan allows
 const SIZE = 224;
 const RANK = { approved: 0, review: 1, rejected: 2 };
 
-function createModerator({ rejectAt = 0.6, reviewAt = 0.3, sexyAt = 0.85, fps = 1, maxFrames = 40,
+function createModerator({ rejectAt = 0.6, reviewAt = 0.3, sexyAt = 0.85, fps = 1, maxFrames = MAX_SECONDS + 15,
   audio = true, whisperModel = 'onnx-community/whisper-base.en', modelDir = path.join(__dirname, '..', 'data', 'models'),
-  langRejectAt = 2, maxSeconds = 60, silence = 0.02 } = {}) {
+  langRejectAt = 2, maxSeconds = MAX_SECONDS + 15, silence = 0.02 } = {}) {
   let loading = null;
   const model = () => loading || (loading = (async () => {
     const tf = require('@tensorflow/tfjs');
@@ -152,7 +153,9 @@ function createQueue({ db, moderator, retryMs = 60e3, log = console }) {
       if (!rec || rec.status !== 'pending') continue;
       running = id;
       try {
-        const v = await moderator.check(db.videoPath(rec));
+        let v = await moderator.check(db.videoPath(rec));
+        // the length is what the browser said; a longer video could hide something past the part that's checked
+        if (v.status !== 'rejected' && v.frames > Math.ceil(rec.duration) + 5) v = { status: 'rejected', reason: 'too_long', score: v.score, strike: false };
         const after = db.moderate(id, v);
         if (v.status !== 'approved') log.warn(`Recording ${id} by ${after.owner}: ${v.status} (${v.reason}, score ${v.score})` + (after.banned ? ' - recording is now turned off for this player' : after.strikes ? ` - strike ${after.strikes}` : '')
           + (v.reason === 'language' ? ` - heard: "${v.heard}"` : ''));
