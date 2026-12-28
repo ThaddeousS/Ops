@@ -1,0 +1,5 @@
+/* Arrow Alley creator (archery/creator.js; the rest is the Target creator's): the object pickers show pictures */
+.arview .pxprev{background:#5b4a8a}
+.arview .pxplay{background:#2a1c3f}
+.tgsw.arsw{width:36px;height:36px;padding:3px;border-radius:10px;background:#26304a}
+.arsw svg{display:block;width:100%;height:100%}

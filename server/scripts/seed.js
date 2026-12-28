@@ -79,6 +79,11 @@ function levelBoards(r) {
 function gameBoard(r) {
   if (r.mode === 'pictured') { const base = 5 + r.pieces * 2.4; return [r.name, true, +(base * .75).toFixed(2), +(base * 1.4).toFixed(2)]; }
   if (r.mode === 'match') { const base = 1.5 + r.cols * r.rows * (r.faces - 1) * .22; return [r.name, true, +(base * .75).toFixed(2), +(base * 1.4).toFixed(2)]; }
+  if (r.mode === 'parking') { const base = 4 + r.par * 2.2; return [r.name, true, +(base * .8).toFixed(2), +(base * 1.9).toFixed(2)]; }   // seconds; as parking/game.js's sample board
+  if (r.mode === 'archery') {   // points, in tens; as archery/game.js's sample board: faster, smaller and more objects score less
+    const b = 450 * Math.pow(1.8 / ({ slow: 1.3, normal: 1.8, fast: 2.5, crazy: 3.4 }[r.speed] || 1.8), .5) * Math.sqrt({ small: .8, medium: 1, large: 1.2 }[r.size] || 1) * (1.2 - ({ few: .2, some: .35, many: .55, most: .75 }[r.mix] || .35) * .6);
+    return [r.name + '|score', false, Math.round(b * .115) * 10, Math.round(b * .045) * 10, 10];
+  }
   if (r.mode === 'copycat') {   // rounds; as copycat/game.js's sample board: more colours and less time score lower
     const base = Math.max(4, Math.round(13 - (r.pads - 4) * .8 - Math.max(0, 2 - r.wait) * 2));
     return [r.name + '|score', false, Math.round(base * 1.15), Math.max(1, Math.round(base * .45))];
@@ -103,7 +108,7 @@ function gameBoard(r) {
   const base = r.mode === 'stack' ? 34 * (150 / STACK_V0[r.speed]) * ((STACK_W[r.width] || .5) / .5) : 40 * (1800 / TARGET_LIFE[r.speed]) * Math.sqrt((TARGET_F[r.size] || .09) / .09);
   return [r.name + '|score', false, Math.round(base * 1.15), Math.max(1, Math.round(base * .5))];
 }
-const BOARDS = SEEDED.flatMap((r) => (r.level.length && r.mode !== 'sling' ? levelBoards(r) : [gameBoard(r)]));
+const BOARDS = SEEDED.flatMap((r) => (r.level.length && r.mode !== 'sling' && r.mode !== 'parking' ? levelBoards(r) : [gameBoard(r)]));
 const NAMES = ['NovaFox', 'Mochi', 'LunaByte', 'Zed', 'Ghosty', 'PixelPete', 'Quark', 'Turbo', 'Sprout', 'Comet',
   'Biscuit', 'Waffles', 'Jinx', 'Pebble', 'Rocket_Rae', 'Kiwi', 'Echo_Eli', 'Marble', 'Nimbus', 'Tofu_Tim'];
 // how recently each one was around: most online now or today, a few gone for days

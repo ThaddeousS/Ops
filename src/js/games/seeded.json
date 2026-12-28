@@ -11195,5 +11195,383 @@
   "level": [],
   "player": {},
   "music": "jelly_jam"
+ },
+ {
+  "mode": "parking",
+  "cols": 5,
+  "rows": 5,
+  "exs": "left",
+  "exi": 0,
+  "par": 2,
+  "level": [
+   {
+    "kind": "wall",
+    "c": 1,
+    "r": 3
+   },
+   {
+    "kind": "wall",
+    "c": 4,
+    "r": 4
+   },
+   {
+    "kind": "car",
+    "c": 0,
+    "r": 2,
+    "t": "pickup",
+    "d": 1,
+    "col": "pink"
+   },
+   {
+    "kind": "car",
+    "c": 1,
+    "r": 1,
+    "t": "car",
+    "d": 2,
+    "col": "white"
+   },
+   {
+    "kind": "car",
+    "c": 3,
+    "r": 0,
+    "t": "car",
+    "d": 1,
+    "col": "blue"
+   },
+   {
+    "kind": "car",
+    "c": 2,
+    "r": 4,
+    "t": "pickup",
+    "d": 0,
+    "col": "yellow"
+   },
+   {
+    "kind": "car",
+    "c": 4,
+    "r": 2,
+    "t": "pickup",
+    "d": 1,
+    "col": "green"
+   },
+   {
+    "kind": "car",
+    "c": 2,
+    "r": 2,
+    "t": "pickup",
+    "d": 0,
+    "col": "purple"
+   },
+   {
+    "kind": "car",
+    "c": 2,
+    "r": 3,
+    "t": "pickup",
+    "d": 0,
+    "col": "orange"
+   }
+  ],
+  "sc": 4,
+  "sr": 1,
+  "id": "seed74",
+  "name": "Boxed In",
+  "by": "Nimbus",
+  "updated": 1798459200000,
+  "player": {},
+  "music": "puzzle_pop"
+ },
+ {
+  "mode": "parking",
+  "cols": 6,
+  "rows": 6,
+  "exs": "bottom",
+  "exi": 5,
+  "par": 5,
+  "level": [
+   {
+    "kind": "car",
+    "c": 2,
+    "r": 1,
+    "t": "car",
+    "d": 3,
+    "col": "white"
+   },
+   {
+    "kind": "car",
+    "c": 3,
+    "r": 0,
+    "t": "car",
+    "d": 2,
+    "col": "blue"
+   },
+   {
+    "kind": "car",
+    "c": 0,
+    "r": 0,
+    "t": "pickup",
+    "d": 0,
+    "col": "yellow"
+   },
+   {
+    "kind": "car",
+    "c": 1,
+    "r": 1,
+    "t": "car",
+    "d": 1,
+    "col": "green"
+   },
+   {
+    "kind": "car",
+    "c": 5,
+    "r": 2,
+    "t": "pickup",
+    "d": 1,
+    "col": "purple"
+   },
+   {
+    "kind": "car",
+    "c": 2,
+    "r": 5,
+    "t": "truck",
+    "d": 2,
+    "col": "orange"
+   },
+   {
+    "kind": "car",
+    "c": 0,
+    "r": 3,
+    "t": "pickup",
+    "d": 0,
+    "col": "teal"
+   },
+   {
+    "kind": "car",
+    "c": 3,
+    "r": 4,
+    "t": "pickup",
+    "d": 0,
+    "col": "pink"
+   },
+   {
+    "kind": "car",
+    "c": 5,
+    "r": 4,
+    "t": "pickup",
+    "d": 1,
+    "col": "white"
+   },
+   {
+    "kind": "car",
+    "c": 1,
+    "r": 4,
+    "t": "pickup",
+    "d": 2,
+    "col": "blue"
+   }
+  ],
+  "sc": 2,
+  "sr": 0,
+  "id": "seed75",
+  "name": "Tight Squeeze",
+  "by": "Marble",
+  "updated": 1798462800000,
+  "player": {},
+  "music": "turbo_tap"
+ },
+ {
+  "mode": "parking",
+  "cols": 6,
+  "rows": 8,
+  "exs": "right",
+  "exi": 6,
+  "par": 8,
+  "level": [
+   {
+    "kind": "wall",
+    "c": 2,
+    "r": 7
+   },
+   {
+    "kind": "wall",
+    "c": 0,
+    "r": 3
+   },
+   {
+    "kind": "wall",
+    "c": 0,
+    "r": 7
+   },
+   {
+    "kind": "wall",
+    "c": 1,
+    "r": 7
+   },
+   {
+    "kind": "wall",
+    "c": 1,
+    "r": 4
+   },
+   {
+    "kind": "car",
+    "c": 0,
+    "r": 4,
+    "t": "truck",
+    "d": 1,
+    "col": "teal"
+   },
+   {
+    "kind": "car",
+    "c": 5,
+    "r": 1,
+    "t": "bus",
+    "d": 1,
+    "col": "pink"
+   },
+   {
+    "kind": "car",
+    "c": 1,
+    "r": 5,
+    "t": "car",
+    "d": 2,
+    "col": "white"
+   },
+   {
+    "kind": "car",
+    "c": 1,
+    "r": 1,
+    "t": "truck",
+    "d": 1,
+    "col": "blue"
+   },
+   {
+    "kind": "car",
+    "c": 3,
+    "r": 0,
+    "t": "pickup",
+    "d": 2,
+    "col": "yellow"
+   },
+   {
+    "kind": "car",
+    "c": 3,
+    "r": 4,
+    "t": "bus",
+    "d": 1,
+    "col": "green"
+   },
+   {
+    "kind": "car",
+    "c": 3,
+    "r": 3,
+    "t": "pickup",
+    "d": 0,
+    "col": "purple"
+   },
+   {
+    "kind": "car",
+    "c": 3,
+    "r": 2,
+    "t": "car",
+    "d": 0,
+    "col": "orange"
+   },
+   {
+    "kind": "car",
+    "c": 4,
+    "r": 4,
+    "t": "car",
+    "d": 1,
+    "col": "teal"
+   },
+   {
+    "kind": "car",
+    "c": 3,
+    "r": 7,
+    "t": "truck",
+    "d": 2,
+    "col": "pink"
+   },
+   {
+    "kind": "car",
+    "c": 2,
+    "r": 1,
+    "t": "pickup",
+    "d": 0,
+    "col": "white"
+   }
+  ],
+  "sc": 0,
+  "sr": 0,
+  "id": "seed76",
+  "name": "Bumper to Bumper",
+  "by": "Kiwi",
+  "updated": 1798466400000,
+  "player": {},
+  "music": "jelly_jam"
+ },
+ {
+  "mode": "archery",
+  "name": "Teddy Trouble",
+  "speed": "normal",
+  "size": "medium",
+  "mix": "few",
+  "good": "yellow",
+  "objs": 5,
+  "useImgs": false,
+  "bad0": "bear",
+  "bad1": "pig",
+  "bad2": "gift",
+  "bad3": "fish",
+  "bad4": "cactus",
+  "id": "seed77",
+  "by": "LunaByte",
+  "updated": 1798480800000,
+  "level": [],
+  "player": {},
+  "music": "sky_dash"
+ },
+ {
+  "mode": "archery",
+  "name": "Straight Arrow",
+  "speed": "slow",
+  "size": "medium",
+  "mix": "some",
+  "good": "purple",
+  "objs": 5,
+  "useImgs": true,
+  "bad0": "gift",
+  "bad1": "pig",
+  "bad2": "duck",
+  "bad3": "bear",
+  "bad4": "fish",
+  "img0": "space",
+  "img2": "reef",
+  "id": "seed78",
+  "by": "NovaFox",
+  "updated": 1798484400000,
+  "level": [],
+  "player": {},
+  "music": "turbo_tap"
+ },
+ {
+  "mode": "archery",
+  "name": "Spare the Duck",
+  "speed": "fast",
+  "size": "small",
+  "mix": "few",
+  "good": "yellow",
+  "objs": 3,
+  "useImgs": false,
+  "bad0": "duck",
+  "bad1": "gift",
+  "bad2": "bear",
+  "bad3": "bomb",
+  "bad4": "pig",
+  "id": "seed79",
+  "by": "Zed",
+  "updated": 1798488000000,
+  "level": [],
+  "player": {},
+  "music": "sunny_hop"
  }
 ]

@@ -2,7 +2,7 @@
 // Sling Shot and Copy Cat) with random settings, credited to the sample players. Writes src/js/games/seeded.json, which the app turns into feed
 // games (published.js, syncPubGames) and the server's seed script uses for fake leaderboard scores and sample runs.
 //
-//   npm run seeded                 (the same 48 every time: the random numbers come from fixed seeds; of the first 34, 3 per kind are kept)
+//   npm run seeded                 (the same 63 every time: the random numbers come from fixed seeds; of the first 34, 3 per kind are kept)
 //
 // The Sling Shot games (seed26 on) and the Copy Cat games (seed31 on) were added later. They're made after the first 25 are shuffled, so those kept their
 // names, ids and leaderboards.
@@ -232,6 +232,33 @@ function dropCatches(start) {
     return { ...r, id, by: makersD[k], updated: Date.UTC(2026, 11, 16, 12) + k * 3600e3, level: [], player: {}, music: trackFor(id) };
   });
 }
+// Parked In (src/js/games/parking/logic.js, loaded here: its random layouts and solver), added 2026-12-28 after Drop
+// Catch, the same way: an easy, a middling and a harder one.
+const PARKING = require('../src/js/games/parking/logic.js');
+const PARKING_NAMES = ['Boxed In', 'Tight Squeeze', 'Exit Strategy', 'Bumper to Bumper', 'Car Park Chaos'];
+function parkings(start) {
+  const makersP = lshuffle(MAKERS), names = lshuffle(PARKING_NAMES);
+  return [[5, 5, 3], [6, 6, 5], [6, 8, 9]].map(([cols, rows, most], k) => {
+    const id = 'seed' + String(start + k + 1).padStart(2, '0');
+    return { ...PARKING.randomLayout(cols, rows, lrnd, { tries: 60, most }), id, name: names[k], by: makersP[k], updated: Date.UTC(2026, 11, 28, 12) + k * 3600e3, player: {}, music: trackFor(id) };
+  });
+}
+// Arrow Alley (src/js/games/archery/engine.js: SPEEDS, SIZES, MIXES, OBJECTS), added 2026-12-28 after Parked In, the same
+// way. One with pictures (the target's and one object's).
+const AR_OBJECTS = ['bear', 'duck', 'pig', 'fish', 'gift', 'cactus', 'bomb'];
+const ARCHERY_NAMES = ['Teddy Trouble', 'Straight Arrow', 'Fairground Feathers', 'Spare the Duck', 'Quiver Quest'];
+function archeries(start) {
+  const makersA = lshuffle(MAKERS), names = lshuffle(ARCHERY_NAMES), speeds = lshuffle(SPEEDS);
+  return Array.from({ length: PER_KIND }, (_, k) => {
+    const id = 'seed' + String(start + k + 1).padStart(2, '0'), objects = lshuffle(AR_OBJECTS), name = names[k];
+    const want = name === 'Teddy Trouble' ? 'bear' : name === 'Spare the Duck' ? 'duck' : null;                // the object the name is about comes first
+    if (want) { objects.splice(objects.indexOf(want), 1); objects.unshift(want); }
+    const r = { mode: 'archery', name, speed: speeds[k], size: lpick(T_SIZES), mix: lpick(['few', 'some', 'many']), good: lpick(T_COLOURS), objs: lint(2, 5), useImgs: k === 1 };
+    for (let j = 0; j < 5; j++) r['bad' + j] = objects[j];
+    if (r.useImgs) { const ps = lshuffle(PICS); r.img0 = ps[0]; r.img2 = ps[1]; }
+    return { ...r, id, by: makersA[k], updated: Date.UTC(2026, 11, 28, 18) + k * 3600e3, level: [], player: {}, music: trackFor(id) };
+  });
+}
 function levels(start) {
   const list = [];
   VARIANTS.forEach(v => { for (let k = 0; k < PER_KIND; k++) list.push(v === 'maze' ? maze() : platformer(v)); });
@@ -269,6 +296,8 @@ out.push(...levels(all.length));
 out.push(...balloons(all.length + VARIANTS.length * PER_KIND));
 out.push(...noteDrops(all.length + VARIANTS.length * PER_KIND + PER_KIND));
 out.push(...dropCatches(all.length + VARIANTS.length * PER_KIND + PER_KIND * 2));
+out.push(...parkings(all.length + VARIANTS.length * PER_KIND + PER_KIND * 3));
+out.push(...archeries(all.length + VARIANTS.length * PER_KIND + PER_KIND * 4));
 fs.writeFileSync(OUT, JSON.stringify(out, null, 1) + '\n');
 console.log(out.length + ' games written to ' + path.relative(ROOT, OUT));
 out.forEach(r => console.log('  ' + r.id + '  ' + (r.mode + (r.scroll === 'auto' ? '-auto' : '')).padEnd(12) + r.name.padEnd(18) + 'by ' + r.by.padEnd(10) + r.music.padEnd(11) + (r.useImgs ? '  (pictures)' : '')));

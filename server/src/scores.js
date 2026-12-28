@@ -5,7 +5,7 @@
 //
 // Every board belongs to a published game (the app's built-in minigames were removed on 2026-12-14; the feed's
 // starting games are published records too): "<name>" is a time in seconds (lower is better: levels, Pictured,
-// Match) and "<name>|score" a whole number, higher is better (level points, Stack floors, Target hits). When the
+// Match, Parked In) and "<name>|score" a whole number, higher is better (level points, Stack floors, Target hits). When the
 // player submitting owns a draft or published level with that name, its points are checked against the most that
 // level can give.
 
@@ -17,7 +17,7 @@ const FINISH_POINTS = 1000;                                            // same a
 
 // The most points a saved level can give: finishing plus every collectable. Only platformers and mazes score that way;
 // the puzzle and reflex games (Sling Shot points, Note Drop points, Stack floors...) have their own scales.
-const GAME_MODES = ['pictured', 'match', 'stack', 'target', 'sling', 'copycat', 'balloon', 'notedrop', 'dropcatch'];
+const GAME_MODES = ['pictured', 'match', 'stack', 'target', 'sling', 'copycat', 'balloon', 'notedrop', 'dropcatch', 'parking', 'archery'];
 function levelMaxPoints(rec) {
   if (!rec || !Array.isArray(rec.level) || GAME_MODES.includes(rec.mode)) return null;
   return FINISH_POINTS + rec.level.reduce((n, o) => n + (o && o.kind === 'collectable' ? (Number.isFinite(+o.pts) && o.pts != null ? Math.max(0, +o.pts) : 100) : 0), 0);

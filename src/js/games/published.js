@@ -12,7 +12,9 @@ import { matchDef } from './match/game.js';
 import { stackDef } from './stack/game.js';
 import { targetDef } from './target/game.js';
 import { slingDef } from './sling/game.js';
+import { parkingDef } from './parking/game.js';
 import { copycatDef } from './copycat/game.js';
+import { archeryDef } from './archery/game.js';
 import { balloonDef } from './balloon/game.js';
 import { noteDropDef } from './notedrop/game.js';
 import { dropCatchDef } from './dropcatch/game.js';
@@ -32,12 +34,12 @@ function withMusic(def, rec) {
   return def;
 }
 // the feed's game types, as in the create picker: platformers (every scroll direction and static), puzzles (Maze,
-// Pictured, Match, Copy Cat, Sling Shot) and reflex games (Stack, Target, Balloon Pop, Note Drop, Drop Catch). The feed takes turns between them.
-const REFLEX_MODES = ['stack', 'target', 'balloon', 'notedrop', 'dropcatch'], PUZZLE_MODES = ['maze', 'pictured', 'match', 'copycat', 'sling'];
+// Pictured, Match, Copy Cat, Sling Shot, Parked In) and reflex games (Stack, Target, Balloon Pop, Note Drop, Drop Catch, Arrow Alley). The feed takes turns between them.
+const REFLEX_MODES = ['stack', 'target', 'balloon', 'notedrop', 'dropcatch', 'archery'], PUZZLE_MODES = ['maze', 'pictured', 'match', 'copycat', 'sling', 'parking'];
 export const gameType = mode => REFLEX_MODES.includes(mode) ? 'reflex' : PUZZLE_MODES.includes(mode) ? 'puzzle' : 'platformer';
 function pubDef(rec) { const d = pubDef1(rec); d.type = gameType(rec.mode); return d; }
 function pubDef1(rec) {                                                          // a published level as a feed minigame
-  const puz = { pictured: picturedDef, copycat: copycatDef, sling: slingDef, target: targetDef, balloon: balloonDef, stack: stackDef, match: matchDef, dropcatch: dropCatchDef }[rec.mode];   // (pictured/, copycat/, sling/, target/, balloon/, stack/, match/, dropcatch/ game.js)
+  const puz = { pictured: picturedDef, copycat: copycatDef, sling: slingDef, parking: parkingDef, target: targetDef, balloon: balloonDef, archery: archeryDef, stack: stackDef, match: matchDef, dropcatch: dropCatchDef }[rec.mode];   // (pictured/, copycat/, sling/, target/, balloon/, stack/, match/, dropcatch/ game.js)
   if (puz) return withMusic(puz(rec), rec);
   if (rec.mode === 'notedrop') return noteDropDef(rec);                         // no background music: the notes are the music
   const scrolling = (rec.scroll === 'manual' || rec.scroll === 'auto') && rec.mode !== 'static', auto = scrolling && rec.scroll === 'auto';
