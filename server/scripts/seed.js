@@ -90,6 +90,10 @@ function gameBoard(r) {
     const n = r.count * (2 * (.98 - (r.count - 5) * .004 - (2700 - ({ slow: 2700, normal: 2100, fast: 1600, crazy: 1200 }[r.speed] || 2100)) / 1500 * .12) - 1);
     return [r.name + '|score', false, Math.min(r.count, Math.round(n * 1.02)) * 10, Math.round(n * .4) * 10, 10];
   }
+  if (r.mode === 'wingit') {   // points, in tens; the same sum as goodScore in src/js/games/wingit/logic.js
+    const n = 34 * Math.pow(230 / ({ slow: 180, normal: 230, fast: 290, crazy: 360 }[r.speed] || 230), .8) * Math.pow(({ close: 330, medium: 440, far: 570 }[r.dist] || 440) / 440, .7);
+    return [r.name + '|score', false, Math.round(n * 1.1) * 10, Math.max(1, Math.round(n * .15)) * 10, 10];
+  }
   if (r.mode === 'bricks') {   // points, in fives; the same sum as goodScore in src/js/games/bricks/logic.js
     const b = 700 * Math.sqrt(640 / ({ slow: 500, normal: 640, fast: 800, crazy: 1000 }[r.speed] || 640)) * Math.sqrt(({ narrow: 84, medium: 124, wide: 172 }[r.paddle] || 124) / 124) * (1 + (r.balls - 1) * .25) * Math.min(1, .5 + r.level.length / 60);
     return [r.name + '|score', false, Math.round(b * 1.15 / 5) * 5, Math.round(b * .35 / 5) * 5, 5];

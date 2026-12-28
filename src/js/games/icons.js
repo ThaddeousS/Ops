@@ -20,6 +20,7 @@ import { tidyParking } from './parking/logic.js';
 import { PARKING_ART } from './parking/parking-data.js';
 import { cardSvg, tidyPairs } from './pairs/engine.js';
 import { basketSvg, fruitIcon, kindImg as fdImg, tidyFruit } from './fruitdrop/engine.js';
+import { birdIcon, texIcon, tidyWing, usedImgs as wiImgs } from './wingit/engine.js';
 import { stickerSvg, tidyStickers } from './stickers/engine.js';
 import { copycatSvg } from './copycat/engine.js';
 import { matOf as slMat, tidySling } from './sling/engine.js';
@@ -92,6 +93,10 @@ const ICONS = {
   fruitdrop(rec) {                                                               // the basket with its fruit in it, one more falling
     const r = tidyFruit(copy(rec)), f = () => fruitIcon(r.good, fdImg(r, 0));
     return put(f(), 13, 0, 15, 15, 14) + put(f(), 5, 12, 15, 15, -12) + put(f(), 20, 12, 15, 15, 10) + basketSvg(20, 20, 36);
+  },
+  wingit(rec) {                                                                  // the bird by an obstacle
+    const r = tidyWing(copy(rec));
+    return put(texIcon(r.tex, wiImgs(r)[0] || null), 9, 0, 40, 40) + put(birdIcon(r.bird), -1, 7, 27, 27, -10);
   },
   stickers(rec, id) {                                                            // its first two stickers
     const r = tidyStickers(copy(rec));

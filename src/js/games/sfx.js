@@ -12,11 +12,15 @@ export const MUSIC_TRACKS = [
   { id: 'jelly_jam', label: 'Jelly Jam', desc: 'Marimba, plucked strings and tuba' },
   { id: 'sky_dash', label: 'Sky Dash', desc: 'Brass, banjo and drums, fast' },
   { id: 'puzzle_pop', label: 'Puzzle Pop', desc: 'Pizzicato strings, celesta and music box' },
-  { id: 'turbo_tap', label: 'Turbo Tap', desc: 'Slap bass, synth and claps, fast' }
+  { id: 'turbo_tap', label: 'Turbo Tap', desc: 'Slap bass, synth and claps, fast' },
+  { id: 'neon_rush', label: 'Neon Rush', desc: 'EDM: big synth lead and a pumping beat' },
+  { id: 'laser_loop', label: 'Laser Loop', desc: 'Electronic: bubbly retro synths and drums' },
+  { id: 'swing_street', label: 'Swing Street', desc: 'Swing jazz: trumpet, piano and walking bass' },
+  { id: 'moonlight_lounge', label: 'Moonlight Lounge', desc: 'Lounge jazz: electric piano and vibraphone, relaxed' }
 ];
 export const DEFAULT_MUSIC = MUSIC_TRACKS[0].id;
 // the track a puzzle or reflex game plays: its own choice, else by kind (reflex games the fast one, puzzles the gentle one)
-export const defaultMusic = mode => mode === 'notedrop' ? 'none' : mode === 'stack' || mode === 'target' || mode === 'balloon' || mode === 'dropcatch' || mode === 'archery' || mode === 'bricks' || mode === 'fruitdrop' ? 'turbo_tap' : 'puzzle_pop';
+export const defaultMusic = mode => mode === 'notedrop' ? 'none' : mode === 'stack' || mode === 'target' || mode === 'balloon' || mode === 'dropcatch' || mode === 'archery' || mode === 'bricks' || mode === 'fruitdrop' || mode === 'wingit' ? 'turbo_tap' : 'puzzle_pop';
 export const musicOf = rec => rec.mode === 'notedrop' ? 'none' : rec.music === 'none' || MUSIC_TRACKS.some(t => t.id === rec.music) ? rec.music : defaultMusic(rec.mode);
 const MUSIC_VOL = .32;
 

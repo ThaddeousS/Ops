@@ -12818,5 +12818,52 @@
   "level": [],
   "player": {},
   "music": "sky_dash"
+ },
+ {
+  "mode": "wingit",
+  "name": "Feather Dash",
+  "bird": "bluebird",
+  "speed": "slow",
+  "dist": "far",
+  "tex": "wood",
+  "useImgs": false,
+  "id": "seed92",
+  "by": "Comet",
+  "updated": 1798531200000,
+  "level": [],
+  "player": {},
+  "music": "puzzle_pop"
+ },
+ {
+  "mode": "wingit",
+  "name": "Picture Pass",
+  "bird": "toucan",
+  "speed": "normal",
+  "dist": "medium",
+  "tex": "marble",
+  "useImgs": true,
+  "img0": "candy",
+  "img1": "town",
+  "id": "seed93",
+  "by": "Quark",
+  "updated": 1798534800000,
+  "level": [],
+  "player": {},
+  "music": "turbo_tap"
+ },
+ {
+  "mode": "wingit",
+  "name": "Eagle Rush",
+  "bird": "eagle",
+  "speed": "fast",
+  "dist": "close",
+  "tex": "stone",
+  "useImgs": false,
+  "id": "seed94",
+  "by": "Turbo",
+  "updated": 1798538400000,
+  "level": [],
+  "player": {},
+  "music": "sunny_hop"
  }
 ]

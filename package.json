@@ -24,6 +24,7 @@
     "archery": "node scripts/make-archery.js",
     "pairs": "node scripts/make-pairs.js",
     "fruitdrop": "node scripts/make-fruitdrop.js",
+    "wingit": "node scripts/make-wingit.js",
     "parking": "node scripts/make-parking.js",
     "sfx": "node scripts/make-sfx.js",
     "backgrounds": "node scripts/make-backgrounds.js",

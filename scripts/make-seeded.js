@@ -2,7 +2,7 @@
 // Sling Shot and Copy Cat) with random settings, credited to the sample players. Writes src/js/games/seeded.json, which the app turns into feed
 // games (published.js, syncPubGames) and the server's seed script uses for fake leaderboard scores and sample runs.
 //
-//   npm run seeded                 (the same 75 every time: the random numbers come from fixed seeds; of the first 34, 3 per kind are kept)
+//   npm run seeded                 (the same 78 every time: the random numbers come from fixed seeds; of the first 34, 3 per kind are kept)
 //
 // The Sling Shot games (seed26 on) and the Copy Cat games (seed31 on) were added later. They're made after the first 25 are shuffled, so those kept their
 // names, ids and leaderboards.
@@ -42,7 +42,8 @@ const S_LAYOUTS = {
   castle: () => [...[0, 1, 2, 3, 4, 5, 6].flatMap(c => [[c, 0], [c, 1]]), ...[0, 6].flatMap(c => [[c, 2], [c, 3], [c, 4]]), [3, 2], [3, 3]]
 };
 // background music (src/js/games/sfx.js MUSIC_TRACKS), one picked per game from a hash of its id, so it never uses
-// the random numbers above (adding it didn't change any game's name)
+// the random numbers above (adding it didn't change any game's name). Only the first five tracks: a longer list here
+// would change the music of the games that exist
 const TRACKS = ['sunny_hop', 'jelly_jam', 'sky_dash', 'puzzle_pop', 'turbo_tap'];
 const trackFor = id => { let h = 2166136261; for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return TRACKS[(h >>> 0) % TRACKS.length]; };
 // the sample players (server/scripts/seed.js makes accounts with these names)
@@ -305,6 +306,16 @@ function fruitDrops(start) {
     return { ...r, id, by: makersE[k], updated: Date.UTC(2026, 11, 29, 5) + k * 3600e3, level: [], player: {}, music: trackFor(id) };
   });
 }
+// Wing It (src/js/games/wingit/logic.js), added 2026-12-28 after Fruit Drop, the same way: easy to hard, the second with
+// two gallery pictures on its obstacles.
+function wings(start) {
+  const makersF = lshuffle(MAKERS);
+  return [['Feather Dash', 'bluebird', 'slow', 'far', 'wood'], ['Picture Pass', 'toucan', 'normal', 'medium', 'marble'], ['Eagle Rush', 'eagle', 'fast', 'close', 'stone']].map(([name, bird, speed, dist, tex], k) => {
+    const id = 'seed' + String(start + k + 1).padStart(2, '0'), r = { mode: 'wingit', name, bird, speed, dist, tex, useImgs: k === 1 };
+    if (r.useImgs) { const ps = lshuffle(PICS); r.img0 = ps[0]; r.img1 = ps[1]; }
+    return { ...r, id, by: makersF[k], updated: Date.UTC(2026, 11, 29, 8) + k * 3600e3, level: [], player: {}, music: trackFor(id) };
+  });
+}
 function levels(start) {
   const list = [];
   VARIANTS.forEach(v => { for (let k = 0; k < PER_KIND; k++) list.push(v === 'maze' ? maze() : platformer(v)); });
@@ -348,6 +359,7 @@ out.push(...bricks(all.length + VARIANTS.length * PER_KIND + PER_KIND * 5));
 out.push(...pairs(all.length + VARIANTS.length * PER_KIND + PER_KIND * 6));
 out.push(...stickers(all.length + VARIANTS.length * PER_KIND + PER_KIND * 7));
 out.push(...fruitDrops(all.length + VARIANTS.length * PER_KIND + PER_KIND * 8));
+out.push(...wings(all.length + VARIANTS.length * PER_KIND + PER_KIND * 9));
 fs.writeFileSync(OUT, JSON.stringify(out, null, 1) + '\n');
 console.log(out.length + ' games written to ' + path.relative(ROOT, OUT));
 out.forEach(r => console.log('  ' + r.id + '  ' + (r.mode + (r.scroll === 'auto' ? '-auto' : '')).padEnd(12) + r.name.padEnd(18) + 'by ' + r.by.padEnd(10) + r.music.padEnd(11) + (r.useImgs ? '  (pictures)' : '')));
