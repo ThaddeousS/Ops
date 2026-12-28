@@ -17,6 +17,7 @@ import { parkingSvg } from './games/parking/engine.js';
 import { layoutRec } from './games/parking/logic.js';
 import { archerySvg } from './games/archery/engine.js';
 import { bricksSvg } from './games/bricks/engine.js';
+import { fruitSvg } from './games/fruitdrop/engine.js';
 import { layoutLevel } from './games/bricks/logic.js';
 import { copycatSvg } from './games/copycat/engine.js';
 
@@ -83,6 +84,7 @@ const REFLEXES = [
   { id: 'stack', name: 'Stack', desc: 'Drop each block right on top of the last.', svg: () => stackThumb({}, 'pk') },
   { id: 'target', name: 'Target', desc: 'Tap the right targets before they vanish. Wrong ones are a strike.', svg: () => targetThumb({}, 'pk') },
   { id: 'balloon', name: 'Balloon Pop', desc: 'Pop the right balloons before they float away. Wrong ones are a strike.', svg: () => balloonSvg({}, 'pk') },
+  { id: 'fruitdrop', name: 'Fruit Drop', desc: 'Run left and right to catch the right fruit in your basket. Wrong ones and dropped ones cost you points.', svg: () => fruitSvg({}, 'pk') },
   { id: 'archery', name: 'Arrow Alley', desc: 'Shoot the moving targets with a bow and arrow. Hit the wrong thing and it\u2019s a strike.', svg: () => archerySvg({}, 'pk') },
   { id: 'bricks', name: 'Brick Buster', desc: 'Bounce the ball off your paddle to smash a wall of bricks. Don\u2019t let it fall.', svg: () => bricksSvg({ level: layoutLevel('rainbow', 'medium') }, 'pk') },
   { id: 'dropcatch', name: 'Drop Catch', desc: 'Catch the falling blocks in your box and pile them up without the pile toppling.', svg: () => dropCatchSvg({}, 'pk') },

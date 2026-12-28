@@ -2,7 +2,7 @@
 // Sling Shot and Copy Cat) with random settings, credited to the sample players. Writes src/js/games/seeded.json, which the app turns into feed
 // games (published.js, syncPubGames) and the server's seed script uses for fake leaderboard scores and sample runs.
 //
-//   npm run seeded                 (the same 72 every time: the random numbers come from fixed seeds; of the first 34, 3 per kind are kept)
+//   npm run seeded                 (the same 75 every time: the random numbers come from fixed seeds; of the first 34, 3 per kind are kept)
 //
 // The Sling Shot games (seed26 on) and the Copy Cat games (seed31 on) were added later. They're made after the first 25 are shuffled, so those kept their
 // names, ids and leaderboards.
@@ -293,6 +293,18 @@ function stickers(start) {
     return { ...r, id, by: makersD[k], updated: Date.UTC(2026, 11, 29, 2) + k * 3600e3, level: STICKERS.newStickers(n, lrnd), player: {}, music: trackFor(id) };
   });
 }
+// Fruit Drop (src/js/games/fruitdrop/logic.js, loaded here: its fruit), added 2026-12-28 after Sticker Spot, the same way:
+// easy to hard, the second with gallery pictures for the fruit to catch and one to avoid.
+const FRUITDROP = require('../src/js/games/fruitdrop/logic.js');
+function fruitDrops(start) {
+  const makersE = lshuffle(MAKERS);
+  return [['Apple Avalanche', 'apple', 'slow', 'normal', 15, 2], ['Picture Harvest', 'orange', 'normal', 'fast', 20, 3], ['Plum Panic', 'plum', 'fast', 'fast', 30, 5]].map(([name, good, speed, run, count, bads], k) => {
+    const id = 'seed' + String(start + k + 1).padStart(2, '0'), r = { mode: 'fruitdrop', name, speed, run, who: ['girl', 'boy', 'girl'][k], tone: ['medium', 'dark', 'light'][k], good, count, bads, useImgs: k === 1 };
+    lshuffle(FRUITDROP.FRUITS.map(f => f.id).filter(f => f !== good)).slice(0, 5).forEach((f, j) => { r['bad' + j] = f; });
+    if (r.useImgs) { const ps = lshuffle(PICS); r.img0 = ps[0]; r.img2 = ps[1]; }
+    return { ...r, id, by: makersE[k], updated: Date.UTC(2026, 11, 29, 5) + k * 3600e3, level: [], player: {}, music: trackFor(id) };
+  });
+}
 function levels(start) {
   const list = [];
   VARIANTS.forEach(v => { for (let k = 0; k < PER_KIND; k++) list.push(v === 'maze' ? maze() : platformer(v)); });
@@ -335,6 +347,7 @@ out.push(...archeries(all.length + VARIANTS.length * PER_KIND + PER_KIND * 4));
 out.push(...bricks(all.length + VARIANTS.length * PER_KIND + PER_KIND * 5));
 out.push(...pairs(all.length + VARIANTS.length * PER_KIND + PER_KIND * 6));
 out.push(...stickers(all.length + VARIANTS.length * PER_KIND + PER_KIND * 7));
+out.push(...fruitDrops(all.length + VARIANTS.length * PER_KIND + PER_KIND * 8));
 fs.writeFileSync(OUT, JSON.stringify(out, null, 1) + '\n');
 console.log(out.length + ' games written to ' + path.relative(ROOT, OUT));
 out.forEach(r => console.log('  ' + r.id + '  ' + (r.mode + (r.scroll === 'auto' ? '-auto' : '')).padEnd(12) + r.name.padEnd(18) + 'by ' + r.by.padEnd(10) + r.music.padEnd(11) + (r.useImgs ? '  (pictures)' : '')));

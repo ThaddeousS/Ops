@@ -86,6 +86,10 @@ function gameBoard(r) {
     const b = 450 * Math.pow(1.8 / ({ slow: 1.3, normal: 1.8, fast: 2.5, crazy: 3.4 }[r.speed] || 1.8), .5) * Math.sqrt({ small: .8, medium: 1, large: 1.2 }[r.size] || 1) * (1.2 - ({ few: .2, some: .35, many: .55, most: .75 }[r.mix] || .35) * .6);
     return [r.name + '|score', false, Math.round(b * .115) * 10, Math.round(b * .045) * 10, 10];
   }
+  if (r.mode === 'fruitdrop') {   // points, in tens; the same sum as goodScore in src/js/games/fruitdrop/logic.js
+    const n = r.count * (2 * (.98 - (r.count - 5) * .004 - (2700 - ({ slow: 2700, normal: 2100, fast: 1600, crazy: 1200 }[r.speed] || 2100)) / 1500 * .12) - 1);
+    return [r.name + '|score', false, Math.min(r.count, Math.round(n * 1.02)) * 10, Math.round(n * .4) * 10, 10];
+  }
   if (r.mode === 'bricks') {   // points, in fives; the same sum as goodScore in src/js/games/bricks/logic.js
     const b = 700 * Math.sqrt(640 / ({ slow: 500, normal: 640, fast: 800, crazy: 1000 }[r.speed] || 640)) * Math.sqrt(({ narrow: 84, medium: 124, wide: 172 }[r.paddle] || 124) / 124) * (1 + (r.balls - 1) * .25) * Math.min(1, .5 + r.level.length / 60);
     return [r.name + '|score', false, Math.round(b * 1.15 / 5) * 5, Math.round(b * .35 / 5) * 5, 5];
