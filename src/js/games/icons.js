@@ -18,6 +18,7 @@ import { COL_IDS } from './bricks/logic.js';
 import { vehicleIcon } from './parking/engine.js';
 import { tidyParking } from './parking/logic.js';
 import { PARKING_ART } from './parking/parking-data.js';
+import { cardSvg, tidyPairs } from './pairs/engine.js';
 import { copycatSvg } from './copycat/engine.js';
 import { matOf as slMat, tidySling } from './sling/engine.js';
 import { SLING_ART } from './sling/sling-data.js';
@@ -82,6 +83,10 @@ const ICONS = {
     return put(f(g), 0, 0, 20, 20) + put(f(g + 1), 20, 0, 20, 20) + put(f(g + 2), 0, 20, 20, 20) + put(f(g), 20, 20, 20, 20);
   },
   pictured: (rec, id) => `<clipPath id="${id}"><rect x="1" y="1" width="38" height="38" rx="6"/></clipPath><g clip-path="url(#${id})">${put(picturedSvg(rec), 1, 1, 38, 38)}</g><rect x="1" y="1" width="38" height="38" rx="6" fill="none" stroke="#fff" stroke-width="1.6"/>`,   // its picture, cracked
+  pairs(rec, id) {                                                               // a card face down, its first pair's in front
+    const r = tidyPairs(rec);
+    return put(cardSvg(r, null, id + 'k'), 0, 1, 25.6, 32, -10) + put(cardSvg(r, 0, id + 'f'), 13, 6, 25.6, 32, 9);
+  },
   copycat: rec => put(copycatSvg(rec, '', false, true), 0, 0, 40, 40),            // its board
   sling(rec) {                                                                   // the slingshot with the ball in it, and two of the blocks
     const r = tidySling(copy(rec)), ms = [...new Set(r.level.map(o => o.m))], m = i => slMat(ms[i % ms.length] || r.mat), h = 36, w = h * SLING_ART.w / SLING_ART.h, y = 4;

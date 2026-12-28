@@ -12429,5 +12429,168 @@
   ],
   "player": {},
   "music": "puzzle_pop"
+ },
+ {
+  "mode": "pairs",
+  "name": "Double Take",
+  "back": "waves",
+  "useImgs": false,
+  "id": "seed83",
+  "by": "Ghosty",
+  "updated": 1798498800000,
+  "level": [
+   {
+    "kind": "pair",
+    "s": "apple"
+   },
+   {
+    "kind": "pair",
+    "s": "crown"
+   },
+   {
+    "kind": "pair",
+    "s": "rocket"
+   },
+   {
+    "kind": "pair",
+    "s": "donut"
+   },
+   {
+    "kind": "pair",
+    "s": "moon"
+   },
+   {
+    "kind": "pair",
+    "s": "sailboat"
+   }
+  ],
+  "player": {},
+  "music": "sky_dash"
+ },
+ {
+  "mode": "pairs",
+  "name": "Snapshot Pairs",
+  "back": "rays",
+  "useImgs": true,
+  "img0": "space",
+  "img1": "galaxy",
+  "img2": "farm",
+  "img3": "candy",
+  "img4": "town",
+  "img5": "dinos",
+  "img6": "deepsea",
+  "img7": "reef",
+  "id": "seed84",
+  "by": "Sprout",
+  "updated": 1798502400000,
+  "level": [
+   {
+    "kind": "pair",
+    "s": "robot"
+   },
+   {
+    "kind": "pair",
+    "s": "rocket"
+   },
+   {
+    "kind": "pair",
+    "s": "cactus"
+   },
+   {
+    "kind": "pair",
+    "s": "rainbow"
+   },
+   {
+    "kind": "pair",
+    "s": "strawberry"
+   },
+   {
+    "kind": "pair",
+    "s": "pizza"
+   },
+   {
+    "kind": "pair",
+    "s": "fox"
+   },
+   {
+    "kind": "pair",
+    "s": "gem"
+   }
+  ],
+  "player": {},
+  "music": "turbo_tap"
+ },
+ {
+  "mode": "pairs",
+  "name": "Total Recall",
+  "back": "stardust",
+  "useImgs": false,
+  "id": "seed85",
+  "by": "Mochi",
+  "updated": 1798506000000,
+  "level": [
+   {
+    "kind": "pair",
+    "s": "gem"
+   },
+   {
+    "kind": "pair",
+    "s": "cupcake"
+   },
+   {
+    "kind": "pair",
+    "s": "mushroom"
+   },
+   {
+    "kind": "pair",
+    "s": "heart"
+   },
+   {
+    "kind": "pair",
+    "s": "moon"
+   },
+   {
+    "kind": "pair",
+    "s": "penguin"
+   },
+   {
+    "kind": "pair",
+    "s": "sun"
+   },
+   {
+    "kind": "pair",
+    "s": "robot"
+   },
+   {
+    "kind": "pair",
+    "s": "crown"
+   },
+   {
+    "kind": "pair",
+    "s": "cactus"
+   },
+   {
+    "kind": "pair",
+    "s": "pizza"
+   },
+   {
+    "kind": "pair",
+    "s": "rocket"
+   },
+   {
+    "kind": "pair",
+    "s": "fox"
+   },
+   {
+    "kind": "pair",
+    "s": "star"
+   },
+   {
+    "kind": "pair",
+    "s": "pineapple"
+   }
+  ],
+  "player": {},
+  "music": "puzzle_pop"
  }
 ]

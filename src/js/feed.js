@@ -305,7 +305,7 @@ export function addSlide(def, ch = null) {                                   // 
   io.observe(el);
 }
 
-// Game types take turns (def.type from published.js: platformer, puzzle, reflex): the feed doesn't show a type again
+// Game types take turns (def.type from published.js: platformer, puzzle, memory, reflex): the feed doesn't show a type again
 // until the others have been seen. shared.typesSeen lists the types seen since the last reset; the next game is of a
 // type not in it (picked at random among those), and when there's none (every type seen, or no games of the others) the
 // list starts over. Each type has its own queue of games (shared.typeQueue), shuffled, refilled from GAMES when it runs

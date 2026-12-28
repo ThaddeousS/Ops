@@ -38,7 +38,7 @@ const SEEDED = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'src'
 const STACK_V0 = { slow: 110, normal: 150, fast: 210, crazy: 280 }, STACK_W = { narrow: .3, medium: .5, wide: .7 };
 const SLING_PTS = { ice: 50, wood: 100, stone: 200 }, SLING_BONUS = 250;   // src/js/games/sling/engine.js: MATS pts, SHOT_BONUS
 const BALLOON_RISE = { slow: 6500, normal: 5000, fast: 3800, crazy: 2800 };   // src/js/games/balloon/engine.js SPEEDS rise
-const ND_NOTES = { twinkle: 42, ode: 62, mary: 26, frere: 32, jingle: 51 };   // src/js/games/notedrop/engine.js SONGS: notes in each
+const ND_TOP = { twinkle: 8665, ode: 12175, mary: 5350, frere: 6325, jingle: 13000 };   // src/js/games/notedrop/engine.js maxPoints of each of SONGS
 const ND_FALL = { slow: 2600, normal: 2000, fast: 1500, crazy: 1100 };         // src/js/games/notedrop/engine.js SPEEDS fall
 const DC_FALL = { slow: 150, normal: 210, fast: 290, crazy: 390 }, DC_CATCH = { narrow: .3, medium: .42, wide: .56 }, DC_BLOCK = { small: .1, medium: .14, large: .19 };   // src/js/games/dropcatch/engine.js SPEEDS fall, CATCHERS f, BLOCKS f
 const DC_GRIP = { ice: .55, marble: .8 };                                     // dropcatch/game.js: slippery blocks pile lower
@@ -79,6 +79,7 @@ function levelBoards(r) {
 function gameBoard(r) {
   if (r.mode === 'pictured') { const base = 5 + r.pieces * 2.4; return [r.name, true, +(base * .75).toFixed(2), +(base * 1.4).toFixed(2)]; }
   if (r.mode === 'match') { const base = 1.5 + r.cols * r.rows * (r.faces - 1) * .22; return [r.name, true, +(base * .75).toFixed(2), +(base * 1.4).toFixed(2)]; }
+  if (r.mode === 'pairs') { const base = 2 + r.level.length * 2; return [r.name, true, +(base * .6).toFixed(2), +(base * 1.7).toFixed(2)]; }   // seconds; as goodTime in src/js/games/pairs/logic.js (2 a pair)
   if (r.mode === 'parking') { const base = 4 + r.par * 2.2; return [r.name, true, +(base * .8).toFixed(2), +(base * 1.9).toFixed(2)]; }   // seconds; as parking/game.js's sample board
   if (r.mode === 'archery') {   // points, in tens; as archery/game.js's sample board: faster, smaller and more objects score less
     const b = 450 * Math.pow(1.8 / ({ slow: 1.3, normal: 1.8, fast: 2.5, crazy: 3.4 }[r.speed] || 1.8), .5) * Math.sqrt({ small: .8, medium: 1, large: 1.2 }[r.size] || 1) * (1.2 - ({ few: .2, some: .35, many: .55, most: .75 }[r.mix] || .35) * .6);
@@ -96,8 +97,8 @@ function gameBoard(r) {
     const base = 36 * Math.pow(5000 / (BALLOON_RISE[r.speed] || 5000), .6) * (1 - (r.colors - 4) * .06);
     return [r.name + '|score', false, Math.round(base * 1.15), Math.max(1, Math.round(base * .5))];
   }
-  if (r.mode === 'notedrop') {   // points; as notedrop/game.js's sample board: a whole song perfect (100 a note plus a streak bonus up to 50), less with more lanes and faster notes
-    const n = ND_NOTES[r.song] || 40, top = 100 * n + Math.min(n, 11) * Math.max(0, Math.min(n, 11) - 1) / 2 * 5 + 50 * Math.max(0, n - 11);
+  if (r.mode === 'notedrop') {   // points; as notedrop/game.js's sample board: a whole song perfect with every long note held (x4), less with more lanes and faster notes
+    const top = ND_TOP[r.song] || 8000;
     const hard = 1 - (r.lanes - 3) * .04 - (2000 / (ND_FALL[r.speed] || 2000) - 1) * .1;
     return [r.name + '|score', false, Math.round(top * .95 * hard / 10) * 10, Math.round(top * .45 * hard / 10) * 10, 10];
   }
@@ -112,7 +113,7 @@ function gameBoard(r) {
   const base = r.mode === 'stack' ? 34 * (150 / STACK_V0[r.speed]) * ((STACK_W[r.width] || .5) / .5) : 40 * (1800 / TARGET_LIFE[r.speed]) * Math.sqrt((TARGET_F[r.size] || .09) / .09);
   return [r.name + '|score', false, Math.round(base * 1.15), Math.max(1, Math.round(base * .5))];
 }
-const BOARDS = SEEDED.flatMap((r) => (r.level.length && !['sling', 'parking', 'bricks'].includes(r.mode) ? levelBoards(r) : [gameBoard(r)]));
+const BOARDS = SEEDED.flatMap((r) => (r.level.length && !['sling', 'parking', 'bricks', 'pairs'].includes(r.mode) ? levelBoards(r) : [gameBoard(r)]));
 const NAMES = ['NovaFox', 'Mochi', 'LunaByte', 'Zed', 'Ghosty', 'PixelPete', 'Quark', 'Turbo', 'Sprout', 'Comet',
   'Biscuit', 'Waffles', 'Jinx', 'Pebble', 'Rocket_Rae', 'Kiwi', 'Echo_Eli', 'Marble', 'Nimbus', 'Tofu_Tim'];
 // how recently each one was around: most online now or today, a few gone for days

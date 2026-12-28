@@ -2,7 +2,7 @@
 // Sling Shot and Copy Cat) with random settings, credited to the sample players. Writes src/js/games/seeded.json, which the app turns into feed
 // games (published.js, syncPubGames) and the server's seed script uses for fake leaderboard scores and sample runs.
 //
-//   npm run seeded                 (the same 63 every time: the random numbers come from fixed seeds; of the first 34, 3 per kind are kept)
+//   npm run seeded                 (the same 69 every time: the random numbers come from fixed seeds; of the first 34, 3 per kind are kept)
 //
 // The Sling Shot games (seed26 on) and the Copy Cat games (seed31 on) were added later. They're made after the first 25 are shuffled, so those kept their
 // names, ids and leaderboards.
@@ -271,6 +271,17 @@ function bricks(start) {
     return { ...r, id, by: makersB[k], updated: Date.UTC(2026, 11, 28, 21) + k * 3600e3, level: BRICKS.layoutLevel(layout, brick, col), player: {}, music: trackFor(id) };
   });
 }
+// Pairs (src/js/games/pairs/logic.js, loaded here: its symbols), added 2026-12-28 after Brick Buster, the same way:
+// 6, 8 and 15 pairs, the second with gallery pictures on its cards, the third with a premium card back.
+const PAIRS = require('../src/js/games/pairs/logic.js');
+function pairs(start) {
+  const makersC = lshuffle(MAKERS);
+  return [['Double Take', 6, 'waves'], ['Snapshot Pairs', 8, 'rays'], ['Total Recall', 15, 'stardust']].map(([name, n, back], k) => {
+    const id = 'seed' + String(start + k + 1).padStart(2, '0'), level = PAIRS.newPairs(n, lrnd), r = { mode: 'pairs', name, back, useImgs: k === 1 };
+    if (r.useImgs) { const ps = lshuffle(PICS); level.forEach((_, j) => { r['img' + j] = ps[j]; }); }   // 8 pairs, 11 pictures: all different
+    return { ...r, id, by: makersC[k], updated: Date.UTC(2026, 11, 28, 23) + k * 3600e3, level, player: {}, music: trackFor(id) };
+  });
+}
 function levels(start) {
   const list = [];
   VARIANTS.forEach(v => { for (let k = 0; k < PER_KIND; k++) list.push(v === 'maze' ? maze() : platformer(v)); });
@@ -311,6 +322,7 @@ out.push(...dropCatches(all.length + VARIANTS.length * PER_KIND + PER_KIND * 2))
 out.push(...parkings(all.length + VARIANTS.length * PER_KIND + PER_KIND * 3));
 out.push(...archeries(all.length + VARIANTS.length * PER_KIND + PER_KIND * 4));
 out.push(...bricks(all.length + VARIANTS.length * PER_KIND + PER_KIND * 5));
+out.push(...pairs(all.length + VARIANTS.length * PER_KIND + PER_KIND * 6));
 fs.writeFileSync(OUT, JSON.stringify(out, null, 1) + '\n');
 console.log(out.length + ' games written to ' + path.relative(ROOT, OUT));
 out.forEach(r => console.log('  ' + r.id + '  ' + (r.mode + (r.scroll === 'auto' ? '-auto' : '')).padEnd(12) + r.name.padEnd(18) + 'by ' + r.by.padEnd(10) + r.music.padEnd(11) + (r.useImgs ? '  (pictures)' : '')));

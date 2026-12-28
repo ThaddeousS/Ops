@@ -1,5 +1,5 @@
 // Builds src/js/games/pictured/pictures-data.js from assets/pictures/<id>.webp: the gallery of pictures a Pictured puzzle
-// can break apart (made with the local ComfyUI image workflow, Z-Image Turbo, 960 x 720 WebP, quality 82).
+// can break apart, which are also Sticker Spot's backgrounds and the Use Images gallery (made with the local ComfyUI image workflow, Z-Image Turbo, 960 x 720 WebP, quality 82).
 // The order and names below are the order and names players see; a picture missing here is left out.
 // (PREMIUM ids are also listed in server/src/premium.js) PREMIUM ones can only be picked in the creator by players with Premium (anyone can play a published one).
 // Usage: node scripts/make-pictures.js
@@ -7,7 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const ROOT = path.join(__dirname, '..');
 const DIR = path.join(ROOT, 'assets', 'pictures');
-const NAMES = { farm: 'Farm', reef: 'Coral Reef', space: 'Outer Space', candy: 'Candy Land', jungle: 'Jungle', castle: 'Castle', town: 'Town', dinos: 'Dinosaurs', galaxy: 'Alien Galaxy', deepsea: 'Deep Sea', volcano: 'Volcano Island' };
+const NAMES = { farm: 'Farm', reef: 'Coral Reef', space: 'Outer Space', candy: 'Candy Land', jungle: 'Jungle', castle: 'Castle', town: 'Town', dinos: 'Dinosaurs', galaxy: 'Alien Galaxy', deepsea: 'Deep Sea', volcano: 'Volcano Island', bedroom: 'Bedroom', kitchen: 'Kitchen', beach: 'Beach', park: 'Playground', snow: 'Snowy Village', fair: 'Funfair' };
 const PREMIUM = new Set(['galaxy', 'deepsea', 'volcano']);
 const out = [];
 for (const [id, name] of Object.entries(NAMES)) {

@@ -61,19 +61,21 @@ export function playTone(freq, dur, type = 'triangle', vol = .35) {
 }
 // a piano note (Note Drop): a few slightly stretched harmonics through a low-pass that closes as the note dies away,
 // a quick hammer attack and a long decay. dur: how long the note is held (s); it rings a little past that.
+// Returns a function that damps it at once, as when the key is let go.
 export function playPiano(freq, dur = .5, vol = .3) {
   if (window.__pxTest) (window.__sfxLog = window.__sfxLog || []).push('piano:' + Math.round(freq));
-  const c = audio(); if (!c || document.hidden) return;
-  const t = c.currentTime, len = Math.min(2.4, Math.max(.5, dur + .6)), g = c.createGain(), lp = c.createBiquadFilter();
+  const c = audio(); if (!c || document.hidden) return () => {};
+  const t = c.currentTime, len = Math.min(2.4, Math.max(.5, dur + .6)), g = c.createGain(), lp = c.createBiquadFilter(), damp = c.createGain();
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .005);
   g.gain.exponentialRampToValueAtTime(vol * .4, t + .18); g.gain.exponentialRampToValueAtTime(vol * .18, t + Math.max(.25, dur)); g.gain.exponentialRampToValueAtTime(.0005, t + len);
   lp.type = 'lowpass'; lp.Q.value = .5; lp.frequency.setValueAtTime(Math.min(12000, freq * 10), t); lp.frequency.exponentialRampToValueAtTime(Math.max(500, freq * 2.2), t + len);
-  lp.connect(g); g.connect(out);
+  lp.connect(g); g.connect(damp); damp.connect(out);
   [[1, 1, 0], [1, .5, 4], [2, .42, 0], [3, .2, 0], [4, .1, 0], [5, .05, 0], [6, .03, 0]].forEach(([h, a, cents]) => {
     const o = c.createOscillator(), og = c.createGain();
     o.type = h === 1 && cents ? 'triangle' : 'sine'; o.frequency.value = freq * h * (1 + .0003 * h * h); o.detune.value = cents;   // piano strings: overtones a touch sharp
     og.gain.value = a * .5; o.connect(og); og.connect(lp); o.start(t); o.stop(t + len + .05);
   });
+  return () => damp.gain.setTargetAtTime(0, c.currentTime, .04);
 }
 export function playSfx(name, vol = 1, rate = 1) {
   if (window.__pxTest) (window.__sfxLog = window.__sfxLog || []).push(name);   // tests: which sounds played, in order

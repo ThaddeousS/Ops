@@ -4,6 +4,7 @@ import { createView, show } from './view.js';
 import { SKINS, skinSvg } from './games/data.js';
 import { matSrc } from './games/materials.js';
 import { picturedSvg } from './games/pictured/engine.js';
+import { pairsSvg } from './games/pairs/engine.js';
 import { matchSvg } from './games/match/engine.js';
 import { stackSvg as stackThumb } from './games/stack/engine.js';
 import { targetSvg as targetThumb } from './games/target/engine.js';
@@ -43,7 +44,8 @@ const platformerSvg = (uid, overlay = '') => `<svg viewBox="0 0 240 180" preserv
       ${skinSvg(SKINS[0], 124, 87 - 24 * 1.2, 1.2)}${overlay}</svg>`;
 const KINDS = [
   { id: 'platformer', name: 'Platformer', desc: 'Run, jump and climb across platforms.', on: true, next: 'direction', get svg() { return platformerSvg('K'); } },
-  { id: 'puzzle', name: 'Puzzle', desc: 'Mazes, pictures and more.', on: true, next: 'puzzle', svg: puzzleSvg() },
+  { id: 'puzzle', name: 'Puzzle', desc: 'Mazes, matching and more.', on: true, next: 'puzzle', svg: puzzleSvg() },
+  { id: 'memory', name: 'Memory', desc: 'Remember what goes where.', on: true, next: 'memory', get svg() { return pairsSvg(pairsOf('frog', 'star', 'rocket'), 'pkK'); } },
   { id: 'reflex', name: 'Reflex', desc: 'Tap fast, react faster.', on: true, next: 'reflex',
     svg: `<svg viewBox="0 0 240 180" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
       <rect width="240" height="180" fill="#2ecc71"/>
@@ -55,53 +57,49 @@ const KINDS = [
 /* ---------------------------------------- create page: pick a puzzle type */
 const pzSvg = (a, b, inner) => `<svg viewBox="0 0 240 180" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="pz${a.slice(1)}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="240" height="180" fill="url(#pz${a.slice(1)})"/>${inner}</svg>`;
 const PUZZLES = [
-  { id: 'pictured', name: 'Pictured', desc: 'Break a picture apart and put it back together.',
-    svg: () => picturedSvg({ pic: 'farm', pieces: 7 }) },
+  { id: 'maze', name: 'Maze', desc: 'Find the way out.',
+    svg: () => mazeSvg('pzM', true) },
   { id: 'match', name: 'Match', desc: 'Tap the squares until every one shows the same colour.',
     svg: () => matchSvg({ cols: 4, rows: 4, faces: 3 }, 'pk') },
-  { id: 'copycat', name: 'Copy Cat', desc: 'Watch the colours light up, then tap them back in the same order.',
-    svg: () => copycatSvg({}, 'pk') },
   { id: 'sling', name: 'Sling Shot', desc: 'Pull back the slingshot and knock every block off the platform.',
     svg: () => slingSvg({ level: PRESETS[1].cells().map(([c, r]) => ({ kind: 'block', c, r })) }, 'pk') },
   { id: 'parking', name: 'Parked In', desc: 'Slide the parked cars out of the way so yours can drive out.',
-    svg: () => parkingSvg(layoutRec('starter'), 'pk') },
-  { id: 'maze', name: 'Maze', desc: 'Find the way out.',
-    svg: () => mazeSvg('pzM', true) }
+    svg: () => parkingSvg(layoutRec('starter'), 'pk') }
+];
+/* ---------------------------------------- create page: pick a memory type */
+const pairsOf = (...ids) => ({ back: 'lattice', level: ids.map(s => ({ kind: 'pair', s })) });   // the Pairs card art
+const MEMORIES = [
+  { id: 'pairs', name: 'Pairs', desc: 'Turn over the cards, remember where they are and find every pair.', svg: () => pairsSvg(pairsOf('fox', 'star', 'frog', 'rocket', 'cupcake', 'gem'), 'pk') },
+  { id: 'copycat', name: 'Copy Cat', desc: 'Watch the colours light up, then tap them back in the same order.',
+    svg: () => copycatSvg({}, 'pk') },
+  { id: 'pictured', name: 'Pictured', desc: 'Break a picture apart and put it back together.',
+    svg: () => picturedSvg({ pic: 'farm', pieces: 7 }) }
 ];
 /* ---------------------------------------- create page: pick a reflex type */
 const REFLEXES = [
-  { id: 'stack', name: 'Stack', desc: 'Drop each block right on top of the last.', on: true, svg: () => stackThumb({}, 'pk') },
-  { id: 'target', name: 'Target', desc: 'Tap the right targets before they vanish. Wrong ones are a strike.', on: true, svg: () => targetThumb({}, 'pk') },
-  { id: 'balloon', name: 'Balloon Pop', desc: 'Pop the right balloons before they float away. Wrong ones are a strike.', on: true, svg: () => balloonSvg({}, 'pk') },
-  { id: 'archery', name: 'Arrow Alley', desc: 'Shoot the moving targets with a bow and arrow. Hit the wrong thing and it\u2019s a strike.', on: true, svg: () => archerySvg({}, 'pk') },
-  { id: 'bricks', name: 'Brick Buster', desc: 'Bounce the ball off your paddle to smash a wall of bricks. Don\u2019t let it fall.', on: true, svg: () => bricksSvg({ level: layoutLevel('rainbow', 'medium') }, 'pk') },
-  { id: 'dropcatch', name: 'Drop Catch', desc: 'Catch the falling blocks in your box and pile them up without the pile toppling.', on: true, svg: () => dropCatchSvg({}, 'pk') },
-  { id: 'notedrop', name: 'Note Drop', desc: 'Tap the falling notes on their coloured keys to play a song.', on: true, svg: () => noteDropSvg({}, 'pk') }
+  { id: 'stack', name: 'Stack', desc: 'Drop each block right on top of the last.', svg: () => stackThumb({}, 'pk') },
+  { id: 'target', name: 'Target', desc: 'Tap the right targets before they vanish. Wrong ones are a strike.', svg: () => targetThumb({}, 'pk') },
+  { id: 'balloon', name: 'Balloon Pop', desc: 'Pop the right balloons before they float away. Wrong ones are a strike.', svg: () => balloonSvg({}, 'pk') },
+  { id: 'archery', name: 'Arrow Alley', desc: 'Shoot the moving targets with a bow and arrow. Hit the wrong thing and it\u2019s a strike.', svg: () => archerySvg({}, 'pk') },
+  { id: 'bricks', name: 'Brick Buster', desc: 'Bounce the ball off your paddle to smash a wall of bricks. Don\u2019t let it fall.', svg: () => bricksSvg({ level: layoutLevel('rainbow', 'medium') }, 'pk') },
+  { id: 'dropcatch', name: 'Drop Catch', desc: 'Catch the falling blocks in your box and pile them up without the pile toppling.', svg: () => dropCatchSvg({}, 'pk') },
+  { id: 'notedrop', name: 'Note Drop', desc: 'Tap the falling notes on their coloured keys, and hold the long ones, to play a song.', svg: () => noteDropSvg({}, 'pk') }
 ];
-export function renderReflexes() {
+// a page of game types to build: a card each, opening its creator (Maze: its template screen)
+function typePage(title, sub, list) {
   createView.textContent = ''; createView.scrollTop = 0;
   const wrap = mk('div', 'pk'), grid = mk('div', 'pkgrid');
-  wrap.append(mk('h1', null, 'What kind of reflex game?'), mk('p', null, 'Pick a type of reflex game to build.'));
-  REFLEXES.forEach(r => {
-    const b = mk('button', 'gcard' + (r.on ? '' : ' off')); b.type = 'button'; if (!r.on) { b.disabled = true; b.setAttribute('aria-label', r.name + ' (coming soon)'); }   // a type without a builder yet
-    const img = mk('div', 'gimg'); img.innerHTML = r.svg();                        // static, trusted markup
-    const info = mk('div', 'ginfo'); info.append(mk('b', null, r.name), mk('small', null, r.desc));
-    b.append(img, info); if (r.on) b.addEventListener('click', () => show(r.id, r.id)); else b.appendChild(mk('span', 'soon', 'Coming soon')); grid.appendChild(b);
+  wrap.append(mk('h1', null, title), mk('p', null, sub));
+  list.forEach(t => {
+    const b = mk('button', 'gcard'), img = mk('div', 'gimg'), info = mk('div', 'ginfo'); b.type = 'button'; img.innerHTML = t.svg();   // static, trusted markup
+    info.append(mk('b', null, t.name), mk('small', null, t.desc)); b.append(img, info);
+    b.addEventListener('click', () => t.id === 'maze' ? show('template', 'maze') : show(t.id, t.id)); grid.appendChild(b);
   });
   wrap.appendChild(grid); createView.appendChild(wrap);
 }
-export function renderPuzzles() {
-  createView.textContent = ''; createView.scrollTop = 0;
-  const wrap = mk('div', 'pk'), grid = mk('div', 'pkgrid');
-  wrap.append(mk('h1', null, 'What kind of puzzle?'), mk('p', null, 'Pick a type of puzzle to build.'));
-  PUZZLES.slice().sort((a, b) => (b.id === 'maze') - (a.id === 'maze')).forEach(pz => {   // Maze first
-    const on = true, b = mk('button', 'gcard' + (on ? '' : ' off')); b.type = 'button'; if (!on) { b.disabled = true; b.setAttribute('aria-label', pz.name + ' (coming soon)'); }   // builders aren't made yet
-    const img = mk('div', 'gimg'); img.innerHTML = pz.svg();                       // static, trusted markup
-    const info = mk('div', 'ginfo'); info.append(mk('b', null, pz.name), mk('small', null, pz.desc));
-    b.append(img, info); if (on) b.addEventListener('click', () => pz.id === 'maze' ? show('template', 'maze') : show(pz.id, pz.id)); else b.appendChild(mk('span', 'soon', 'Coming soon')); grid.appendChild(b);
-  });
-  wrap.appendChild(grid); createView.appendChild(wrap);
-}
+export const renderReflexes = () => typePage('What kind of reflex game?', 'Pick a type of reflex game to build.', REFLEXES);
+export const renderMemories = () => typePage('What kind of memory game?', 'Pick a type of memory game to build.', MEMORIES);
+export const renderPuzzles = () => typePage('What kind of puzzle?', 'Pick a type of puzzle to build.', PUZZLES);
 export function renderPicker() {
   createView.textContent = ''; createView.scrollTop = 0;
   const wrap = mk('div', 'pk'), grid = mk('div', 'pkgrid');

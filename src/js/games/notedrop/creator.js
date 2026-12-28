@@ -27,9 +27,9 @@ export function startNoteDrop() {
       onOver: s => cbs.onWin(s)
     }); },
     winTitle: s => ptsTxt(s.points) + '!',
-    winText: s => 'You played ' + s.hit + ' of ' + s.total + ' notes (' + s.perfect + ' perfect), best streak ' + s.best + '.' + (s.hit === s.total ? ' Every note!' : ''),
-    playMsg: () => 'Tap each note on its circle',
-    title: 'Make a Note Drop game', sub: 'Pick a song, how fast its notes fall and how many coloured lanes there are. Players tap each note as it reaches the circle above its key, and playing it right plays the song.',
+    winText: s => 'You played ' + s.hit + ' of ' + s.total + ' notes (' + s.perfect + ' perfect), held ' + s.held + ' of ' + s.long + ' long ones to the end, best streak ' + s.best + '.' + (s.hit === s.total ? ' Every note!' : ''),
+    playMsg: () => 'Tap each note on its circle, hold the ones with a tail',
+    title: 'Make a Note Drop game', sub: 'Pick a song, how fast its notes fall and how many coloured lanes there are. Players tap each note as it reaches the circle above its key, hold the ones with a tail, and playing it right plays the song.',
     askText: 'To publish, play your game once to the end of the song.',
     notPub: 'Not published. Play it to the end of the song to publish it.', unchanged: 'Not published. Your game is unchanged.',
     namePh: 'e.g. Twinkle Tapper', defName: 'My song'
@@ -37,7 +37,7 @@ export function startNoteDrop() {
   if (!sh) return;
   const { wrap, prev, save, sec } = sh, view = mk('div', 'mtprevsvg'); prev.appendChild(view);
   const drawPrev = () => { view.innerHTML = noteDropSvg(rec, 'cr'); };            // built from the record's ids, looked up in the tables
-  wrap.append(prev, mk('small', 'pxnote', 'Preview. Notes fall down the lanes; tap each one as it crosses its circle. The game ends when the song does.'));
+  wrap.append(prev, mk('small', 'pxnote', 'Preview. Notes fall down the lanes; tap each one as it crosses its circle. Notes with a tail are held until it runs out: the longer the hold, the more points, up to 4 times. The game ends when the song does.'));
   const changed = () => { tidyNoteDrop(rec); songs(); swatches(); faces.refresh(); drawPrev(); save(); };
 
   // the song: one button each; a tap picks it and plays how it starts

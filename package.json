@@ -22,6 +22,7 @@
     "interactables": "node scripts/make-interactables.js",
     "sling": "node scripts/make-sling.js",
     "archery": "node scripts/make-archery.js",
+    "pairs": "node scripts/make-pairs.js",
     "parking": "node scripts/make-parking.js",
     "sfx": "node scripts/make-sfx.js",
     "backgrounds": "node scripts/make-backgrounds.js",

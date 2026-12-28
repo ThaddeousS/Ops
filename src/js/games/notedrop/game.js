@@ -10,7 +10,7 @@ export function noteDropDef(recIn) {
   return {
     name: rec.name, pubId: rec.id, canvas: true, c1: BG[0], c2: BG[1],
     metrics: [{ label: 'Points', key: rec.name + '|score', lower: false, fmt, board }], lower: false, fmt, board, key: rec.name + '|score',   // '|score': the server's higher-is-better boards (scores.js)
-    desc: 'Play ' + song.name + ': tap each note as it reaches the circle above its key. Perfect taps and streaks score more. ' + sp.name + ' notes, ' + rec.lanes + ' colours, ' + song.notes.length + ' notes.'
+    desc: 'Play ' + song.name + ': tap each note as it reaches the circle above its key, and hold the ones with a tail until it runs out, for up to 4 times the points. Perfect taps and streaks score more. ' + sp.name + ' notes, ' + rec.lanes + ' colours, ' + song.notes.length + ' notes.'
       + (imgCredits(rec).length ? ' Pictures: ' + imgCredits(rec).join('; ') + '.' : ''),   // searched pictures' credits (author, license)
     make(ctx) {
       let run = null;
@@ -24,7 +24,7 @@ export function noteDropDef(recIn) {
           top, keys: true,
           onStart: () => ctx.setInfo(song.name),
           onScore: (p, s) => { ctx.setScore(p); ctx.live(p); ctx.setInfo(s.hit + ' of ' + s.total + ' notes'); },
-          onOver: s => { stop(); ctx.finish({ score: s.points, title: fmt(s.points), detail: s.hit + ' of ' + s.total + ' notes, best streak ' + s.best + (s.hit === s.total ? '. Every note!' : '') }); }
+          onOver: s => { stop(); ctx.finish({ score: s.points, title: fmt(s.points), detail: s.hit + ' of ' + s.total + ' notes, ' + s.held + ' of ' + s.long + ' long ones held to the end, best streak ' + s.best + (s.hit === s.total ? '. Every note!' : '') }); }
         });
       };
       return { begin, halt: stop };

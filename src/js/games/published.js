@@ -9,6 +9,7 @@ import { createScene } from './scene.js';
 import { updateScene } from './update.js';
 import { picturedDef } from './pictured/game.js';
 import { matchDef } from './match/game.js';
+import { pairsDef } from './pairs/game.js';
 import { stackDef } from './stack/game.js';
 import { targetDef } from './target/game.js';
 import { slingDef } from './sling/game.js';
@@ -35,12 +36,12 @@ function withMusic(def, rec) {
   return def;
 }
 // the feed's game types, as in the create picker: platformers (every scroll direction and static), puzzles (Maze,
-// Pictured, Match, Copy Cat, Sling Shot, Parked In) and reflex games (Stack, Target, Balloon Pop, Note Drop, Drop Catch, Arrow Alley, Brick Buster). The feed takes turns between them.
-const REFLEX_MODES = ['stack', 'target', 'balloon', 'notedrop', 'dropcatch', 'archery', 'bricks'], PUZZLE_MODES = ['maze', 'pictured', 'match', 'copycat', 'sling', 'parking'];
-export const gameType = mode => REFLEX_MODES.includes(mode) ? 'reflex' : PUZZLE_MODES.includes(mode) ? 'puzzle' : 'platformer';
+// Match, Sling Shot, Parked In), memory games (Pairs, Copy Cat, Pictured) and reflex games (Stack, Target, Balloon Pop, Note Drop, Drop Catch, Arrow Alley, Brick Buster). The feed takes turns between them.
+const REFLEX_MODES = ['stack', 'target', 'balloon', 'notedrop', 'dropcatch', 'archery', 'bricks'], PUZZLE_MODES = ['maze', 'match', 'sling', 'parking'], MEMORY_MODES = ['pairs', 'copycat', 'pictured'];
+export const gameType = mode => REFLEX_MODES.includes(mode) ? 'reflex' : PUZZLE_MODES.includes(mode) ? 'puzzle' : MEMORY_MODES.includes(mode) ? 'memory' : 'platformer';
 function pubDef(rec) { const d = pubDef1(rec); d.type = gameType(rec.mode); d.rec = rec; return d; }
 function pubDef1(rec) {                                                          // a published level as a feed minigame
-  const puz = { pictured: picturedDef, copycat: copycatDef, sling: slingDef, parking: parkingDef, target: targetDef, balloon: balloonDef, archery: archeryDef, bricks: bricksDef, stack: stackDef, match: matchDef, dropcatch: dropCatchDef }[rec.mode];   // (pictured/, copycat/, sling/, target/, balloon/, stack/, match/, dropcatch/ game.js)
+  const puz = { pictured: picturedDef, pairs: pairsDef, copycat: copycatDef, sling: slingDef, parking: parkingDef, target: targetDef, balloon: balloonDef, archery: archeryDef, bricks: bricksDef, stack: stackDef, match: matchDef, dropcatch: dropCatchDef }[rec.mode];   // (pictured/, copycat/, sling/, target/, balloon/, stack/, match/, dropcatch/ game.js)
   if (puz) return withMusic(puz(rec), rec);
   if (rec.mode === 'notedrop') return noteDropDef(rec);                         // no background music: the notes are the music
   const scrolling = (rec.scroll === 'manual' || rec.scroll === 'auto') && rec.mode !== 'static', auto = scrolling && rec.scroll === 'auto';
