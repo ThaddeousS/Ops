@@ -55,7 +55,7 @@ export function startMatch() {
   /* ---- Use Images (Premium): a picture per face (games/faces.js) */
   const faces = imageFaces({
     rec, wrap, max: FACES.length, count: () => rec.faces, name: k => FACES[k].name, colour: k => FACES[k].c,
-    title: k => 'Picture for the ' + FACES[k].name.toLowerCase() + ' face', heading: 'Face pictures',
+    title: k => 'Picture for the ' + FACES[k].name.toLowerCase() + ' face',
     note: 'Tap a face to give it a picture. Each square shows its own part of it, so a board all on that face makes the whole picture.',
     lockMsg: 'Picture faces are a Premium feature. Get Premium to use them in your puzzles.',
     tidy: tidyMatch, changed: () => { goals(); drawPrev(); save(); }

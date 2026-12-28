@@ -12,6 +12,7 @@
 .create{--cph:clamp(190px,40%,400px)}
 @media (max-aspect-ratio:1/1){ .create{--cph:clamp(220px,44%,440px)} }
 @media (min-aspect-ratio:3/2) and (max-height:520px){ .create{--cph:clamp(150px,46%,260px)} }
+.create.cpshut{--cph:calc(62px*var(--pt))}   /* the panel collapsed to its tabs */
 .create.cedit:not(.mazeview){background:radial-gradient(1100px 520px at 85% -8%,#2a2150 0,transparent 62%),var(--bg)}
 .create.cedit:not(.mazeview)>canvas{margin:0 auto;background:linear-gradient(#6ec3ff,#e3f6ff 72%);border-radius:0 0 calc(18px*var(--cz)) calc(18px*var(--cz));box-shadow:0 10px 30px rgba(0,0,0,.45)}
 .create.cedit .cscroll{bottom:calc(var(--cph) + calc(12px*var(--cz)))}

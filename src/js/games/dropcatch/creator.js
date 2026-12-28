@@ -56,7 +56,7 @@ export function startDropCatch() {
   /* ---- Use Images (Premium): pictures the blocks take turns through (games/faces.js) */
   const faces = imageFaces({
     rec, wrap, max: PICS, count: () => PICS, name: k => 'Block ' + (k + 1), colour: () => matOf(rec.mat).c,
-    title: k => 'Picture ' + (k + 1) + ' for the blocks', heading: 'Block pictures',
+    title: k => 'Picture ' + (k + 1) + ' for the blocks',
     note: 'Pick up to ' + PICS + ' pictures. The falling blocks take turns through them, each in a rim of the block material\u2019s colour.',
     lockMsg: 'Picture blocks are a Premium feature. Get Premium to use them in your games.',
     tidy: tidyDropCatch, changed: () => { drawPrev(); save(); }

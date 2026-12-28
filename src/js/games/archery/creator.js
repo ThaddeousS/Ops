@@ -108,8 +108,8 @@ export function startArchery() {
 
   /* ---- Use Images (Premium): a picture for the target and each object (games/faces.js) */
   const faces = imageFaces({
-    rec, wrap, max: OBJ_N.max + 1, count: () => rec.objs + 1, name: k => k === 0 ? 'Shoot this' : objectOf(rec['bad' + (k - 1)]).name, colour: k => k === 0 ? colourOf(rec.good).c : '#94a3b8',
-    title: k => k === 0 ? 'Picture for the target' : 'Picture instead of the ' + objectOf(rec['bad' + (k - 1)]).name.toLowerCase(), heading: 'Target and object pictures',
+    rec, wrap, into: [[gw, k => !k], [bw, k => k > 0]], max: OBJ_N.max + 1, count: () => rec.objs + 1, name: k => k === 0 ? 'Shoot this' : objectOf(rec['bad' + (k - 1)]).name, colour: k => k === 0 ? colourOf(rec.good).c : '#94a3b8',
+    title: k => k === 0 ? 'Picture for the target' : 'Picture instead of the ' + objectOf(rec['bad' + (k - 1)]).name.toLowerCase(),
     note: 'Tap one to give it a picture. The target\u2019s is round with a rim of its colour, the objects\u2019 are square with a dark frame.',
     lockMsg: 'Picture targets are a Premium feature. Get Premium to use them in your games.',
     tidy: tidyArchery, changed: () => { goods(); drawPrev(); save(); }

@@ -102,8 +102,8 @@ export function startStickers() {
 
   /* ---- Use Images (Premium): a picture on a sticker in place of its symbol (games/faces.js) */
   const faces = imageFaces({
-    rec, wrap, max: COUNT.max, count: () => rec.level.length, name, colour: () => '#ffffff',
-    title: k => 'Picture for sticker ' + (k + 1), heading: 'Sticker pictures',
+    rec, wrap, into: [[sg.nextSibling]], max: COUNT.max, count: () => rec.level.length, name, colour: () => '#ffffff',
+    title: k => 'Picture for sticker ' + (k + 1),
     note: 'Tap a sticker to put a picture on it. Stickers with the same picture can go in each other\u2019s places.',
     lockMsg: 'Picture stickers are a Premium feature. Get Premium to use them in your games.',
     tidy: tidyStickers, changed: () => { redraw(); save(); }

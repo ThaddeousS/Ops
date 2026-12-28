@@ -87,7 +87,7 @@ export function startNoteDrop() {
   /* ---- Use Images (Premium): a picture per lane (games/faces.js) */
   const faces = imageFaces({
     rec, wrap, max: LANES.max, count: () => rec.lanes, name: k => laneCol(rec, k).name, colour: k => laneCol(rec, k).c,
-    title: k => 'Picture for the ' + laneCol(rec, k).name.toLowerCase() + ' notes', heading: 'Note pictures',
+    title: k => 'Picture for the ' + laneCol(rec, k).name.toLowerCase() + ' notes',
     note: 'Tap a colour to give its notes a picture. It shows inside each note, rimmed in that colour.',
     lockMsg: 'Picture notes are a Premium feature. Get Premium to use them in your games.',
     tidy: tidyNoteDrop, changed: () => { swatches(); drawPrev(); save(); }

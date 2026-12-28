@@ -93,6 +93,18 @@ export function puzzleShell(o) {
     const { name, ...draft } = rec; saveDraft(draft);                               // the name belongs to the published copy
   };
   const sec = title => { const h = mk('h2', 'pxh', title); wrap.appendChild(h); return h; };
+  // every section collapses: each heading becomes a button, and what follows it (up to the next heading) its body.
+  // Only the first starts open; what comes before it (the title and the preview) always shows
+  const foldSecs = () => [...wrap.querySelectorAll(':scope > .pxh')].forEach((h, i) => {
+    const body = mk('div', 'pxfold'), b = pbtn('pxfoldb', '');
+    body.id = 'pxfold' + i; b.setAttribute('aria-controls', body.id);
+    while (h.nextSibling && !h.nextSibling.classList.contains('pxh')) body.appendChild(h.nextSibling);
+    b.append(...h.childNodes); b.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>');   // static trusted markup
+    h.appendChild(b); h.after(body);
+    const open = on => { body.hidden = !on; b.setAttribute('aria-expanded', String(on)); if (!on && body.querySelector('.pxmusic')) stopPreview(); };
+    b.addEventListener('click', () => open(body.hidden));
+    open(!i);
+  });
 
   /* ---- publishing: solve it once, then name it (same checks as the level creator: pubname.js) */
   const ask = mk('div', 'cwin cdlg'); ask.hidden = true;
@@ -136,6 +148,7 @@ export function puzzleShell(o) {
   };
 
   /* ---- background music: the same tracks as the platformers (games/sfx.js); a tap previews one, a second tap stops it */
+  let stopPreview = () => {};                                                    // the Music section closing stops its preview
   const musicSec = () => {
     sec('Music');
     if (!rec.music) rec.music = musicOf(rec);
@@ -160,10 +173,12 @@ export function puzzleShell(o) {
       btns.push([t.id, b]); row.appendChild(b);
     });
     wrap.append(row, note); mark();
+    stopPreview = () => { if (previewing) { previewing = null; stopMusic(PREVIEW); mark(); } };
   };
 
   const finish = () => {
     if (!o.noMusic) musicSec();                                                  // noMusic: Note Drop, whose notes are the music
+    foldSecs();
     const btns = mk('div', 'pxbtns'), test = pbtn('pxgo', 'Test play'), pubBtn = pbtn('pxgo main', 'Publish');
     btns.append(test, pubBtn); wrap.appendChild(btns);
     test.addEventListener('click', () => { verifying = false; openPlay(); });

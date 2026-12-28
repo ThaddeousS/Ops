@@ -73,8 +73,8 @@ export function startCopycat() {
 
   /* ---- Use Images (Premium): a picture per colour (games/faces.js) */
   const faces = imageFaces({
-    rec, wrap, max: PADS.max, count: () => rec.pads, name: k => COLOURS[k].name, colour: k => COLOURS[k].c,
-    title: k => 'Picture for the ' + COLOURS[k].name.toLowerCase() + ' pad', heading: 'Pad pictures',
+    rec, wrap, into: [[sw]], max: PADS.max, count: () => rec.pads, name: k => COLOURS[k].name, colour: k => COLOURS[k].c,
+    title: k => 'Picture for the ' + COLOURS[k].name.toLowerCase() + ' pad',
     note: 'Tap a colour to give its pad a picture. The picture sits inside a rim of its colour and glows in that colour when it lights up.',
     lockMsg: 'Picture pads are a Premium feature. Get Premium to use them in your games.',
     tidy: tidyCopycat, changed: () => { drawPrev(); save(); }

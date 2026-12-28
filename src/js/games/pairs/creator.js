@@ -69,7 +69,7 @@ export function startPairs() {
   /* ---- Use Images (Premium): a picture on a pair in place of its symbol (games/faces.js) */
   const faces = imageFaces({
     rec, wrap, max: PAIRS.max, count: () => rec.level.length, name: k => 'Pair ' + (k + 1), colour: () => '#ffd23f',
-    title: k => 'Picture for pair ' + (k + 1), heading: 'Card pictures',
+    title: k => 'Picture for pair ' + (k + 1),
     note: 'Tap a pair to put a picture on its cards. Two pairs given the same picture match each other.',
     lockMsg: 'Picture cards are a Premium feature. Get Premium to use them in your games.',
     tidy: tidyPairs, changed: () => { slots(); drawPrev(); save(); }

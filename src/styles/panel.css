@@ -6,6 +6,8 @@
 .cptabs{display:flex;gap:calc(6px*var(--pt));flex:0 0 auto;align-self:center;padding:calc(4px*var(--pt));border-radius:999px;background:rgba(255,255,255,.07)}
 .cptab{border:0;border-radius:999px;padding:calc(8px*var(--pt)) calc(18px*var(--pt));background:none;color:var(--mute);font:inherit;font-weight:800;font-size:calc(14px*var(--pt));cursor:pointer}
 .cptab.on{background:#ffd23f;color:#1b1500}
+.cptab.on::after{content:"";display:inline-block;width:.42em;height:.42em;margin-left:.6em;border:solid;border-width:0 2.5px 2.5px 0;transform:translateY(-.2em) rotate(45deg)}   /* tap again to collapse */
+.create.cpshut .cpbody{display:none}
 .cptab:focus-visible,.cpcard:focus-visible,.cpback:focus-visible,.cpcrumb:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
 .cpbody{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 2px calc(14px*var(--pt))}
 .cpcrumbs{display:flex;align-items:center;flex-wrap:wrap;gap:calc(4px*var(--pt));margin-top:calc(10px*var(--pt))}

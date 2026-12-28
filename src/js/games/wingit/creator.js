@@ -60,7 +60,7 @@ export function startWing() {
   /* ---- Use Images (Premium): pictures on the obstacles (games/faces.js) */
   const faces = imageFaces({
     rec, wrap, max: PICS, count: () => PICS, name: k => 'Obstacle ' + (k + 1), colour: () => texOf(rec.tex).c,
-    title: k => 'Picture for obstacle ' + (k + 1), heading: 'Obstacle pictures',
+    title: k => 'Picture for obstacle ' + (k + 1),
     note: 'Tap one to give it a picture. Obstacles take turns through the pictures you pick; the rim round the opening keeps the texture.',
     lockMsg: 'Picture obstacles are a Premium feature. Get Premium to use them in your games.',
     tidy: tidyWing, changed: () => { drawPrev(); save(); }

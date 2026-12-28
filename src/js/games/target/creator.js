@@ -99,8 +99,8 @@ export function startTarget() {
 
   /* ---- Use Images (Premium): a picture per kind (games/faces.js) */
   const faces = imageFaces({
-    rec, wrap, max: WRONG.max + 1, count: () => rec.bad + 1, name: k => k === 0 ? 'Target' : 'Wrong ' + k, colour: k => kindCol(rec, k).c,
-    title: k => k === 0 ? 'Picture for the target to tap' : 'Picture for wrong target ' + k, heading: 'Target pictures',
+    rec, wrap, into: [[gw, k => !k], [bw, k => k > 0]], max: WRONG.max + 1, count: () => rec.bad + 1, name: k => k === 0 ? 'Target' : 'Wrong ' + k, colour: k => kindCol(rec, k).c,
+    title: k => k === 0 ? 'Picture for the target to tap' : 'Picture for wrong target ' + k,
     note: 'Tap a target to give it a picture. It shows in a circle ringed in that target\u2019s colour.',
     lockMsg: 'Picture targets are a Premium feature. Get Premium to use them in your games.',
     tidy: tidyTarget, changed: () => { goods(); drawPrev(); save(); }

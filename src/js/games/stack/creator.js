@@ -51,6 +51,7 @@ export function startStack() {
   wrap.appendChild(mk('small', 'pxnote', RAMP_TEXT + ' This sets how fast it starts.'));   // the speed-up over time (ramp.js)
   choices('Starting size', '', WIDTHS, 'width', c => `<svg viewBox="0 0 48 24"><rect x="${24 - c.f * 30}" y="8" width="${c.f * 60}" height="9" rx="2"/></svg>`);
   choices('Block colours', 'stkpal', PALETTES, 'colors', c => '<svg viewBox="0 0 48 24">' + c.c.map((col, i) => `<rect x="${1 + i * 6.7}" y="${18 - i * 2.4}" width="5.6" height="${6 + i * 2.4}" rx="1.2" fill="${col}"/>`).join('') + '</svg>');
+  const palRow = wrap.lastChild;
 
   // how many colours the blocks rotate through (a slider like Match's), then a swatch of each in order
   const ch = sec('Colours in rotation '), cv = mk('b', null, String(rec.count)); ch.appendChild(cv);
@@ -64,8 +65,8 @@ export function startStack() {
 
   /* ---- Use Images (Premium): a picture per colour (games/faces.js) */
   const faces = imageFaces({
-    rec, wrap, max: COUNT.max, count: () => rec.count, name: k => 'Block ' + (k + 1), colour: k => blockColour(paletteOf(rec.colors), k, rec.count),
-    title: k => 'Picture for block ' + (k + 1), heading: 'Block pictures',
+    rec, wrap, into: [[palRow]], max: COUNT.max, count: () => rec.count, name: k => 'Block ' + (k + 1), colour: k => blockColour(paletteOf(rec.colors), k, rec.count),
+    title: k => 'Picture for block ' + (k + 1),
     note: 'Tap a block to give it a picture. The blocks take turns in this order as the tower grows; a block with a picture shows a strip of it.',
     lockMsg: 'Picture blocks are a Premium feature. Get Premium to use them in your games.',
     tidy: tidyStack, changed: () => { drawPrev(); save(); }

@@ -3,8 +3,10 @@
 // the whole Pictured gallery with this slot's searched picture first as "Your web picture"; No picture, Cancel.
 // The record keeps useImgs and img<k> (a gallery id or a web picture's id) with imgBy<k> (a web picture's credit),
 // plain fields so cleanRec keeps them and the server's pictureUsed finds them.
-// imageFaces({ rec, wrap, max, count(), name(k), colour(k), title(k), show(k) (optional: leave slot k out when false), note, lockMsg, tidy(rec), changed() }) adds the
-// checkbox and the slots to wrap and the menu to the page; returns { refresh() } (call it when count() changes).
+// imageFaces({ rec, wrap, max, count(), name(k), colour(k), title(k), show(k) (optional: leave slot k out when false), note, lockMsg, tidy(rec), changed(), into }) adds the
+// checkbox and the slots to the section whose look they change, and the menu to the page; returns { refresh() } (call it when count() changes).
+// into: [[el, only(k)], ...]: right after el, with just the slots only(k) allows (all without it); a creator with a section for the right
+// kind and one for the wrong kinds gives both, and their checkboxes move together. Without into: at the end of wrap, so in its last section.
 import { mk } from '../feed.js';
 import { toast } from '../home/helpers.js';
 import { hasPremium } from '../home/looks.js';
@@ -16,22 +18,25 @@ import { LOCK, searchRow, webCard } from './search.js';
 export function imageFaces(o) {
   const rec = o.rec;
   const locked = !hasPremium() && !rec.useImgs;                                  // a draft that already uses them keeps them
-  const opt = mk('label', 'mtuse' + (locked ? ' lock' : '')), cb = mk('input'), tag = mk('em', 'pxprem');
-  cb.type = 'checkbox'; cb.checked = rec.useImgs; tag.innerHTML = (locked ? LOCK : '') + 'Premium';   // static trusted markup
-  opt.append(cb, mk('span', null, 'Use Images'), tag);
-  const imgSec = mk('div', 'mtimgs'), sw = mk('div', 'mtslots');
-  imgSec.append(mk('h2', 'pxh', o.heading || 'Pictures'), mk('p', 'pxnote', o.note), sw);
-  const changed = () => { o.tidy(rec); slots(); o.changed(); };
-  const showImgs = () => { imgSec.hidden = !rec.useImgs; };
-  cb.addEventListener('click', e => {
-    if (locked) { e.preventDefault(); toast(o.lockMsg); return; }
-    rec.useImgs = cb.checked; showImgs(); changed();
+  const places = (o.into || [[o.wrap.lastChild]]).map(([after, only]) => {
+    const opt = mk('label', 'mtuse' + (locked ? ' lock' : '')), cb = mk('input'), tag = mk('em', 'pxprem');
+    cb.type = 'checkbox'; tag.innerHTML = (locked ? LOCK : '') + 'Premium';        // static trusted markup
+    opt.append(cb, mk('span', null, 'Use Images'), tag);
+    const imgSec = mk('div', 'mtimgs'), sw = mk('div', 'mtslots');
+    imgSec.append(mk('p', 'pxnote', o.note), sw);
+    cb.addEventListener('click', e => {
+      if (locked) { e.preventDefault(); toast(o.lockMsg); return; }
+      rec.useImgs = cb.checked; changed();
+    });
+    after.after(opt, imgSec);
+    return { opt, cb, imgSec, sw, only };
   });
-  o.wrap.append(opt, imgSec);
+  const changed = () => { o.tidy(rec); slots(); o.changed(); };
   const imgOf = k => rec.useImgs && rec['img' + k] ? rec['img' + k] : null;
-  const slots = () => {                                                          // one slot per face in use: empty (dashed) or its picture
+  const slots = () => places.forEach(({ opt, cb, imgSec, sw, only }) => {          // one slot per face in use: empty (dashed) or its picture
     sw.textContent = '';
     for (let k = 0; k < o.count(); k++) {
+      if (only && !only(k)) continue;
       if (o.show && !o.show(k)) continue;                                         // Brick Buster: only the colours on the wall
       const id = imgOf(k), b = pbtn('mtslot' + (id ? ' set' : '')), ic = mk('span', 'mtsic');
       ic.style.borderColor = o.colour(k);
@@ -40,7 +45,9 @@ export function imageFaces(o) {
       const kk = k; b.addEventListener('click', () => openMenu(kk));
       sw.appendChild(b);
     }
-  };
+    cb.checked = !!rec.useImgs; opt.hidden = !!only && !sw.firstChild;              // nothing of its kind: Shell Game without wrong objects
+    imgSec.hidden = !rec.useImgs || opt.hidden;
+  });
   // the pop-out picture menu
   const menu = mk('div', 'cwin cdlg mtmenu'); menu.hidden = true;
   const mcard = mk('div', 'cwcard'), mh = mk('h2'), mgrid = mk('div', 'mtmgrid'), mb = mk('div', 'cwbtns'), mnone = pbtn('cwb', 'No picture'), mclose = pbtn('cwb', 'Cancel');
@@ -76,6 +83,6 @@ export function imageFaces(o) {
   menu.addEventListener('click', e => { if (e.target === menu) menu.hidden = true; });
   menu.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); menu.hidden = true; } });
   createView.appendChild(menu);
-  slots(); showImgs();
+  slots();
   return { refresh: slots };
 }

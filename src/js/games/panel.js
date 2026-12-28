@@ -7,7 +7,8 @@
 //           > Interactables > Springs > direction | Balls > type             (platformers only)
 //           > Character > skin                                              (changes the player, adds nothing)
 // A new object lands in the middle of the level view above, selected, with the select tool on (addIt from toolbar.js),
-// and the panel stays where it is, so more of the same can be added. Premium options show the Premium badge,
+// and the panel stays where it is, so more of the same can be added. Tapping the open tab collapses the panel to its
+// tabs (.cpshut on the view), which leaves the level more room; tapping any tab opens it again. Premium options show the Premium badge,
 // and are locked for players without Premium (any paid plan has it).
 import { shared } from '../store/state.js';
 import { mk } from '../feed.js';
@@ -116,7 +117,7 @@ export function buildPanel(addIt) {
   });
 
   /* ---- drawing */
-  let tab = 'objects';
+  let tab = 'objects', shut = false;                                             // shut: collapsed to the tabs
   function render() {
     const m = tab === 'objects' ? stack[stack.length - 1] : tab === 'music' ? musicMenu() : bgMenu();
     crumbs.textContent = ''; crumbs.hidden = tab !== 'objects' || stack.length < 2;
@@ -133,13 +134,15 @@ export function buildPanel(addIt) {
     }
     head.textContent = m.head;
     grid.replaceChildren(...m.cards().map(card));
-    tabBtns.forEach(([id, b]) => { b.classList.toggle('on', id === tab); b.setAttribute('aria-selected', String(id === tab)); });
+    tabBtns.forEach(([id, b]) => { const on = id === tab && !shut; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(id === tab)); b.setAttribute('aria-expanded', String(on)); });
   }
   function go(m) { stack.push(m); render(); body.scrollTop = 0; }
   const setTab = id => {
-    const a = api();
-    if (a) a.previewMusic(id === 'music' && a.music() !== 'none' && shown());   // the music tab previews the level's track
+    const a = api(), was = shut;
+    shut = id === tab && !shut;                                                  // the open tab: collapse
+    if (a) a.previewMusic(!shut && id === 'music' && a.music() !== 'none' && shown());   // the music tab previews the level's track
     tab = id; render(); body.scrollTop = 0;
+    if (shut !== was) { el.parentElement.classList.toggle('cpshut', shut); if (shared.fitEdit) shared.fitEdit(); }   // the level takes the room, or gives it back
   };
   const shown = () => shared.editState && shared.editState.on;
   const tabBtns = [['objects', 'Objects'], ['music', 'Music'], ...(maze ? [] : [['bg', 'Background']])].map(([id, label]) => {
@@ -149,6 +152,6 @@ export function buildPanel(addIt) {
   });
   stack = [root()]; render();
   // called by toolbar.js when Create mode turns on or off: the music preview follows the tab; the cards follow the level
-  el.sync = () => { const a = api(); if (a) a.previewMusic(tab === 'music' && shown() && a.music() !== 'none'); if (shown()) render(); };
+  el.sync = () => { const a = api(); if (a) a.previewMusic(!shut && tab === 'music' && shown() && a.music() !== 'none'); if (shown()) render(); };
   return el;
 }

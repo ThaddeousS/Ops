@@ -92,8 +92,8 @@ export function startFruitDrop() {
 
   /* ---- Use Images (Premium): a picture in place of each fruit (games/faces.js) */
   const faces = imageFaces({
-    rec, wrap, max: BADS.max + 1, count: () => rec.bads + 1, name: k => k ? kindOf(rec, k).name : 'Catch this', colour: k => kindOf(rec, k).c,
-    title: k => k ? 'Picture instead of the ' + kindOf(rec, k).name.toLowerCase() : 'Picture for the fruit to catch', heading: 'Fruit pictures',
+    rec, wrap, into: [[gw, k => !k], [bw, k => k > 0]], max: BADS.max + 1, count: () => rec.bads + 1, name: k => k ? kindOf(rec, k).name : 'Catch this', colour: k => kindOf(rec, k).c,
+    title: k => k ? 'Picture instead of the ' + kindOf(rec, k).name.toLowerCase() : 'Picture for the fruit to catch',
     note: 'Tap one to give it a picture. It falls from the trees in place of the fruit, in a ring of the fruit\u2019s colour.',
     lockMsg: 'Picture fruit is a Premium feature. Get Premium to use it in your games.',
     tidy: tidyFruit, changed: () => { goods(); bads(); drawPrev(); save(); }

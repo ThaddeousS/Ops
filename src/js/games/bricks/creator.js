@@ -124,8 +124,8 @@ export function startBricks() {
 
   /* ---- Use Images (Premium): a picture for each colour on the wall (games/faces.js) */
   const faces = imageFaces({
-    rec, wrap, max: COL_IDS.length, count: () => COL_IDS.length, show: k => usesCol(rec, k), name: k => colourOf(COL_IDS[k]).name, colour: k => colourOf(COL_IDS[k]).c,
-    title: k => 'Picture for the ' + colourOf(COL_IDS[k]).name.toLowerCase() + ' bricks', heading: 'Brick pictures',
+    rec, wrap, into: [[cw]], max: COL_IDS.length, count: () => COL_IDS.length, show: k => usesCol(rec, k), name: k => colourOf(COL_IDS[k]).name, colour: k => colourOf(COL_IDS[k]).c,
+    title: k => 'Picture for the ' + colourOf(COL_IDS[k]).name.toLowerCase() + ' bricks',
     note: 'Tap a colour to give its bricks a picture. The picture is spread over all the bricks of that colour, so a wall of one colour makes one big picture to smash.',
     lockMsg: 'Picture bricks are a Premium feature. Get Premium to use them in your games.',
     tidy: tidyBricks, changed: () => { cols(); drawPrev(); save(); }

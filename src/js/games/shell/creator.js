@@ -56,6 +56,7 @@ export function startShellGame() {
   });
   sec('Its texture');
   const texs = grid(TEXTURES, (x, b, ic) => { ic.innerHTML = objectIcon(rec.good, x.id); b.addEventListener('click', () => { rec.tex = x.id; changed(); }); return x.id === rec.tex; });
+  const tw = wrap.lastChild;
 
   const wrongs = slider('Wrong objects', 'wrong', 0, rec.cups - 1, 'Number of wrong objects', () => { bads(); faces.refresh(); drawPrev(); });
   const note = mk('small', 'pxnote'), bw = mk('div', 'tgbads fdbads'); wrap.append(note, bw);
@@ -77,8 +78,8 @@ export function startShellGame() {
 
   /* ---- Use Images (Premium): a picture on each object (games/faces.js) */
   const faces = imageFaces({
-    rec, wrap, max: WRONGS + 1, count: () => rec.wrong + 1, name: k => k ? kindOf(rec, k).name : 'Follow this', colour: k => kindTex(rec, k).c,
-    title: k => k ? 'Picture on the ' + kindOf(rec, k).name.toLowerCase() : 'Picture on the object to follow', heading: 'Object pictures',
+    rec, wrap, into: [[tw, k => !k], [bw, k => k > 0]], max: WRONGS + 1, count: () => rec.wrong + 1, name: k => k ? kindOf(rec, k).name : 'Follow this', colour: k => kindTex(rec, k).c,
+    title: k => k ? 'Picture on the ' + kindOf(rec, k).name.toLowerCase() : 'Picture on the object to follow',
     note: 'Tap one to give it a picture. It fills the object\u2019s shape in place of its texture.',
     lockMsg: 'Picture objects are a Premium feature. Get Premium to use them in your games.',
     tidy: tidyShell, changed: () => { goods(); bads(); drawPrev(); save(); }

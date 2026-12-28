@@ -110,8 +110,8 @@ export function startBalloon() {
 
   /* ---- Use Images (Premium): a picture per balloon colour (games/faces.js) */
   const faces = imageFaces({
-    rec, wrap, max: COLOR_N.max, count: () => rec.colors, name: k => k === 0 ? 'Pop this' : 'Wrong ' + k, colour: k => kindCol(rec, k).c,
-    title: k => k === 0 ? 'Picture for the balloon to pop' : 'Picture for wrong balloon ' + k, heading: 'Balloon pictures',
+    rec, wrap, into: [[gw, k => !k], [bw, k => k > 0]], max: COLOR_N.max, count: () => rec.colors, name: k => k === 0 ? 'Pop this' : 'Wrong ' + k, colour: k => kindCol(rec, k).c,
+    title: k => k === 0 ? 'Picture for the balloon to pop' : 'Picture for wrong balloon ' + k,
     note: 'Tap a balloon to give it a picture. It shows inside the balloon, rimmed in that balloon\u2019s colour.',
     lockMsg: 'Picture balloons are a Premium feature. Get Premium to use them in your games.',
     tidy: tidyBalloon, changed: () => { goods(); drawPrev(); save(); }

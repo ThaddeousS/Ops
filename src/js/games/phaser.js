@@ -30,7 +30,7 @@ export function loadPhaser(onPart) {
 }
 export function stopCreate() {
   if (pgame) { pgame.destroy(true); pgame = null; }
-  createView.classList.remove('playonly', 'verifying', 'mazeview', 'fitpub', 'cedit'); shared.fitEdit = null; document.body.classList.remove('verifying'); shared.verifyDone = null;
+  createView.classList.remove('playonly', 'verifying', 'mazeview', 'fitpub', 'cedit', 'cpshut'); shared.fitEdit = null; document.body.classList.remove('verifying'); shared.verifyDone = null;
   shared.pscene = null; shared.winEl = null; shared.cobjEl = null; shared.cobjDel = null; shared.scoreEl = null; shared.cmenuEl = null; shared.csubEl = null; shared.cmatEl = null; shared.cobjProp = null; shared.cpropEl = null;
   createView.textContent = '';
 }
