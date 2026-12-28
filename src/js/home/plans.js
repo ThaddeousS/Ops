@@ -29,7 +29,9 @@ const BUYING = 'mgs:buying';
 const buying = v => { try { if (v === undefined) return sessionStorage.getItem(BUYING); if (v) sessionStorage.setItem(BUYING, v); else sessionStorage.removeItem(BUYING); } catch (e) {} return null; };
 const gives = p => [many(p.recordings, 'recorded run'), 'Recordings up to ' + length(p.seconds), many(p.games, 'published game'),
   ...(p.id === 'free' ? [] : ['Premium materials, objects and enemies for your levels', 'Premium profile looks, profile picture and puzzle pictures'])];
-const listOf = p => { const l = mk('ul'); gives(p).forEach(t => l.appendChild(mk('li', null, t))); return l; };
+// the same on a plan's card, short: everything from the plan before it (prev), then only what's different
+const adds = (p, prev, once) => prev ? ['Everything from ' + prev.name, ...(once ? ['Pay once, no monthly payments'] : gives(p).filter(t => !gives(prev).includes(t)))] : gives(p);
+const listOf = lines => { const l = mk('ul'); lines.forEach(t => l.appendChild(mk('li', null, t))); return l; };
 
 function congrats(offer, plan, test) {
   const back = mk('div', 'lkdlg'), card = mk('div', 'cwcard pcongrats'), btns = mk('div', 'cwbtns'), ic = mk('div', 'pcic');
@@ -42,7 +44,7 @@ function congrats(offer, plan, test) {
   back.addEventListener('click', e => { if (e.target === back) close(); });
   addEventListener('keydown', key, true); addEventListener('hashchange', close);
   btns.append(make, done);
-  card.append(ic, mk('h2', null, 'Congratulations!'), mk('p', null, offer.interval ? 'You\u2019re on ' + plan.name + ' now. Here\u2019s what you get:' : 'You have ' + offer.name + '. Here\u2019s what you get:'), listOf(plan));
+  card.append(ic, mk('h2', null, 'Congratulations!'), mk('p', null, offer.interval ? 'You\u2019re on ' + plan.name + ' now. Here\u2019s what you get:' : 'You have ' + offer.name + '. Here\u2019s what you get:'), listOf(gives(plan)));
   if (test) card.appendChild(mk('p', 'ptest', 'Test mode: no money was taken.'));
   card.appendChild(btns); back.appendChild(card); document.body.appendChild(back); make.focus(); celebrate(back);
 }
@@ -107,7 +109,7 @@ function draw({ plans, offers, open, test }, bill, sub, body) {
     const c = mk('div', 'plan'), current = offer ? mine === plan.id && !!bill && (offer.interval ? !!s && !bill.lifetime : bill.lifetime) : mine === 'free';
     c.setAttribute('role', 'radio');
     const cost = mk('div', 'pcost'); cost.append(mk('b', null, price), mk('span', null, per));
-    c.append(mk('i', 'pdot'), mk('h2', null, title), cost, listOf(plan));
+    c.append(mk('i', 'pdot'), mk('h2', null, title), cost, listOf(offer && !offer.interval ? adds(plan, plan, true) : adds(plan, plans[plans.indexOf(plan) - 1])));   // for life: the same plan, paid once
     if (current) c.appendChild(mk('div', 'pnow', 'Your plan'));
     const o = { c, offer, current, price: price + ' ' + per }; opts.push(o); body.appendChild(c);
     c.addEventListener('click', () => pick(o));
