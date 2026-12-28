@@ -9,7 +9,7 @@
     "build:dev": "webpack --mode development",
     "build:server": "webpack --mode production --config-name server",
     "watch": "webpack --mode development --watch",
-    "start": "webpack --mode production --config-name server && npm --prefix server start",
+    "start": "node scripts/start.js",
     "server": "npm --prefix server start",
     "server:dev": "npm --prefix server run dev",
     "server:test": "npm --prefix server test",

@@ -44,7 +44,8 @@ The build fails if `dist/index.html` contains any non-ASCII character. Write cha
 
 | Command | What it does |
 |---|---|
-| `npm start` | Builds the page, then starts the server. App and API are at http://localhost:3000. |
+| `npm start` | Starts the server with the page as it was last built. App and API are at http://localhost:3000. |
+| `npm start -- --build_server` | Builds the server's page (`dist-server/`) first, then starts the server. Use it the first time and after changing anything in `src/`. |
 | `npm run server` | Starts the server without rebuilding the page. |
 | `npm run server:dev` | Starts the server and restarts it whenever a file in `server/` changes. |
 
@@ -100,7 +101,7 @@ HOST=127.0.0.1 npm run server
 
 ### In a browser on this PC
 
-1. Run `npm start` and open http://localhost:3000.
+1. Run `npm start -- --build_server` and open http://localhost:3000.
 2. Sign up for an account in the app (Profile, then Sign up).
 3. Optionally run `npm run server:seed -- --with <your username>` to get friends, friend requests and full leaderboards.
 
@@ -141,7 +142,7 @@ Open a new terminal afterwards so `cloudflared` is on the PATH. Other systems: s
 
 ### Quick tunnel: free, no account, no password
 
-1. Start the app: `npm start`.
+1. Start the app: `npm start -- --build_server`.
 2. In a second terminal:
 
    ```

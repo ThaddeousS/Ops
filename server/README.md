@@ -8,7 +8,8 @@ Requires Node 22.13 or later. It uses the built-in `node:sqlite`, so there is no
 
 From the repo root: `npm install` (also installs the server's packages), then:
 
-- `npm start`: builds the page and starts the server at http://localhost:3000
+- `npm start`: starts the server at http://localhost:3000 with the page as it was last built
+- `npm start -- --build_server`: builds the page (`dist-server/`) first, then starts the server; use it after changing anything in `src/`
 - `npm run server`: starts the server only (run `npm run build:server` first if `dist-server/` is stale or missing)
 - `npm run server:dev`: starts the server and restarts it when its code changes
 - `npm run server:test`: runs the API tests
