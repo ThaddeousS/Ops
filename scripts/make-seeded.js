@@ -2,7 +2,7 @@
 // Sling Shot and Copy Cat) with random settings, credited to the sample players. Writes src/js/games/seeded.json, which the app turns into feed
 // games (published.js, syncPubGames) and the server's seed script uses for fake leaderboard scores and sample runs.
 //
-//   npm run seeded                 (the same 78 every time: the random numbers come from fixed seeds; of the first 34, 3 per kind are kept)
+//   npm run seeded                 (the same 81 every time: the random numbers come from fixed seeds; of the first 34, 3 per kind are kept)
 //
 // The Sling Shot games (seed26 on) and the Copy Cat games (seed31 on) were added later. They're made after the first 25 are shuffled, so those kept their
 // names, ids and leaderboards.
@@ -316,6 +316,17 @@ function wings(start) {
     return { ...r, id, by: makersF[k], updated: Date.UTC(2026, 11, 29, 8) + k * 3600e3, level: [], player: {}, music: trackFor(id) };
   });
 }
+// Shell Games (src/js/games/shell/logic.js), added 2026-12-28 after Wing It, the same way: easy to hard, the second with
+// a gallery picture on the object to follow and on a wrong one.
+function shells(start) {
+  const makersG = lshuffle(MAKERS);
+  return [['Star Shuffle', 'star', 'gold', 3, 0, 'slow', 3], ['Picture Switch', 'ball', 'marble', 4, 2, 'normal', 4], ['Sleight of Hand', 'gem', 'ice', 6, 4, 'fast', 5]].map(([name, good, tex, cups, wrong, speed, rounds], k) => {
+    const id = 'seed' + String(start + k + 1).padStart(2, '0'), r = { mode: 'shell', name, cups, wrong, rounds, speed, good, tex, useImgs: k === 1 };
+    lshuffle(['ball', 'block', 'star', 'heart', 'gem', 'pyramid', 'moon', 'drop'].filter(o => o !== good)).slice(0, 6).forEach((o, j) => { r['bad' + j] = o; });
+    if (r.useImgs) { const ps = lshuffle(PICS); r.img0 = ps[0]; r.img1 = ps[1]; }
+    return { ...r, id, by: makersG[k], updated: Date.UTC(2026, 11, 29, 11) + k * 3600e3, level: [], player: {}, music: trackFor(id) };
+  });
+}
 function levels(start) {
   const list = [];
   VARIANTS.forEach(v => { for (let k = 0; k < PER_KIND; k++) list.push(v === 'maze' ? maze() : platformer(v)); });
@@ -360,6 +371,7 @@ out.push(...pairs(all.length + VARIANTS.length * PER_KIND + PER_KIND * 6));
 out.push(...stickers(all.length + VARIANTS.length * PER_KIND + PER_KIND * 7));
 out.push(...fruitDrops(all.length + VARIANTS.length * PER_KIND + PER_KIND * 8));
 out.push(...wings(all.length + VARIANTS.length * PER_KIND + PER_KIND * 9));
+out.push(...shells(all.length + VARIANTS.length * PER_KIND + PER_KIND * 10));
 fs.writeFileSync(OUT, JSON.stringify(out, null, 1) + '\n');
 console.log(out.length + ' games written to ' + path.relative(ROOT, OUT));
 out.forEach(r => console.log('  ' + r.id + '  ' + (r.mode + (r.scroll === 'auto' ? '-auto' : '')).padEnd(12) + r.name.padEnd(18) + 'by ' + r.by.padEnd(10) + r.music.padEnd(11) + (r.useImgs ? '  (pictures)' : '')));

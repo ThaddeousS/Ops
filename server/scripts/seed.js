@@ -90,6 +90,7 @@ function gameBoard(r) {
     const n = r.count * (2 * (.98 - (r.count - 5) * .004 - (2700 - ({ slow: 2700, normal: 2100, fast: 1600, crazy: 1200 }[r.speed] || 2100)) / 1500 * .12) - 1);
     return [r.name + '|score', false, Math.min(r.count, Math.round(n * 1.02)) * 10, Math.round(n * .4) * 10, 10];
   }
+  if (r.mode === 'shell') return [r.name + '|score', false, r.rounds * 190, Math.max(1, r.rounds - 1) * 150];   // points: 100 a right guess plus up to 100 for speed (src/js/games/shell/logic.js)
   if (r.mode === 'wingit') {   // points, in tens; the same sum as goodScore in src/js/games/wingit/logic.js
     const n = 34 * Math.pow(230 / ({ slow: 180, normal: 230, fast: 290, crazy: 360 }[r.speed] || 230), .8) * Math.pow(({ close: 330, medium: 440, far: 570 }[r.dist] || 440) / 440, .7);
     return [r.name + '|score', false, Math.round(n * 1.1) * 10, Math.max(1, Math.round(n * .15)) * 10, 10];

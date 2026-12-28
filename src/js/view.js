@@ -13,6 +13,7 @@ import { startPictured, stopPictured } from './games/pictured/creator.js';
 import { startMatch, stopMatch } from './games/match/creator.js';
 import { startPairs, stopPairs } from './games/pairs/creator.js';
 import { startStickers, stopStickers } from './games/stickers/creator.js';
+import { startShellGame, stopShellGame } from './games/shell/creator.js';
 import { startStack, stopStack } from './games/stack/creator.js';
 import { startTarget, stopTarget } from './games/target/creator.js';
 import { startArchery, stopArchery } from './games/archery/creator.js';
@@ -26,7 +27,7 @@ import { startSling, stopSling } from './games/sling/creator.js';
 import { startParking, stopParking } from './games/parking/creator.js';
 import { startCopycat, stopCopycat } from './games/copycat/creator.js';
 // the puzzle kinds with their own creator view (a record's mode is its view)
-export const PUZ_VIEWS = ['pictured', 'match', 'stack', 'target', 'sling', 'copycat', 'balloon', 'notedrop', 'dropcatch', 'parking', 'archery', 'bricks', 'pairs', 'stickers', 'fruitdrop', 'wingit'];   // creators with their own view, named like the record's mode
+export const PUZ_VIEWS = ['pictured', 'match', 'stack', 'target', 'sling', 'copycat', 'balloon', 'notedrop', 'dropcatch', 'parking', 'archery', 'bricks', 'pairs', 'stickers', 'fruitdrop', 'wingit', 'shell'];   // creators with their own view, named like the record's mode
 import { startCreate, stopCreate } from './games/phaser.js';
 import { closeRuns, openRuns, runsEl } from './runs.js';
 
@@ -60,6 +61,7 @@ export function show(v, def, silent, draftId, pubId, blank, scroll) {
   if (shared.view === 'match' && v !== 'match') stopMatch();
   if (shared.view === 'pairs' && v !== 'pairs') stopPairs();
   if (shared.view === 'stickers' && v !== 'stickers') stopStickers();
+  if (shared.view === 'shell' && v !== 'shell') stopShellGame();
   if (shared.view === 'stack' && v !== 'stack') stopStack();
   if (shared.view === 'target' && v !== 'target') stopTarget();
   if (shared.view === 'archery' && v !== 'archery') stopArchery();
@@ -87,7 +89,7 @@ export function show(v, def, silent, draftId, pubId, blank, scroll) {
   feed.classList.toggle('hidden', !f); home.classList.toggle('hidden', !h);
   createView.classList.toggle('hidden', !c); createView.classList.toggle('picker', pk);
   if (f) loadShared(120000);                                                    // the shared feed, if it's over 2 minutes old: new games come in later batches
-  if (f) buildFeed(def); else if (rv) openRuns(); else if (pl) startCreate(); else if (px) (v === 'match' ? startMatch : v === 'pairs' ? startPairs : v === 'stickers' ? startStickers : v === 'stack' ? startStack : v === 'target' ? startTarget : v === 'sling' ? startSling : v === 'parking' ? startParking : v === 'copycat' ? startCopycat : v === 'archery' ? startArchery : v === 'bricks' ? startBricks : v === 'fruitdrop' ? startFruitDrop : v === 'wingit' ? startWing : v === 'balloon' ? startBalloon : v === 'notedrop' ? startNoteDrop : v === 'dropcatch' ? startDropCatch : startPictured)(); else if (v === 'direction') renderDirections(); else if (v === 'puzzle') renderPuzzles(); else if (v === 'memory') renderMemories(); else if (v === 'reflex') renderReflexes(); else if (v === 'template') renderTemplates(def); else if (v === 'setup') renderSetup(def); else if (pk) renderPicker(); else if (pr) { renderPlayer(def); home.scrollTop = 0; } else if (pn) { renderPlans(def); home.scrollTop = 0; } else if (ep) { renderEditProfile(); home.scrollTop = 0; } else { renderHome(); home.scrollTop = 0; }
+  if (f) buildFeed(def); else if (rv) openRuns(); else if (pl) startCreate(); else if (px) (v === 'match' ? startMatch : v === 'pairs' ? startPairs : v === 'stickers' ? startStickers : v === 'shell' ? startShellGame : v === 'stack' ? startStack : v === 'target' ? startTarget : v === 'sling' ? startSling : v === 'parking' ? startParking : v === 'copycat' ? startCopycat : v === 'archery' ? startArchery : v === 'bricks' ? startBricks : v === 'fruitdrop' ? startFruitDrop : v === 'wingit' ? startWing : v === 'balloon' ? startBalloon : v === 'notedrop' ? startNoteDrop : v === 'dropcatch' ? startDropCatch : startPictured)(); else if (v === 'direction') renderDirections(); else if (v === 'puzzle') renderPuzzles(); else if (v === 'memory') renderMemories(); else if (v === 'reflex') renderReflexes(); else if (v === 'template') renderTemplates(def); else if (v === 'setup') renderSetup(def); else if (pk) renderPicker(); else if (pr) { renderPlayer(def); home.scrollTop = 0; } else if (pn) { renderPlans(def); home.scrollTop = 0; } else if (ep) { renderEditProfile(); home.scrollTop = 0; } else { renderHome(); home.scrollTop = 0; }
   if (pk && v !== 'create') {                                                    // a back arrow on every picker screen, to the screen before
     const to = v === 'template' && def !== 'maze' || v === 'setup' ? 'direction' : v === 'template' ? 'puzzle' : 'create';
     const bb = mk('button', 'homebtn pkback'); bb.type = 'button'; bb.setAttribute('aria-label', 'Back');

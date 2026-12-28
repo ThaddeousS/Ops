@@ -1,0 +1,4 @@
+/* Shell Game creator (shell/creator.js): the object buttons and wrong object rows are the Target creator's, with Arrow Alley's picture buttons */
+.shview .pxprev,.shview .pxplay{background:#1f4f4a}
+.shview .pxbar{background:#2b1545}
+.shview .fdbads[hidden]{display:none}

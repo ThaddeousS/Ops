@@ -6,6 +6,7 @@ import { matSrc } from './games/materials.js';
 import { picturedSvg } from './games/pictured/engine.js';
 import { pairsSvg } from './games/pairs/engine.js';
 import { stickersSvg } from './games/stickers/engine.js';
+import { shellSvg } from './games/shell/engine.js';
 import { matchSvg } from './games/match/engine.js';
 import { stackSvg as stackThumb } from './games/stack/engine.js';
 import { targetSvg as targetThumb } from './games/target/engine.js';
@@ -75,6 +76,7 @@ const MEMORIES = [
   { id: 'pairs', name: 'Pairs', desc: 'Turn over the cards, remember where they are and find every pair.', svg: () => pairsSvg(pairsOf('fox', 'star', 'frog', 'rocket', 'cupcake', 'gem'), 'pk') },
   { id: 'stickers', name: 'Sticker Spot', desc: 'Look at the stickers for 5 seconds, then put each one back where it was.',
     svg: () => stickersSvg({ pic: 'park', level: [['fox', .3, .74], ['sun', .8, .16], ['rocket', .47, .22], ['cupcake', .72, .72]].map(([s, x, y]) => ({ kind: 'sticker', s, x, y })) }, 'pk') },
+  { id: 'shell', name: 'Shell Game', desc: 'Watch the cups shuffle, then pick the one hiding the right object.', svg: () => shellSvg({ good: 'star' }, 'pk') },
   { id: 'copycat', name: 'Copy Cat', desc: 'Watch the colours light up, then tap them back in the same order.',
     svg: () => copycatSvg({}, 'pk') },
   { id: 'pictured', name: 'Pictured', desc: 'Break a picture apart and put it back together.',

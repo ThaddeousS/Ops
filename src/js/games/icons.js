@@ -22,6 +22,7 @@ import { cardSvg, tidyPairs } from './pairs/engine.js';
 import { basketSvg, fruitIcon, kindImg as fdImg, tidyFruit } from './fruitdrop/engine.js';
 import { birdIcon, texIcon, tidyWing, usedImgs as wiImgs } from './wingit/engine.js';
 import { stickerSvg, tidyStickers } from './stickers/engine.js';
+import { cupIcon, tidyShell } from './shell/engine.js';
 import { copycatSvg } from './copycat/engine.js';
 import { matOf as slMat, tidySling } from './sling/engine.js';
 import { SLING_ART } from './sling/sling-data.js';
@@ -98,6 +99,7 @@ const ICONS = {
     const r = tidyWing(copy(rec));
     return put(texIcon(r.tex, wiImgs(r)[0] || null), 9, 0, 40, 40) + put(birdIcon(r.bird), -1, 7, 27, 27, -10);
   },
+  shell(rec, id) { return cupIcon(tidyShell(copy(rec)), id + 's'); },              // a tipped cup and the object to follow
   stickers(rec, id) {                                                            // its first two stickers
     const r = tidyStickers(copy(rec));
     return put(stickerSvg(r, 1, id + 'b'), 15, 1, 24, 24, 12) + put(stickerSvg(r, 0, id + 'a'), 1, 12, 27, 27, -10);
