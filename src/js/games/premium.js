@@ -11,12 +11,12 @@ const thing = o => o.kind === 'enemy' ? (ENEMY_SKINS[o.type || 'walk'] || [])[o.
   : o.kind === 'collectable' ? COLLECTS.find(c => c.key === o.ctype) : o.kind === 'ball' ? BALLS.find(b => b.key === o.btype)
     : MATS[o.kind] ? MATS.triangle.find(m => m.tex === o.tex) : null;
 
-// labels of the premium things a record uses: a level's materials and objects, a Pictured puzzle's picture, a Pairs game's card back, Use Images
+// labels of the premium things a record uses: a level's materials and objects, a Pictured puzzle's picture, a Sticker Spot background, a Pairs game's card back, Use Images
 export function premiumIn(rec) {
   if (!rec) return [];
   const out = (rec.level || []).map(o => { const k = thing(o); return k && k.premium ? k.label + (o.kind === 'enemy' ? ' enemy' : '') : null; });
-  if (rec.mode === 'pictured') { const p = PICTURES.find(x => x.id === rec.pic); out.push(isWebPic(rec.pic) ? 'Web picture' : p && p.premium ? p.name + ' picture' : null); }
-  else if (rec.useImgs === true && Object.keys(rec).some(k => /^img\d+$/.test(k) && rec[k])) out.push('Use Images');
+  if (rec.mode === 'pictured' || rec.mode === 'stickers') { const p = PICTURES.find(x => x.id === rec.pic); out.push(isWebPic(rec.pic) ? 'Web picture' : p && p.premium ? p.name + ' picture' : null); }
+  if (rec.mode !== 'pictured' && rec.useImgs === true && Object.keys(rec).some(k => /^img\d+$/.test(k) && rec[k])) out.push('Use Images');
   if (rec.mode === 'pairs') { const b = BACKS.find(x => x.id === rec.back); if (b && b.premium) out.push(b.name + ' card back'); }
   return [...new Set(out.filter(Boolean))];
 }

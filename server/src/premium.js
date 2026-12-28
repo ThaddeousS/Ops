@@ -1,5 +1,5 @@
 // Premium things in a creation that only players on a paid plan may publish: a platformer or maze level's materials,
-// oil, collectables, balls and enemy skins; a Pictured puzzle's premium gallery picture or searched web picture; a Pairs game's premium card back; and
+// oil, collectables, balls and enemy skins; a premium gallery picture or searched web picture as a Pictured puzzle's picture or a Sticker Spot background; a Pairs game's premium card back; and
 // Use Images in the other puzzle and reflex games. The creators' side is src/js/games/premium.js, with the lists in
 // games/data.js, pictured/pictures-data.js and pairs/logic.js (premium: true): keep them in step (server/test/billing.test.js compares them).
 const TEX = { gold: 'Gold', lava: 'Lava', marble: 'Marble', neon: 'Neon' };
@@ -23,10 +23,11 @@ function premiumIn(rec) {
     else if (o.kind === 'ball') add('ball:' + o.btype, has(BALL, o.btype));
     else if (o.kind === 'enemy') { const type = o.type || 'walk', l = has(ENEMY, type), n = l && has(l, o.skin); add('enemy:' + type + ':' + o.skin, n && n + ' enemy'); }
   }
-  if (rec && rec.mode === 'pictured') {
+  if (rec && (rec.mode === 'pictured' || rec.mode === 'stickers')) {
     const label = has(PICTURE, rec.pic);
     if (WEB_PIC.test(rec.pic)) add('pic:' + rec.pic, 'Web picture'); else add('pic:' + rec.pic, label && label + ' picture');
-  } else if (rec && rec.useImgs === true && Object.keys(rec).some((k) => /^img\d+$/.test(k) && rec[k])) add('images', 'Use Images');   // one key: a game that has them may swap its pictures
+  }
+  if (rec && rec.mode !== 'pictured' && rec.useImgs === true && Object.keys(rec).some((k) => /^img\d+$/.test(k) && rec[k])) add('images', 'Use Images');   // one key: a game that has them may swap its pictures
   if (rec && rec.mode === 'pairs') { const label = has(CARD_BACK, rec.back); add('back:' + rec.back, label && label + ' card back'); }
   return out;
 }

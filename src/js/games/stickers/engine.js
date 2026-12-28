@@ -62,7 +62,7 @@ const IN_MS = 350, OUT_MS = 650, TRAY_MS = 500, STEP_MS = 420, END_MS = 1500;
 const loaded = {};
 const load = src => loaded[src] || (loaded[src] = new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; }));
 // Plays rec in parent (which it fills). opts: top (px kept clear for the feed's score bar), onLook() when the stickers
-// show, onStart() when they can be dragged, onPlaced(n, total), onScore(points) as they're counted,
+// show, onStart() when they can be dragged, onPlaced(n, total), onCount() once Done is tapped, onScore(points) as they're counted,
 // onOver(points, spotOn), onFail(text) (the background can't be loaded: the run never starts). Returns { stop }.
 export function playStickers(parent, recIn, opts = {}) {
   const rec = tidyStickers({ ...recIn }), n = rec.level.length;
@@ -94,12 +94,16 @@ export function playStickers(parent, recIn, opts = {}) {
     const top = Math.max(0, opts.top || 0) + 8, pad = Math.max(8, Math.min(w, h) * .02), mid = pad * 1.2, aw = w - pad * 2, ah = h - top - pad * 2;
     const most = Math.min(aw, 1100, ah * .82 / ASPECT); let bw, s, t, th;
     for (let f = 1; ; f -= .04) {                                                 // the largest picture that leaves the tray room for the stickers at full size
-      bw = most * f; s = bw * SIZE; th = ah - bw * ASPECT - mid; t = layOut(n, Math.min(aw, Math.max(bw, 560)) - pad, th - pad, 1, s * 1.12);
+      bw = most * f; s = bw * SIZE; th = ah - bw * ASPECT - mid;
+      for (let rows = 1; rows <= n; rows++) {                                     // as few rows as hold them
+        const room = Math.min(th - pad, rows * s * 1.12); t = layOut(n, Math.min(aw, Math.max(bw, 560)) - pad, room, 1, s * 1.12); t.room = room;
+        if (t.ch >= s * 1.08 || room >= th - pad) break;
+      }
       if (t.ch >= s * 1.08 || f < .74) break;                                     // no room: they lie smaller on the tray
     }
     const ys = t.at.map(p => p[1]), used = Math.min(th, Math.max(...ys) - Math.min(...ys) + t.ch + pad), y0 = top + pad + (th - used) * .35, bh = bw * ASPECT, tw = Math.min(aw, Math.max(bw, 560));
     L = { s, x: (w - bw) / 2, y: y0, w: bw, h: bh, tray: { x: (w - tw) / 2, y: y0 + bh + mid, w: tw, h: used, k: Math.min(1, t.ch / (s * 1.08)) } };
-    L.slots = t.at.map(([x, y]) => [L.tray.x + pad / 2 + x, L.tray.y + used / 2 + y - (th - pad) / 2]);
+    L.slots = t.at.map(([x, y]) => [L.tray.x + pad / 2 + x, L.tray.y + used / 2 + y - t.room / 2]);
     done.style.left = w / 2 + 'px'; done.style.top = L.tray.y + used / 2 + 'px';
     back = sprites = null; items.forEach(o => { [o.cx, o.cy, o.sc] = goal(o); });
     return true;
@@ -161,7 +165,7 @@ export function playStickers(parent, recIn, opts = {}) {
     }
     order.forEach(o => { const up = drag && drag.o === o; put(o.k, o.cx, o.cy, o.sc * (up ? 1.1 : 1)); });
     if (phase === 'count') {
-      order.forEach(o => { const r = result[o.k], p = c01((t - r.turn * STEP_MS) / 250); if (p > 0) text(r.d <= .012 ? 'Spot on!' : '+' + r.pts, o.cx, o.cy - L.s * .12 * p, Math.max(15, L.s * .3) * (1.3 - p * .3), r.col, 'rgba(20,14,40,.9)'); });
+      order.forEach(o => { const r = result[o.k], p = c01((t - r.turn * STEP_MS) / 250); if (p > 0) text(r.d <= .012 ? 'Spot on!' : '+' + r.pts, Math.max(L.s * .75, Math.min(W - L.s * .75, o.cx)), o.cy - L.s * .12 * p, Math.max(15, L.s * .3) * (1.3 - p * .3), r.col, 'rgba(20,14,40,.9)'); });
       text(points + ' points', W / 2, T.y + T.h / 2, Math.min(T.h * .5, 34), '#fff');
     }
   };
@@ -215,7 +219,7 @@ export function playStickers(parent, recIn, opts = {}) {
     done.hidden = true;
     const spot = settle(rec, items.map(o => o.pos));
     result = items.map(o => { const s = rec.level[spot[o.k]], d = gap(o.pos, s), pts = pointsFor(d); return { turn: o.k, spot: s, d, pts, col: pts >= 900 ? '#7dff9b' : pts >= 550 ? '#ffd23f' : '#ff8a8a' }; });
-    to('count');
+    to('count'); if (opts.onCount) opts.onCount();
   };
   done.addEventListener('click', finish);
   cv.addEventListener('pointerdown', down); cv.addEventListener('pointermove', move); cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);

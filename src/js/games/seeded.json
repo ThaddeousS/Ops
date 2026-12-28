@@ -12592,5 +12592,160 @@
   ],
   "player": {},
   "music": "puzzle_pop"
+ },
+ {
+  "mode": "stickers",
+  "name": "Bedtime Mess",
+  "pic": "bedroom",
+  "useImgs": false,
+  "id": "seed86",
+  "by": "NovaFox",
+  "updated": 1798509600000,
+  "level": [
+   {
+    "kind": "sticker",
+    "s": "moon",
+    "x": 0.3494,
+    "y": 0.4136
+   },
+   {
+    "kind": "sticker",
+    "s": "fox",
+    "x": 0.92,
+    "y": 0.8292
+   },
+   {
+    "kind": "sticker",
+    "s": "pizza",
+    "x": 0.92,
+    "y": 0.105
+   },
+   {
+    "kind": "sticker",
+    "s": "cupcake",
+    "x": 0.2062,
+    "y": 0.8722
+   }
+  ],
+  "player": {},
+  "music": "sky_dash"
+ },
+ {
+  "mode": "stickers",
+  "name": "Beach Clean-Up",
+  "pic": "beach",
+  "useImgs": true,
+  "img1": "farm",
+  "img4": "galaxy",
+  "id": "seed87",
+  "by": "Marble",
+  "updated": 1798513200000,
+  "level": [
+   {
+    "kind": "sticker",
+    "s": "strawberry",
+    "x": 0.8719,
+    "y": 0.58
+   },
+   {
+    "kind": "sticker",
+    "s": "octopus",
+    "x": 0.1232,
+    "y": 0.105
+   },
+   {
+    "kind": "sticker",
+    "s": "cupcake",
+    "x": 0.0897,
+    "y": 0.895
+   },
+   {
+    "kind": "sticker",
+    "s": "pizza",
+    "x": 0.456,
+    "y": 0.4441
+   },
+   {
+    "kind": "sticker",
+    "s": "penguin",
+    "x": 0.6822,
+    "y": 0.105
+   },
+   {
+    "kind": "sticker",
+    "s": "cactus",
+    "x": 0.4298,
+    "y": 0.895
+   }
+  ],
+  "player": {},
+  "music": "jelly_jam"
+ },
+ {
+  "mode": "stickers",
+  "name": "Funfair Frenzy",
+  "pic": "fair",
+  "useImgs": false,
+  "id": "seed88",
+  "by": "Turbo",
+  "updated": 1798516800000,
+  "level": [
+   {
+    "kind": "sticker",
+    "s": "star",
+    "x": 0.9184,
+    "y": 0.6301
+   },
+   {
+    "kind": "sticker",
+    "s": "sailboat",
+    "x": 0.08,
+    "y": 0.105
+   },
+   {
+    "kind": "sticker",
+    "s": "penguin",
+    "x": 0.2819,
+    "y": 0.8537
+   },
+   {
+    "kind": "sticker",
+    "s": "donut",
+    "x": 0.4804,
+    "y": 0.105
+   },
+   {
+    "kind": "sticker",
+    "s": "bee",
+    "x": 0.92,
+    "y": 0.105
+   },
+   {
+    "kind": "sticker",
+    "s": "crown",
+    "x": 0.6548,
+    "y": 0.8875
+   },
+   {
+    "kind": "sticker",
+    "s": "cupcake",
+    "x": 0.5991,
+    "y": 0.4716
+   },
+   {
+    "kind": "sticker",
+    "s": "octopus",
+    "x": 0.08,
+    "y": 0.6074
+   },
+   {
+    "kind": "sticker",
+    "s": "apple",
+    "x": 0.08,
+    "y": 0.895
+   }
+  ],
+  "player": {},
+  "music": "puzzle_pop"
  }
 ]

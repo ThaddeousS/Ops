@@ -2,7 +2,7 @@
 // Sling Shot and Copy Cat) with random settings, credited to the sample players. Writes src/js/games/seeded.json, which the app turns into feed
 // games (published.js, syncPubGames) and the server's seed script uses for fake leaderboard scores and sample runs.
 //
-//   npm run seeded                 (the same 69 every time: the random numbers come from fixed seeds; of the first 34, 3 per kind are kept)
+//   npm run seeded                 (the same 72 every time: the random numbers come from fixed seeds; of the first 34, 3 per kind are kept)
 //
 // The Sling Shot games (seed26 on) and the Copy Cat games (seed31 on) were added later. They're made after the first 25 are shuffled, so those kept their
 // names, ids and leaderboards.
@@ -22,7 +22,7 @@ const pick = list => list[Math.floor(rnd() * list.length)];
 const shuffle = list => { const a = list.slice(); for (let k = a.length - 1; k > 0; k--) { const j = Math.floor(rnd() * (k + 1)); [a[k], a[j]] = [a[j], a[k]]; } return a; };
 
 // the gallery's picture ids, read from the generated data file (it's an ES module with big data URIs)
-const PICS = [...fs.readFileSync(path.join(ROOT, 'src/js/games/pictured/pictures-data.js'), 'utf8').matchAll(/"id": "([a-z]+)"/g)].map(m => m[1]);
+const PICS = [...fs.readFileSync(path.join(ROOT, 'src/js/games/pictured/pictures-data.js'), 'utf8').matchAll(/"id": "([a-z]+)"/g)].map(m => m[1]).slice(0, 11);   // the first 11: ones added since would change every random pick
 // the same tables as the engines (kept in step by hand: an unknown id would just fall back to the default)
 const PIC_SIZES = ['small', 'medium', 'large'];
 const MATCH_FACES = ['red', 'blue', 'green', 'yellow', 'purple'];
@@ -282,6 +282,17 @@ function pairs(start) {
     return { ...r, id, by: makersC[k], updated: Date.UTC(2026, 11, 28, 23) + k * 3600e3, level, player: {}, music: trackFor(id) };
   });
 }
+// Sticker Spot (src/js/games/stickers/logic.js, loaded here: random stickers in random spots), added 2026-12-28 after
+// Pairs, the same way: 4, 6 and 9 stickers, the second with gallery pictures on two of them.
+const STICKERS = require('../src/js/games/stickers/logic.js');
+function stickers(start) {
+  const makersD = lshuffle(MAKERS);
+  return [['Bedtime Mess', 4, 'bedroom'], ['Beach Clean-Up', 6, 'beach'], ['Funfair Frenzy', 9, 'fair']].map(([name, n, pic], k) => {
+    const id = 'seed' + String(start + k + 1).padStart(2, '0'), r = { mode: 'stickers', name, pic, useImgs: k === 1 };
+    if (r.useImgs) { const ps = lshuffle(PICS); r.img1 = ps[0]; r.img4 = ps[1]; }
+    return { ...r, id, by: makersD[k], updated: Date.UTC(2026, 11, 29, 2) + k * 3600e3, level: STICKERS.newStickers(n, lrnd), player: {}, music: trackFor(id) };
+  });
+}
 function levels(start) {
   const list = [];
   VARIANTS.forEach(v => { for (let k = 0; k < PER_KIND; k++) list.push(v === 'maze' ? maze() : platformer(v)); });
@@ -323,6 +334,7 @@ out.push(...parkings(all.length + VARIANTS.length * PER_KIND + PER_KIND * 3));
 out.push(...archeries(all.length + VARIANTS.length * PER_KIND + PER_KIND * 4));
 out.push(...bricks(all.length + VARIANTS.length * PER_KIND + PER_KIND * 5));
 out.push(...pairs(all.length + VARIANTS.length * PER_KIND + PER_KIND * 6));
+out.push(...stickers(all.length + VARIANTS.length * PER_KIND + PER_KIND * 7));
 fs.writeFileSync(OUT, JSON.stringify(out, null, 1) + '\n');
 console.log(out.length + ' games written to ' + path.relative(ROOT, OUT));
 out.forEach(r => console.log('  ' + r.id + '  ' + (r.mode + (r.scroll === 'auto' ? '-auto' : '')).padEnd(12) + r.name.padEnd(18) + 'by ' + r.by.padEnd(10) + r.music.padEnd(11) + (r.useImgs ? '  (pictures)' : '')));

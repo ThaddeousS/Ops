@@ -7,9 +7,9 @@ import { mk } from '../../feed.js';
 import { toast } from '../../home/helpers.js';
 import { hasPremium } from '../../home/looks.js';
 import { getDrafts } from '../../store/storage.js';
-import { createView } from '../../view.js';
 import { puzzleShell, stopShell, pbtn } from '../puzzshell.js';
 import { imageFaces } from '../faces.js';
+import { symbolMenu } from '../symbols.js';
 import { LOCK } from '../search.js';
 import { cardSvg, pairsSvg, pairsText, playPairs, symSvg, tidyPairs } from './engine.js';
 import { BACKS, PAIRS, SYMS, mix, newPairs, symOf } from './logic.js';
@@ -53,32 +53,18 @@ export function startPairs() {
     rec.level.forEach((o, k) => {
       const b = pbtn('pxsbtn prslot'), ic = mk('span', 'prsic'); ic.innerHTML = cardSvg(rec, k, 'ps' + k);   // from the tables and the gallery
       b.append(ic, mk('span', null, 'Pair ' + (k + 1))); b.setAttribute('aria-label', 'Pair ' + (k + 1) + ': ' + symOf(o.s).name + '. Change it');
-      b.addEventListener('click', () => openMenu(k)); sg.appendChild(b);
+      b.addEventListener('click', () => menu.open(k)); sg.appendChild(b);
     });
   };
   wrap.append(sg, mk('small', 'pxnote', 'Tap a pair to choose what its two cards show.'));
-  const menu = mk('div', 'cwin cdlg mtmenu prmenu'); menu.hidden = true;
-  const mcard = mk('div', 'cwcard'), mh = mk('h2'), mgrid = mk('div', 'mtmgrid'), mb = mk('div', 'cwbtns'), mclose = pbtn('cwb', 'Cancel');
-  mb.appendChild(mclose); mcard.append(mh, mgrid, mb); menu.appendChild(mcard);
-  const close = () => { menu.hidden = true; };
-  const openMenu = k => {
-    mh.textContent = 'What\u2019s on pair ' + (k + 1) + '?'; mgrid.textContent = '';
-    SYMS.forEach(s => {
-      const at = rec.level.findIndex(o => o.s === s.id), on = at === k, b = pbtn('pxsbtn prslot' + (on ? ' sel' : '')), ic = mk('span', 'prsic'); ic.innerHTML = symSvg(s.id);
-      b.append(ic, mk('span', null, s.name)); if (at >= 0 && !on) b.appendChild(mk('small', 'prat', 'Pair ' + (at + 1)));
-      b.setAttribute('aria-pressed', String(on)); b.addEventListener('click', () => pick(k, s.id)); mgrid.appendChild(b);
-    });
-    menu.hidden = false; setTimeout(() => (mgrid.querySelector('.sel') || mgrid.firstChild).focus(), 30);
-  };
-  const pick = (k, s) => {                                                       // a symbol another pair has: the two swap
-    const j = all.findIndex(o => o.s === s); all[j].s = all[k].s; all[k].s = s; rec.level = all.slice(0, rec.level.length);   // tidyPairs may have copied rec.level
-    delete rec['img' + k]; delete rec['imgBy' + k];                                // the symbol picked shows, not the picture it had
-    close(); slots(); faces.refresh(); drawPrev(); save();
-  };
-  mclose.addEventListener('click', close);
-  menu.addEventListener('click', e => { if (e.target === menu) close(); });
-  menu.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
-  createView.appendChild(menu);
+  const menu = symbolMenu({
+    title: k => 'What\u2019s on pair ' + (k + 1) + '?', name: k => 'Pair ' + (k + 1), level: () => rec.level, icon: symSvg,
+    pick: (k, s) => {                                                            // a symbol another pair has: the two swap
+      const j = all.findIndex(o => o.s === s); all[j].s = all[k].s; all[k].s = s; rec.level = all.slice(0, rec.level.length);   // tidyPairs may have copied rec.level
+      delete rec['img' + k]; delete rec['imgBy' + k];                              // the symbol picked shows, not the picture it had
+      slots(); faces.refresh(); drawPrev(); save();
+    }
+  });
 
   /* ---- Use Images (Premium): a picture on a pair in place of its symbol (games/faces.js) */
   const faces = imageFaces({

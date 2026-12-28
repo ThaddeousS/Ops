@@ -19,6 +19,7 @@ import { vehicleIcon } from './parking/engine.js';
 import { tidyParking } from './parking/logic.js';
 import { PARKING_ART } from './parking/parking-data.js';
 import { cardSvg, tidyPairs } from './pairs/engine.js';
+import { stickerSvg, tidyStickers } from './stickers/engine.js';
 import { copycatSvg } from './copycat/engine.js';
 import { matOf as slMat, tidySling } from './sling/engine.js';
 import { SLING_ART } from './sling/sling-data.js';
@@ -86,6 +87,10 @@ const ICONS = {
   pairs(rec, id) {                                                               // a card face down, its first pair's in front
     const r = tidyPairs(rec);
     return put(cardSvg(r, null, id + 'k'), 0, 1, 25.6, 32, -10) + put(cardSvg(r, 0, id + 'f'), 13, 6, 25.6, 32, 9);
+  },
+  stickers(rec, id) {                                                            // its first two stickers
+    const r = tidyStickers(copy(rec));
+    return put(stickerSvg(r, 1, id + 'b'), 15, 1, 24, 24, 12) + put(stickerSvg(r, 0, id + 'a'), 1, 12, 27, 27, -10);
   },
   copycat: rec => put(copycatSvg(rec, '', false, true), 0, 0, 40, 40),            // its board
   sling(rec) {                                                                   // the slingshot with the ball in it, and two of the blocks

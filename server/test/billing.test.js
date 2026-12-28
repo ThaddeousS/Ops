@@ -91,10 +91,10 @@ test('premium pictures need a paid plan to publish', async () => {
   const t = await signUp('BillPics'), uid = db.userByUsername('BillPics').id, web = 'w0123456789abcdef', web2 = 'wfedcba9876543210';
   const put = async (rec, list = 'published') => { const r = await call('PUT', `/api/${list}/q1`, { token: t, body: { id: 'q1', name: 'Pics q1', level: [], player: {}, ...rec } }); return [r.status, r.body.items]; };
   const pic = (id) => ({ mode: 'pictured', pic: id }), imgs = { mode: 'stack', useImgs: true, img3: 'farm' };
-  for (const [rec, label] of [[pic('volcano'), 'Volcano Island picture'], [pic(web), 'Web picture'], [imgs, 'Use Images'], [{ mode: 'copycat', useImgs: true, img7: web }, 'Use Images'], [{ mode: 'pairs', useImgs: true, img23: 'farm' }, 'Use Images'], [{ mode: 'pairs', back: 'koi' }, 'Koi Pond card back']]) {
+  for (const [rec, label] of [[pic('volcano'), 'Volcano Island picture'], [pic(web), 'Web picture'], [imgs, 'Use Images'], [{ mode: 'copycat', useImgs: true, img7: web }, 'Use Images'], [{ mode: 'pairs', useImgs: true, img23: 'farm' }, 'Use Images'], [{ mode: 'pairs', back: 'koi' }, 'Koi Pond card back'], [{ mode: 'stickers', pic: 'deepsea' }, 'Deep Sea picture'], [{ mode: 'stickers', pic: 'beach', useImgs: true, img11: 'farm' }, 'Use Images']]) {
     assert.deepStrictEqual(await put(rec), [403, [label]]); assert.strictEqual((await put(rec, 'drafts'))[0], 204);
   }
-  for (const rec of [pic('farm'), { mode: 'pairs', back: 'waves' }, { mode: 'match', back: 'koi' }, { mode: 'match', useImgs: true }, { mode: 'match', useImgs: false, img0: 'farm' }]) assert.strictEqual((await put(rec))[0], 204);
+  for (const rec of [pic('farm'), { mode: 'stickers', pic: 'beach' }, { mode: 'pairs', back: 'waves' }, { mode: 'match', back: 'koi' }, { mode: 'match', useImgs: true }, { mode: 'match', useImgs: false, img0: 'farm' }]) assert.strictEqual((await put(rec))[0], 204);
   db.setPremium(uid, true); assert.strictEqual((await put(imgs))[0], 204);
   db.setPremium(uid, false);                                 // the plan ended: this game keeps its images, and may swap them
   assert.strictEqual((await put({ ...imgs, img0: 'castle' }))[0], 204);
