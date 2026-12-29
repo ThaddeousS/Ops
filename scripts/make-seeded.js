@@ -2,7 +2,7 @@
 // Sling Shot and Copy Cat) with random settings, credited to the sample players. Writes src/js/games/seeded.json, which the app turns into feed
 // games (published.js, syncPubGames) and the server's seed script uses for fake leaderboard scores and sample runs.
 //
-//   npm run seeded                 (the same 81 every time: the random numbers come from fixed seeds; of the first 34, 3 per kind are kept)
+//   npm run seeded                 (the same 84 every time: the random numbers come from fixed seeds; of the first 34, 3 per kind are kept)
 //
 // The Sling Shot games (seed26 on) and the Copy Cat games (seed31 on) were added later. They're made after the first 25 are shuffled, so those kept their
 // names, ids and leaderboards.
@@ -327,6 +327,21 @@ function shells(start) {
     return { ...r, id, by: makersG[k], updated: Date.UTC(2026, 11, 29, 11) + k * 3600e3, level: [], player: {}, music: trackFor(id) };
   });
 }
+// Leaky Pipes (src/js/games/pipes/logic.js), added 2026-12-29 after Shell Game, the same way: easy to hard. The pieces are
+// dealt in play, so a game is its board, its blocked squares, its two ends the time before the water, and what it's made of (the last has
+// pictures on its blocked squares).
+const PIPES = require('../src/js/games/pipes/logic.js');
+const PIPES_NAMES = ['Plumb Crazy', 'Drip Drop Dash', 'Pipe Dream Team', 'Mind the Leak', 'Tap Dance'];
+function pipes(start) {
+  const makersP = lshuffle(MAKERS), names = lshuffle(PIPES_NAMES);
+  return [[5, 5, 2, 25], [6, 7, 6, 20], [7, 8, 10, 15]].map(([cols, rows, blocks, wait], k) => {
+    const id = 'seed' + String(start + k + 1).padStart(2, '0'), across = k !== 1;
+    const r = PIPES.tidyBase({ mode: 'pipes', cols, rows, wait, ens: across ? 'left' : 'top', eni: Math.floor(lrnd() * 3), exs: across ? 'right' : 'bottom', exi: (across ? rows : cols) - 1 - Math.floor(lrnd() * 2) });
+    Object.assign(r, [{}, { pipe: 'wood', tex: 'brick' }, { pipe: 'marble', tex: 'grass', useImgs: true, img0: PICS[0], img1: PICS[4] }][k]);
+    r.level = PIPES.randomBlocks(r, blocks, lrnd); r.par = PIPES.findRoute(r).length;
+    return { ...r, id, name: names[k], by: makersP[k], updated: Date.UTC(2026, 11, 29, 14) + k * 3600e3, player: {}, music: trackFor(id) };
+  });
+}
 function levels(start) {
   const list = [];
   VARIANTS.forEach(v => { for (let k = 0; k < PER_KIND; k++) list.push(v === 'maze' ? maze() : platformer(v)); });
@@ -372,6 +387,7 @@ out.push(...stickers(all.length + VARIANTS.length * PER_KIND + PER_KIND * 7));
 out.push(...fruitDrops(all.length + VARIANTS.length * PER_KIND + PER_KIND * 8));
 out.push(...wings(all.length + VARIANTS.length * PER_KIND + PER_KIND * 9));
 out.push(...shells(all.length + VARIANTS.length * PER_KIND + PER_KIND * 10));
+out.push(...pipes(all.length + VARIANTS.length * PER_KIND + PER_KIND * 11));
 fs.writeFileSync(OUT, JSON.stringify(out, null, 1) + '\n');
 console.log(out.length + ' games written to ' + path.relative(ROOT, OUT));
 out.forEach(r => console.log('  ' + r.id + '  ' + (r.mode + (r.scroll === 'auto' ? '-auto' : '')).padEnd(12) + r.name.padEnd(18) + 'by ' + r.by.padEnd(10) + r.music.padEnd(11) + (r.useImgs ? '  (pictures)' : '')));

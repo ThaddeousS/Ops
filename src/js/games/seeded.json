@@ -12936,5 +12936,161 @@
   "level": [],
   "player": {},
   "music": "puzzle_pop"
+ },
+ {
+  "mode": "pipes",
+  "cols": 5,
+  "rows": 5,
+  "wait": 25,
+  "ens": "left",
+  "eni": 1,
+  "exs": "right",
+  "exi": 3,
+  "level": [
+   {
+    "kind": "block",
+    "c": 2,
+    "r": 0
+   },
+   {
+    "kind": "block",
+    "c": 3,
+    "r": 4
+   }
+  ],
+  "pipe": "copper",
+  "tex": "stone",
+  "par": 7,
+  "id": "seed98",
+  "name": "Drip Drop Dash",
+  "by": "LunaByte",
+  "updated": 1798552800000,
+  "player": {},
+  "music": "turbo_tap"
+ },
+ {
+  "mode": "pipes",
+  "cols": 6,
+  "rows": 7,
+  "wait": 20,
+  "ens": "top",
+  "eni": 2,
+  "exs": "bottom",
+  "exi": 5,
+  "level": [
+   {
+    "kind": "block",
+    "c": 3,
+    "r": 3
+   },
+   {
+    "kind": "block",
+    "c": 1,
+    "r": 3
+   },
+   {
+    "kind": "block",
+    "c": 0,
+    "r": 2
+   },
+   {
+    "kind": "block",
+    "c": 1,
+    "r": 2
+   },
+   {
+    "kind": "block",
+    "c": 0,
+    "r": 1
+   },
+   {
+    "kind": "block",
+    "c": 2,
+    "r": 6
+   }
+  ],
+  "pipe": "wood",
+  "tex": "brick",
+  "par": 10,
+  "id": "seed99",
+  "name": "Pipe Dream Team",
+  "by": "Comet",
+  "updated": 1798556400000,
+  "player": {},
+  "music": "sunny_hop"
+ },
+ {
+  "mode": "pipes",
+  "cols": 7,
+  "rows": 8,
+  "wait": 15,
+  "ens": "left",
+  "eni": 2,
+  "exs": "right",
+  "exi": 7,
+  "level": [
+   {
+    "kind": "block",
+    "c": 0,
+    "r": 6
+   },
+   {
+    "kind": "block",
+    "c": 6,
+    "r": 6
+   },
+   {
+    "kind": "block",
+    "c": 3,
+    "r": 1
+   },
+   {
+    "kind": "block",
+    "c": 2,
+    "r": 2
+   },
+   {
+    "kind": "block",
+    "c": 5,
+    "r": 4
+   },
+   {
+    "kind": "block",
+    "c": 6,
+    "r": 5
+   },
+   {
+    "kind": "block",
+    "c": 2,
+    "r": 6
+   },
+   {
+    "kind": "block",
+    "c": 4,
+    "r": 7
+   },
+   {
+    "kind": "block",
+    "c": 0,
+    "r": 4
+   },
+   {
+    "kind": "block",
+    "c": 2,
+    "r": 1
+   }
+  ],
+  "pipe": "marble",
+  "tex": "grass",
+  "par": 12,
+  "useImgs": true,
+  "img0": "farm",
+  "img1": "jungle",
+  "id": "seed100",
+  "name": "Tap Dance",
+  "by": "PixelPete",
+  "updated": 1798560000000,
+  "player": {},
+  "music": "turbo_tap"
  }
 ]

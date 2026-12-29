@@ -1,0 +1,11 @@
+/* Leaky Pipes creator (pipes/creator.js): the board editor and the entrance / exit buttons (its status line is parking.css's .pjstat) */
+.piview .pxprev{background:#24465f;aspect-ratio:1;max-height:72vh;width:100%}
+.piview .pxplay{background:#1f3d54}
+.pigrid{user-select:none;-webkit-user-select:none}
+.picell,.piend{cursor:pointer}
+@media (hover:hover){.picell:hover{stroke:#fff;stroke-dasharray:none}.piend:hover{fill-opacity:.35}}
+.pxsizes.piends,.pxsizes.pi2{grid-template-columns:repeat(2,1fr)}
+.piends{margin-top:calc(12px*var(--pt))}
+.piends .pxsbtn{display:flex;align-items:center;justify-content:center;gap:10px}
+.piic{flex:none;width:28px;height:28px}
+.piic svg{display:block;width:100%;height:100%}

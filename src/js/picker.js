@@ -16,6 +16,7 @@ import { dropCatchSvg } from './games/dropcatch/engine.js';
 import { PRESETS, slingSvg } from './games/sling/engine.js';
 import { parkingSvg } from './games/parking/engine.js';
 import { layoutRec } from './games/parking/logic.js';
+import { pipesSvg } from './games/pipes/engine.js';
 import { archerySvg } from './games/archery/engine.js';
 import { bricksSvg } from './games/bricks/engine.js';
 import { fruitSvg } from './games/fruitdrop/engine.js';
@@ -68,7 +69,9 @@ const PUZZLES = [
   { id: 'sling', name: 'Sling Shot', desc: 'Pull back the slingshot and knock every block off the platform.',
     svg: () => slingSvg({ level: PRESETS[1].cells().map(([c, r]) => ({ kind: 'block', c, r })) }, 'pk') },
   { id: 'parking', name: 'Parked In', desc: 'Slide the parked cars out of the way so yours can drive out.',
-    svg: () => parkingSvg(layoutRec('starter'), 'pk') }
+    svg: () => parkingSvg(layoutRec('starter'), 'pk') },
+  { id: 'pipes', name: 'Leaky Pipes', desc: 'Join the scattered pipes from the entrance to the exit before the water leaks out.',
+    svg: () => pipesSvg({ cols: 5, rows: 4, ens: 'left', eni: 1, exs: 'right', exi: 2, level: [[2, 1], [1, 3]].map(([c, r]) => ({ kind: 'block', c, r })) }, 'pk') }
 ];
 /* ---------------------------------------- create page: pick a memory type */
 const pairsOf = (...ids) => ({ back: 'lattice', level: ids.map(s => ({ kind: 'pair', s })) });   // the Pairs card art

@@ -17,6 +17,7 @@ import { brickIcon, colImg, tidyBricks } from './bricks/engine.js';
 import { COL_IDS } from './bricks/logic.js';
 import { vehicleIcon } from './parking/engine.js';
 import { tidyParking } from './parking/logic.js';
+import { pieceSvg, texSvg } from './pipes/engine.js';
 import { PARKING_ART } from './parking/parking-data.js';
 import { cardSvg, tidyPairs } from './pairs/engine.js';
 import { basketSvg, fruitIcon, kindImg as fdImg, tidyFruit } from './fruitdrop/engine.js';
@@ -110,6 +111,10 @@ const ICONS = {
     const L = [1 + SLING_ART.tieL[0] * w, y + SLING_ART.tieL[1] * h], R = [1 + SLING_ART.tieR[0] * w, y + SLING_ART.tieR[1] * h], cx = (L[0] + R[0]) / 2, cy = L[1] + 2;
     return block(24, 26, 14, matSrc(m(0).id), m(0).d) + block(24, 12, 14, matSrc(m(1).id), m(1).d) + `<image href="${SLING_ART.src}" x="1" y="${y}" width="${w}" height="${h}"/>` +
       `<path d="M${L.join(' ')}L${cx} ${cy + 2}L${R.join(' ')}" fill="none" stroke="#3b2412" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${cx}" cy="${cy - 1}" r="4" fill="#2b2f3a"/><circle cx="${cx - 1.2}" cy="${cy - 2.4}" r="1.2" fill="#fff" opacity=".35"/>`;
+  },
+  pipes(rec) {                                                                     // a pipe bending from corner to corner, half full
+    const { tex, defs } = texSvg(rec, 'pitex', 12);
+    return defs + pieceSvg(5, 2, 2, 18, true, true, tex) + pieceSvg(4, 20, 2, 18, true, true, tex) + pieceSvg(3, 20, 20, 18, true, false, tex) + pieceSvg(1, 2, 20, 18, true, true, tex);
   },
   parking(rec) {                                                                 // the player's red car between two of the parked ones
     const r = tidyParking(copy(rec)), cars = r.level.filter(o => o.kind === 'car'), a = PARKING_ART.hero, h = 36, w = h * a.w / a.h;

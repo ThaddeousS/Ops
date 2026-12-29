@@ -91,6 +91,7 @@ function gameBoard(r) {
   if (r.mode === 'match') { const base = 1.5 + r.cols * r.rows * (r.faces - 1) * .22; return [r.name, true, +(base * .75).toFixed(2), +(base * 1.4).toFixed(2)]; }
   if (r.mode === 'pairs') { const base = 2 + r.level.length * 2; return [r.name, true, +(base * .6).toFixed(2), +(base * 1.7).toFixed(2)]; }   // seconds; as goodTime in src/js/games/pairs/logic.js (2 a pair)
   if (r.mode === 'stickers') { const base = r.level.length * 1000 * (.96 - r.level.length * .025); return [r.name + '|score', false, Math.round(base * 1.02), Math.round(base * .5)]; }   // points; as goodScore in src/js/games/stickers/logic.js
+  if (r.mode === 'pipes') { const base = 6 + r.par * 1.6, most = r.wait + 3 * (r.par + .5) - 2; return [r.name, true, +Math.min(base * .8, most * .6).toFixed(2), +Math.min(base * 1.9, most).toFixed(2)]; }   // seconds, before the water gets away; as pipes/logic.js goodTime, lastTime
   if (r.mode === 'parking') { const base = 4 + r.par * 2.2; return [r.name, true, +(base * .8).toFixed(2), +(base * 1.9).toFixed(2)]; }   // seconds; as parking/game.js's sample board
   if (r.mode === 'archery') {   // points, in tens; as archery/game.js's sample board: faster, smaller and more objects score less
     const b = 450 * Math.pow(1.8 / ({ slow: 1.3, normal: 1.8, fast: 2.5, crazy: 3.4 }[r.speed] || 1.8), .5) * Math.sqrt({ small: .8, medium: 1, large: 1.2 }[r.size] || 1) * (1.2 - ({ few: .2, some: .35, many: .55, most: .75 }[r.mix] || .35) * .6);
@@ -135,7 +136,7 @@ function gameBoard(r) {
 }
 // [board, lower is better, best, typical, step]: step is what scores come in (10: tens), or a function giving the closest possible score
 const fit = (v, step) => (typeof step === 'function' ? step(v) : step ? Math.round(v / step) * step : v);
-const BOARDS = SEEDED.flatMap((r) => (r.level.length && !['sling', 'parking', 'bricks', 'pairs', 'stickers'].includes(r.mode) ? levelBoards(r) : [gameBoard(r)]));
+const BOARDS = SEEDED.flatMap((r) => (r.level.length && !['sling', 'parking', 'pipes', 'bricks', 'pairs', 'stickers'].includes(r.mode) ? levelBoards(r) : [gameBoard(r)]));
 const NAMES = ['NovaFox', 'Mochi', 'LunaByte', 'Zed', 'Ghosty', 'PixelPete', 'Quark', 'Turbo', 'Sprout', 'Comet',
   'Biscuit', 'Waffles', 'Jinx', 'Pebble', 'Rocket_Rae', 'Kiwi', 'Echo_Eli', 'Marble', 'Nimbus', 'Tofu_Tim'];
 // how recently each one was around: most online now or today, a few gone for days
