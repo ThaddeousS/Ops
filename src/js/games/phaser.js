@@ -67,7 +67,7 @@ export function startCreate() {
         create() {
           createScene.call(this);
           // (Phaser marks the scene running after create, so it's paused for the warm-up once that's done)
-          this.events.once('create', () => { if (shared.fitEdit) shared.fitEdit(); load.set(.7, 'Getting ready\u2026'); warmUp(this, part => load.set(.7 + part * .3)).then(() => load.done()); });
+          this.events.once('create', () => { if (shared.fitEdit) shared.fitEdit(); load.set(.7, 'Getting ready\u2026'); warmUp(this, part => load.set(.7 + part * .3)).then(() => { load.done(); if (this.sys.isActive()) this.begin(); }); });
         },
         update: updateScene
       }

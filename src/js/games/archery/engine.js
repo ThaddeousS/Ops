@@ -17,6 +17,7 @@ import { COLOURS, colourOf } from '../target/engine.js';
 import { playSfx } from '../sfx.js';
 import { rampAt } from '../ramp.js';
 import { canvasDensity } from '../density.js';
+import { countdown, onTouch } from '../countdown.js';
 import { ARCHERY_ART as ART } from './archery-data.js';
 import { loadPics, showWhile } from '../art.js';
 
@@ -84,7 +85,7 @@ export function archerySvg(recIn, uid = '') {
 /* ---- the game */
 const pics = {};
 const loadArt = () => loadPics(Object.entries(ART).map(([k, a]) => [k, a.src]), pics);
-const INTRO_MS = 1300, DRAW_MS = 150, RELOAD_MS = 200, FALL_MS = 260;
+const DRAW_MS = 150, RELOAD_MS = 200, FALL_MS = 260;
 const GRIP = [.54, .472], TIPS = [[.012, .035], [.985, .925]];                       // in the bow picture, as fractions of its size
 
 // playArchery(parent, rec, opts) -> { stop }. opts: top (keep clear of a score bar), onStart(), onScore(points),
@@ -96,14 +97,14 @@ export function playArchery(parent, recIn, opts = {}) {
   cv.style.cssText = 'display:block;width:100%;height:100%;touch-action:none;cursor:none';
   cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'Shooting gallery: shoot only ' + aimText(rec));
   parent.appendChild(cv);
-  let W = 0, H = 0, dpr = 1, L = null, stopped = false, raf = 0, phase = 'load', t0 = 0, playAt = 0, overAt = 0, last = 0, points = 0, hits = 0, strikes = 0, flash = 0, lastHit = 0, sinceGood = 0;
+  let W = 0, H = 0, dpr = 1, L = null, stopped = false, count = null, raf = 0, phase = 'load', t0 = 0, playAt = 0, overAt = 0, last = 0, points = 0, hits = 0, strikes = 0, flash = 0, lastHit = 0, sinceGood = 0;
   let aim = null, held = null, queued = null, timeUp = false, drawAt = 0, readyAt = 0, kick = 0;      // aim: the crosshair; held: the pointer pressed; queued: a shot let go before the bow was drawn
   const mine = [], fx = [], arrows = [], dir0 = Math.random() < .5 ? 1 : -1;
   const lanes = TRACKS.map((t, i) => ({ ...t, i, dir: i % 2 ? -dir0 : dir0, items: [], run: 0, gap: 0, belt: 0 }));
   const dens = canvasDensity();                                                  // device px per CSS px, lowered when frames run slow (density.js)
   const top = () => Math.max(0, opts.top || 0) + 12, chipH = () => Math.max(34, Math.min(46, H * .06));
   showWhile(parent, Promise.all([loadArt(), ...Array.from({ length: rec.objs + 1 }, (_, k) => { const id = kindImg(rec, k); return id ? picImg(id).then(im => { mine[k] = im; }, () => {}) : null; })]))
-    .then(() => { if (!stopped) { W = 0; phase = 'intro'; t0 = performance.now(); } });   // W = 0: the background is drawn again, now with its picture
+    .then(() => { if (!stopped) { W = 0; phase = 'intro'; t0 = performance.now(); count = countdown(parent, 'Shoot only ' + aimText(rec), onTouch('Tap to shoot. Aim ahead of a moving target', 'Click to shoot. Aim ahead of a moving target'), () => stopped); } });   // W = 0: the background is drawn again, now with its picture
 
   const layout = () => {
     const w = parent.clientWidth, h = parent.clientHeight; if (!w || !h) return;
@@ -176,7 +177,7 @@ export function playArchery(parent, recIn, opts = {}) {
     dens.frame(now); layout();
     const dt = Math.min(50, last ? now - last : 16); last = now;
     if (L) {
-      if (phase === 'intro' && now - t0 >= INTRO_MS) { phase = 'play'; playAt = lastHit = now; if (opts.onStart) opts.onStart(); }
+      if (phase === 'intro' && count.over) { phase = 'play'; playAt = lastHit = now; if (opts.onStart) opts.onStart(); }
       const ramp = playAt ? rampAt((overAt || now) - playAt) : 1;                 // 10% faster every 5 s (ramp.js)
       if (phase !== 'load') lanes.forEach(l => {
         const px = sp.v * l.v * L.r * ramp * dt / 1000; l.run += px; l.belt += px * l.dir;
@@ -296,7 +297,7 @@ export function playArchery(parent, recIn, opts = {}) {
     const secs = Math.max(0, Math.ceil((TIME_MS - (playAt ? (overAt || now) - playAt : 0)) / 1000)), hurry = playAt && secs <= 10;   // the clock: red for the last 10 seconds
     g.font = '900 18px system-ui, sans-serif'; g.textAlign = 'center'; g.fillStyle = hurry ? '#ff7a7a' : '#fff'; g.fillText(Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0'), px + 14 + tw / 2, sy + 1); g.textAlign = 'left';
     for (let i = 0; i < STRIKES; i++) { const x = sx + i * gap; g.lineWidth = 4; g.lineCap = 'round'; g.strokeStyle = i < strikes ? '#ff5a5a' : 'rgba(255,255,255,.32)'; g.beginPath(); g.moveTo(x - m, sy - m); g.lineTo(x + m, sy + m); g.moveTo(x + m, sy - m); g.lineTo(x - m, sy + m); g.stroke(); }
-    const left = IDLE_MS - (now - lastHit), say = phase === 'load' ? 'Loading\u2026' : phase === 'intro' ? 'Get ready!' : phase === 'over' && timeUp ? 'Time\u2019s up!' : phase === 'play' && left < 3500 ? 'Hit a target! ' + Math.max(1, Math.ceil(left / 1000)) : '';
+    const left = IDLE_MS - (now - lastHit), say = phase === 'load' ? 'Loading\u2026' : phase === 'over' && timeUp ? 'Time\u2019s up!' : phase === 'play' && left < 3500 ? 'Hit a target! ' + Math.max(1, Math.ceil(left / 1000)) : '';
     if (say) { g.textAlign = 'center'; g.font = '900 ' + Math.round(Math.min(W, H) * (phase === 'play' ? .055 : .07)) + 'px system-ui, sans-serif'; g.lineWidth = 7; g.lineJoin = 'round'; g.strokeStyle = 'rgba(20,14,40,.75)'; const y = phase === 'play' ? L.floor - 4 : L.T + L.s * 1.2; g.strokeText(say, W / 2, y); g.fillStyle = phase === 'play' ? '#ffd23f' : '#fff'; g.fillText(say, W / 2, y); g.textAlign = 'left'; }
     g.textBaseline = 'alphabetic';
   };

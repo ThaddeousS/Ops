@@ -1,0 +1,9 @@
+/* The countdown before a run (games/countdown.js): what to do, the controls and 3, 2, 1, over the loaded game */
+.gcount{position:absolute;inset:0;z-index:1;display:grid;place-items:center;padding:12px;pointer-events:none}
+.gcount.out{opacity:0;transition:opacity .18s ease}
+.gcbox{max-width:min(420px,92%);padding:16px 24px 12px;border-radius:22px;background:rgba(12,14,30,.82);color:#fff;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.gcwhat{font-weight:900;font-size:clamp(18px,3vmin,26px);line-height:1.25}
+.gchow{margin-top:6px;font-weight:600;font-size:clamp(14px,2.2vmin,18px);line-height:1.35;color:rgba(255,255,255,.82)}
+.gcnum{margin-top:4px;font-weight:900;font-size:clamp(56px,12vmin,104px);line-height:1.1;color:#ffd23f;font-variant-numeric:tabular-nums;animation:gcpop .3s ease-out}
+@keyframes gcpop{from{transform:scale(1.5);opacity:.2}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.gcnum{animation:none}}

@@ -8,6 +8,7 @@
 import { PICTURES, isWebPic, picImg, picOf } from '../pictured/engine.js';
 import { playSfx } from '../sfx.js';
 import { canvasDensity } from '../density.js';
+import { countdown, onTouch } from '../countdown.js';
 import { matImg, matSrc, materialsReady } from '../materials.js';
 import { SHELL_ART as ART } from './shell-data.js';
 import { loadPic, showWhile } from '../art.js';
@@ -66,7 +67,8 @@ export function playShell(parent, recIn, opts = {}) {
   let spots = [], cups = [], cupC = null, objs = [];                              // cups[i] = { at: its place, under, lift 0..1 }
   const pics = [], fx = [], dens = canvasDensity();                                // device px per CSS px, lowered when frames run slow (density.js)
   showWhile(parent, Promise.all([loadArt().then(a => { table = a[0]; cupPic = a[1]; }), ...Array.from({ length: rec.wrong + 1 }, (_, k) => { const id = kindImg(rec, k); return id ? picImg(id).then(im => { pics[k] = im; }, () => {}) : null; })]))
-    .then(() => { if (stopped) return; vw = 0; if (opts.onStart) opts.onStart(); if (opts.onScore) opts.onScore(0); start(); });
+    .then(() => { if (stopped) return; vw = 0; cups = Array.from({ length: n }, (_, i) => ({ at: i, under: null, lift: 0 })); phase = 'count';
+      countdown(parent, 'Follow ' + aim, 'Watch the cups trade places, then ' + onTouch('tap', 'click') + ' the one hiding it', () => stopped, () => { if (opts.onStart) opts.onStart(); if (opts.onScore) opts.onScore(0); start(); }); });
 
   const say = text => { if (text !== said) { said = text; if (opts.onRound) opts.onRound(round, text); } };
   const to = ph => { phase = ph; t = 0; };
@@ -171,7 +173,7 @@ export function playShell(parent, recIn, opts = {}) {
     });
     for (let i = fx.length - 1; i >= 0; i--) { const f = fx[i], v = (f.age += dt) / 1100; if (v >= 1) { fx.splice(i, 1); continue; } g.globalAlpha = 1 - v * v; outlined(f.text, f.x, Math.max(chip * 3.4 + (opts.top || 0), f.y) - v * 26, Math.max(26, cw * .34), f.col); g.globalAlpha = 1; }
     // the chip: the round, then what to do (with the object to follow while it's on show)
-    const y = Math.max(0, opts.top || 0) + 8, a = 'Round ' + Math.min(round, rec.rounds) + ' of ' + rec.rounds, txt = phase === 'show' ? 'Follow ' + aim : phase === 'guess' ? 'Where\u2019s ' + aim + '?' : phase === 'lift' || phase === 'all' ? (told ? (wasRight ? 'Found in ' + (tenths(took) / 10).toFixed(1) + 's!' : 'It was over here') : '') : phase === 'over' || phase === 'done' ? overText(rec, right) : 'Watch closely\u2026';
+    const y = Math.max(0, opts.top || 0) + 8, a = 'Round ' + Math.max(1, Math.min(round, rec.rounds)) + ' of ' + rec.rounds, txt = phase === 'show' ? 'Follow ' + aim : phase === 'guess' ? 'Where\u2019s ' + aim + '?' : phase === 'lift' || phase === 'all' ? (told ? (wasRight ? 'Found in ' + (tenths(took) / 10).toFixed(1) + 's!' : 'It was over here') : '') : phase === 'over' || phase === 'done' ? overText(rec, right) : phase === 'count' ? '' : 'Watch closely\u2026';
     let fs = chip * .46; g.font = `800 ${fs}px system-ui, sans-serif`; const ms = took >= 0 ? took : askedAt ? performance.now() - askedAt : -1, tw = g.measureText(a).width + 28, cw2 = ms < 0 ? 0 : g.measureText('00.0s  +100').width + 28, x0 = vw / 2 - (tw + (cw2 && cw2 + 8)) / 2; g.textBaseline = 'middle'; g.textAlign = 'center';
     g.fillStyle = 'rgba(30,14,48,.82)'; g.beginPath(); g.roundRect(x0, y, tw, chip * .8, chip * .4); g.fill(); g.fillStyle = '#ffe58a'; g.fillText(a, x0 + tw / 2, y + chip * .42);
     if (cw2) {                                                                    // the timer, and the bonus a right guess gets now

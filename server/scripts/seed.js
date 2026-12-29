@@ -65,6 +65,16 @@ function mazeSteps(r) {                                                         
   }
   return 40;
 }
+// Sling Shot: scores a real run could end on; the same sums as goodPoints and nearPoints in src/js/games/sling/engine.js
+function slingScores(r) {
+  const pts = r.level.map((o) => SLING_PTS[o.m || r.mat] || 100), all = pts.reduce((t, p) => t + p, 0), n = pts.length;
+  const need = n <= 3 ? 1 : n < 8 ? 2 : Math.max(3, Math.ceil(n / 6));          // shots a very good player needs to clear it
+  let sums = new Set([0]);
+  pts.forEach((p) => { sums = new Set([...sums, ...[...sums].map((x) => x + p)]); });
+  const near = (v) => (v >= all ? all + Math.min(r.shots - 1, Math.floor((v - all) / SLING_BONUS)) * SLING_BONUS
+    : [...sums].filter((x) => x > 0).reduce((b, x) => (Math.abs(x - v) < Math.abs(b - v) ? x : b), all));
+  return { all, near, best: near(r.shots < need ? all * r.shots / need : all + (r.shots - need) * SLING_BONUS) };
+}
 function levelBoards(r) {
   const pts = LEVEL_PTS(r), coins = pts - 1000, auto = r.scroll === 'auto';
   const boards = [[r.name + '|score', false, pts, 1000 + Math.round(coins * .4 / 50) * 50 - (auto ? 400 : 0), 50]];
@@ -116,13 +126,15 @@ function gameBoard(r) {
     const grip = DC_GRIP[r.mat] || 1, b = 18 * Math.sqrt(210 / (DC_FALL[r.speed] || 210)) * ((DC_CATCH[r.catcher] || .42) / .42) * grip * Math.pow(.14 / (DC_BLOCK[r.size] || .14), .4);
     return [r.name + '|score', false, Math.round(b * 1.15), Math.max(1, Math.round(b * .5))];
   }
-  if (r.mode === 'sling') {   // best: every block and all shots but one left over; typical: about half the blocks
-    const blocks = (r.level || []).reduce((t, o) => t + (SLING_PTS[o.m || r.mat] || 100), 0);
-    return [r.name + '|score', false, blocks + (r.shots - 1) * SLING_BONUS, Math.round(blocks * .45 / 50) * 50, 50];   // points come in 50s
+  if (r.mode === 'sling') {   // best: what a very good player gets; typical: about half the blocks
+    const { all, near, best } = slingScores(r);
+    return [r.name + '|score', false, best, near(all * .45), near];
   }
   const base = r.mode === 'stack' ? 34 * (150 / STACK_V0[r.speed]) * ((STACK_W[r.width] || .5) / .5) : 40 * (1800 / TARGET_LIFE[r.speed]) * Math.sqrt((TARGET_F[r.size] || .09) / .09);
   return [r.name + '|score', false, Math.round(base * 1.15), Math.max(1, Math.round(base * .5))];
 }
+// [board, lower is better, best, typical, step]: step is what scores come in (10: tens), or a function giving the closest possible score
+const fit = (v, step) => (typeof step === 'function' ? step(v) : step ? Math.round(v / step) * step : v);
 const BOARDS = SEEDED.flatMap((r) => (r.level.length && !['sling', 'parking', 'bricks', 'pairs', 'stickers'].includes(r.mode) ? levelBoards(r) : [gameBoard(r)]));
 const NAMES = ['NovaFox', 'Mochi', 'LunaByte', 'Zed', 'Ghosty', 'PixelPete', 'Quark', 'Turbo', 'Sprout', 'Comet',
   'Biscuit', 'Waffles', 'Jinx', 'Pebble', 'Rocket_Rae', 'Kiwi', 'Echo_Eli', 'Marble', 'Nimbus', 'Tofu_Tim'];
@@ -192,7 +204,7 @@ async function main() {
     // seed, on the games they have no score on yet (new seeded games), so their boards fill too. Whether a player has
     // played a game and how good they are come from a hash of their id, so running this again adds nothing.
     const frac = (text) => crypto.createHash('sha1').update(text).digest().readUInt32BE(0) / 2 ** 32;
-    let newScores = 0;
+    let newScores = 0, repaired = 0;
     // fake players' scores on games that are no longer seeded (the feed went from 34 to 3 of each kind on 2026-12-15),
     // unless a player has published a game by that name since: the score, the saved best and the run count go
     const boards = new Set(BOARDS.map(([board]) => board));
@@ -208,13 +220,18 @@ async function main() {
     if (dropped) console.log(`Removed ${dropped} fake scores on games that are no longer seeded.`);
     Object.values(ids).forEach((id) => {
       const kv = db.getAll(id).kv, skill = 0.15 + frac(id + ':skill') * 0.85;
+      // Sling Shot scores no run can end on, from before 2026-12-29: taken off here, and given again below
+      BOARDS.filter(([board, , best, , step]) => typeof step === 'function' && kv[board] !== undefined && (kv[board] > best || step(kv[board]) !== kv[board])).forEach(([board]) => {
+        db.dropScore(id, board); db.setKv(id, board, null); delete kv[board]; repaired++;
+      });
       const played = BOARDS.filter(([board]) => kv[board] === undefined && frac(id + ':' + board) < 0.85);
-      const scores = played.map(([board, lower, best, typical, step]) => ({ board, lower, value: step ? Math.round(score(best, typical, lower, skill) / step) * step : score(best, typical, lower, skill) }));
+      const scores = played.map(([board, lower, best, typical, step]) => ({ board, lower, value: fit(score(best, typical, lower, skill), step) }));
       if (!scores.length) return;
       db.submitScores(id, scores);
       scores.forEach((s) => {
         const game = s.board.replace(/\|score$/, '');                                   // run counts go by the game's name
         db.setKv(id, s.board, s.value);
+        if (kv['runs:' + game] !== undefined) return;                                     // a repaired score: the run count stays
         db.setKv(id, 'runs:' + game, crypto.randomInt(1, 60));
         db.setKv(id, 'last:' + game, Date.now() - crypto.randomInt(1, 14 * 24 * 60) * 60e3);
       });
@@ -295,6 +312,7 @@ async function main() {
     }
 
     console.log(`Added ${added} fake players (${names.length} in total). Log in as any of them with <name>@${DOMAIN} / ${PASSWORD}.`);
+    if (repaired) console.log(`Replaced ${repaired} fake Sling Shot scores that no run could end on.`);
     if (newScores) console.log(`Gave fake players ${newScores} scores on the seeded games' leaderboards.`);
     if (runs) console.log(`Gave fake players ${runs} recorded runs (public, friends-only and private) for Watch runs and their profiles.`);
     if (looks) console.log(`Gave ${looks} fake players a profile look (${PREMIUM.join(', ')} have Premium, so theirs can use premium items).`);

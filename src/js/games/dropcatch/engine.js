@@ -17,6 +17,7 @@ import { rampAt } from '../ramp.js';
 import { loadPhaser } from '../phaser.js';
 import { fillScale } from '../hidpi.js';
 import { loadingScreen } from '../loading.js';
+import { countdown, onTouch } from '../countdown.js';
 import { matImg, matSrc } from '../materials.js';
 
 // block materials: density, friction and bounce for the physics, the rim / fallback colours, and the knock sound
@@ -51,7 +52,7 @@ const CATCH_COL = { body: '#ffd23f', light: '#fff1a8', dark: '#b07800' };
 // MOVE: the catcher's top speed (px/s); ACC: how fast it gets there or stops (px/s/s). A column of n square blocks tips at
 // about GRAVITY * 1000 / n px/s/s, so at 420 only columns about 5 high tip at full pace; ice and marble slide sooner.
 const GRAVITY = 2;
-const INTRO_MS = 1300, OVER_MS = 900, MOVE = 440, ACC = 420, WALL = 10, BASE = 14, STEP = 1000 / 120;
+const OVER_MS = 900, MOVE = 440, ACC = 420, WALL = 10, BASE = 14, STEP = 1000 / 120;
 
 const pick = (list, id) => list.find(x => x.id === id) || list[1] || list[0];
 export const speedOf = id => pick(SPEEDS, id);
@@ -114,7 +115,7 @@ function playNow(parent, recIn, opts) {
   const host = document.createElement('div'); host.style.cssText = 'position:relative;width:100%;height:100%;overflow:hidden;touch-action:none;background:' + BG[0];
   parent.appendChild(host);
   const load = loadingScreen(host, true); load.set(0, 'Loading\u2026');
-  let stopped = false, game = null, s = null, phase = 'load', t0 = 0, playAt = 0, overAt = 0, nextAt = 0, caughtN = 0, score = 0, tx = null;
+  let stopped = false, count = null, game = null, s = null, phase = 'load', playAt = 0, overAt = 0, nextAt = 0, caughtN = 0, score = 0, tx = null;
   const pics = [], blocks = [];
   let falling = null, catcher = null, cv = 0, VW = 0, VH = 0, CY = 0, sz = 40, cw = 160, wh = 36, acc = 0, last = 0, lastHit = 0;
   const engine = Engine.create({ positionIterations: 10, velocityIterations: 8 });
@@ -173,7 +174,7 @@ function playNow(parent, recIn, opts) {
     g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(x0 + WALL, y1 - BASE, cw - WALL * 2, 3);                                               // the floor's shadow line
   });
 
-  let bg = null, chip = null, big = null;
+  let bg = null, chip = null;
   const layout = () => {                                                          // the view's size; moves everything if it changed
     const w = Math.max(1, host.clientWidth), h = Math.max(1, host.clientHeight);
     if (w === VW && h === VH) return;
@@ -184,7 +185,6 @@ function playNow(parent, recIn, opts) {
     if (catcher) Body.setPosition(catcher, { x: Math.max(cw / 2, Math.min(VW - cw / 2, catcher.position.x)), y: CY });
     if (bg) { bg.clear(); bg.fillGradientStyle(0x203a6b, 0x203a6b, 0x5fa8d3, 0x5fa8d3, 1); bg.fillRect(0, 0, VW, VH); }
     if (chip) chip.setPosition(VW / 2, Math.max(0, opts.top || 0) + 26);
-    if (big) big.setPosition(VW / 2, VH * .42);
   };
 
   function build() {
@@ -204,7 +204,6 @@ function playNow(parent, recIn, opts) {
     const pill = s.add.graphics(), pw = label.width + 32, ph = 36;                  // a rounded chip, as the other games' hint chips
     pill.fillStyle(0xffffff, .14); pill.fillRoundedRect(-pw / 2, 0, pw, ph, ph / 2); label.setY(ph / 2);
     chip = s.add.container(0, 0, [pill, label]).setDepth(5);
-    big = s.add.text(0, 0, 'Get ready!', { fontFamily: 'system-ui, sans-serif', fontStyle: '900', fontSize: ts(Math.min(VW, VH) * .08), color: '#ffffff' }).setOrigin(.5).setDepth(5).setResolution(R()).setAlpha(.9);
     VW = 0; layout();
     Events.on(engine, 'collisionStart', e => e.pairs.forEach(p => {
       const a = p.bodyA.parent, b = p.bodyB.parent;
@@ -219,7 +218,7 @@ function playNow(parent, recIn, opts) {
     s.input.on('pointermove', p => { if (p.isDown) tx = p.x / K(); });
     s.input.on('pointerup', () => { tx = null; });
     s.input.on('pointerupoutside', () => { tx = null; });
-    load.done(); phase = 'intro'; t0 = performance.now(); last = t0;
+    load.done(); phase = 'intro'; last = performance.now(); count = countdown(host, 'Catch the blocks and pile them up', onTouch('Drag', 'Hold the mouse button and drag') + ' to move the box. The run ends when a block falls out', () => stopped);
     watch.t = 0;
   }
 
@@ -274,10 +273,7 @@ function playNow(parent, recIn, opts) {
     const now = performance.now();
     watchFps(now); layout();
     const cam = s.cameras.main; if (cam.zoom !== K()) cam.setZoom(K());           // K can drop while playing (hidpi.js)
-    if (phase === 'intro') {
-      big.setScale(1 + .06 * Math.sin((now - t0) / 140));
-      if (now - t0 >= INTRO_MS) { phase = 'play'; playAt = nextAt = now; big.setVisible(false); if (opts.onStart) opts.onStart(); }
-    }
+    if (phase === 'intro' && count.over) { phase = 'play'; playAt = nextAt = now; if (opts.onStart) opts.onStart(); }
     if (phase === 'play' && !falling && now >= nextAt) spawn(now);
     if (phase === 'play' && now - playAt > 4000) chip.setAlpha(Math.max(0, 1 - (now - playAt - 4000) / 600));
     acc += Math.min(100, now - last); last = now;                                  // fixed physics steps; a long gap counts as one frame

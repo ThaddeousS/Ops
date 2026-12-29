@@ -92,7 +92,7 @@ function pubDef1(rec) {                                                         
               },
               create() {
                 createScene.call(this);
-                this.events.once('create', () => { load.set(.7, 'Getting ready\u2026'); warmUp(this, part => load.set(.7 + part * .3)).then(() => { if (mine === token) load.done(); }); });
+                this.events.once('create', () => { load.set(.7, 'Getting ready\u2026'); warmUp(this, part => load.set(.7 + part * .3)).then(() => { if (mine === token) { load.done(); this.begin(); } }); });
               },
               update: updateScene
             }

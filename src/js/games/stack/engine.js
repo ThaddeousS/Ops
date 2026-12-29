@@ -7,10 +7,12 @@
 // colour has a picture shows a strip of it (cover-cropped to the starting block, so a sliced block keeps its part).
 // Record: { id, mode: 'stack', speed, width, colors, count, useImgs, img0..img6, imgBy0..6, updated, name, level: [], player: {} }.
 // tidyStack(rec) clamps a record.
+import { showWhile } from '../art.js';
 import { PICTURES, isWebPic, picImg, picOf } from '../pictured/engine.js';
 import { playSfx } from '../sfx.js';
 import { rampAt } from '../ramp.js';
 import { canvasDensity } from '../density.js';
+import { countdown, onTouch } from '../countdown.js';
 export const SPEEDS = [
   { id: 'slow', name: 'Slow', v0: 110, dv: 8, max: 320 },
   { id: 'normal', name: 'Normal', v0: 150, dv: 12, max: 430 },                    // the built-in game's speeds
@@ -85,11 +87,11 @@ export function playStack(parent, recIn, opts = {}) {
   const size = () => { const dpr = dens.k(W, H); cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); g.setTransform(dpr, 0, 0, dpr, 0, 0); };
   size();
   const col = i => blockColour(pal, i, rec.count);
-  // the colours' pictures: drawn once decoded (a block shows its colour until then, or if one fails)
-  const pics = [], crops = [];
-  for (let k = 0; k < rec.count; k++) { const id = blockImg(rec, k); if (id) picImg(id).then(im => { pics[k] = im; }, () => {}); }
-  let raf = 0, alive = true, blocks, cur, chips = [], cam = 0, last = performance.now(), speed, base, level = 0;
-  const t0 = performance.now();                                                  // the run's start: it speeds up with time (ramp.js)
+  // the colours' pictures: drawn once decoded (a block shows its colour if one fails)
+  const pics = [], crops = [], need = [];
+  for (let k = 0; k < rec.count; k++) { const id = blockImg(rec, k); if (id) need.push(picImg(id).then(im => { pics[k] = im; }, () => {})); }
+  let raf = 0, alive = true, going = false, blocks, cur, chips = [], cam = 0, last = performance.now(), speed, base, level = 0;
+  let t0 = performance.now();                                                    // the run's start: it speeds up with time (ramp.js)
   const bw = Math.min(W * wd.f, wd.max);
   blocks = [{ x: (W - bw) / 2, w: bw, o: 0 }];                                    // o: how far into its picture strip the block's left edge is
   const crop = im => {                                                           // the picture cover-cropped to the starting block's shape
@@ -110,7 +112,7 @@ export function playStack(parent, recIn, opts = {}) {
   }
   const stop = () => { alive = false; cancelAnimationFrame(raf); cv.removeEventListener('pointerdown', drop); if (opts.keys) removeEventListener('keydown', onKey); };
   function drop() {
-    if (!alive) return;
+    if (!alive || !going) return;
     const b = blocks[blocks.length - 1], l = Math.max(cur.x, b.x), r = Math.min(cur.x + cur.w, b.x + b.w);
     let nx = l, nw = r - l, no = cur.o + (l - cur.x);
     if (nw <= 0) { stop(); draw(); playSfx('lose', .6); if (opts.onOver) opts.onOver(level); return; }
@@ -128,6 +130,7 @@ export function playStack(parent, recIn, opts = {}) {
     if (!alive) return;
     if (dens.frame(now)) size();
     const dt = Math.min(.05, (now - last) / 1000); last = now;
+    if (!going) { draw(); raf = requestAnimationFrame(loop); return; }           // loading, or the countdown
     speed = base * rampAt(now - t0);                                             // and 10% faster every 5 s on top (ramp.js)
     cur.x += cur.dir * speed * dt;
     if (cur.x + cur.w > W) { cur.x = W - cur.w; cur.dir = -1; }
@@ -152,7 +155,9 @@ export function playStack(parent, recIn, opts = {}) {
   cv.addEventListener('pointerdown', drop);
   if (opts.keys) addEventListener('keydown', onKey);
   if (window.__pxTest) cv.stkState = () => ({ level, cur: { ...cur }, top: { ...blocks[blocks.length - 1] }, speed, alive, W, colour: col(level), count: rec.count, pics: pics.map(p => !!p) });
-  if (opts.onStart) opts.onStart();
+  showWhile(parent, Promise.all(need)).then(() => {
+    if (alive) countdown(parent, 'Stack the blocks as high as you can', onTouch('Tap', 'Click or press Space') + ' to drop the sliding block', () => !alive, () => { going = true; t0 = performance.now(); if (opts.onStart) opts.onStart(); });
+  });
   raf = requestAnimationFrame(loop);
   return { stop, drop };
 }

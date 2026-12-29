@@ -1,12 +1,12 @@
 // A published Sling Shot puzzle as a feed minigame (published.js calls this for records with mode 'sling').
 // Scored in points, higher is better (blocks knocked down, plus a bonus per shot left when all are down).
 // def.canvas: a recorded run films the canvas (recorder.js).
-import { BG, SHOT_BONUS, bestPoints, blocksText, playSling, ptsText, tidySling } from './engine.js';
+import { BG, SHOT_BONUS, blocksText, goodPoints, nearPoints, playSling, ptsText, tidySling } from './engine.js';
 
 export function slingDef(recIn) {
   const rec = tidySling({ ...recIn, level: (recIn.level || []).slice() });
-  const best = bestPoints(rec) + Math.max(0, rec.shots - 1) * SHOT_BONUS;              // sample scores: a share of the best possible
-  const board = [['Zed', .9], ['NovaFox', .78], ['Mochi', .64], ['Quark', .5], ['Ghosty', .36]].map(([nm, k]) => ({ n: nm, s: Math.max(50, Math.round(best * k / 50) * 50) }));
+  const best = goodPoints(rec);                                                        // sample scores: shares of a very good run's, each one a real run could end on
+  const board = [['Zed', .9], ['NovaFox', .78], ['Mochi', .64], ['Quark', .5], ['Ghosty', .36]].map(([nm, k]) => ({ n: nm, s: nearPoints(rec, best * k) }));
   const fmt = v => v + (v === 1 ? ' point' : ' points');
   return {
     name: rec.name, pubId: rec.id, canvas: true, c1: BG[0], c2: BG[1],

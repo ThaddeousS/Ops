@@ -13,6 +13,7 @@ export function updateScene() {
     if (d) { if (s.hz) s.scrollBy(d, 0); else s.scrollBy(0, d); s.dragTo(pt); }
   }
   if (s.editing || s.finished) { s.walkAnim(s.editing ? 'idle' : false); return; }      // the editor: the idle cycle; at the end: still
+  if (s.counting) { s.walkAnim('idle'); return; }                                 // the countdown before a run
   if (s.tickEnemies) s.tickEnemies(s.time.now);
   if (s.t0 == null) s.t0 = s.time.now;                                           // the clock starts on the first frame
   if (s.onTick) { const all = s.level.filter(o => o.kind === 'collectable'); s.onTick(s.time.now - s.t0, all.filter(o => o.got).length, all.length, s.collectCounts(), all.reduce((n, x) => n + (x.got ? x.pts : 0), 0)); }

@@ -11,6 +11,7 @@ import { REPEAT, isMat, matImg, matKey, matScale, materialTextures } from './mat
 import { DEFAULT_BG, addBackdrop } from './platformer/backgrounds.js';
 import { DEFAULT_MUSIC, playMusic, playSfx, preloadMusic, preloadSfx, skinSfx, stopMusic } from './sfx.js';
 import { addTouchPad, touchScreen } from './touchpad.js';
+import { countdown } from './countdown.js';
 import { BOUNCE_MS, bounceAt, drawSpring, interTextures, springLayout } from './platformer/interactables.js';
 import { platformerEnemy } from './platformer/enemies.js';
 import { platformerTemplate } from './platformer/templates.js';
@@ -211,7 +212,7 @@ export function createScene() {
       g.lineStyle(1.5, oil ? 0x5fd6d0 : 0xffffff, .45); g.beginPath(); g.moveTo(c2[0].x, c2[0].y + 4); c2.forEach(q => g.lineTo(q.x, q.y + 4)); g.strokePath();
     });
   });
-  s.events.on('postupdate', () => { if (!s.editing && !s.finished) { s.syncPhys(); s.pollHits(); if (s.finished) return; if (s.auto) s.autoStep(); else s.follow(); } });   // after physics has moved the sprite, so the camera never trails it by a frame
+  s.events.on('postupdate', () => { if (!s.editing && !s.finished && !s.counting) { s.syncPhys(); s.pollHits(); if (s.finished) return; if (s.auto) s.autoStep(); else s.follow(); } });   // after physics has moved the sprite, so the camera never trails it by a frame
   s.clouds = [];
   s.ground = s.add.tileSprite(0, 0, 10, 10, 'mat_dirt').setTileScale(matScale());                        // picture only: the ground's body is rebuilt in layout()
   s.groundGrass = s.add.tileSprite(0, 0, 10, 12, 'mat_grass').setTileScale(matScale()).setDepth(1);
@@ -711,6 +712,21 @@ export function createScene() {
   const unarrow = () => removeEventListener('keydown', onArrow);
   s.events.once('shutdown', unarrow); s.events.once('destroy', unarrow);
 
+  // the countdown before every run (countdown.js): the level is shown, but physics, enemies, the clock and an
+  // auto-scroll wait. The first one waits for the loading screen (s.begin, called by phaser.js and published.js).
+  let loaded = false, turn = 0;
+  const count = () => {
+    const mine = ++turn; s.counting = !s.editing; if (s.editing) return;
+    s.matter.world.pause(); if (!loaded) return;
+    const touch = touchScreen(), fin = s.level.some(o => o.kind === 'finish'), jumpOnly = s.auto && HZ;
+    countdown(s.game.canvas.parentElement, fin ? 'Reach the finish' : 'Collect everything',
+      TD ? (touch ? 'Use the d-pad to move' : 'Arrow keys or WASD to move')
+        : (jumpOnly ? (touch ? 'Press Jump to jump' : 'Space, Up or click to jump') : touch ? 'Arrows to move, Jump button to jump' : 'Arrow keys to move, Space, Up or click to jump') + (s.auto ? '. Keep up with the screen' : ''),
+      () => mine !== turn, () => { s.counting = false; s.jumpAt = -1e9; s.t0 = null; s.matter.world.resume(); });
+  };
+  s.begin = () => { loaded = true; count(); };
+  s.events.once('destroy', () => { turn++; });
+
   s.api = {
     setEditing(on) {
       const was = s.editing; s.editing = on; s.drag = null; resetGoals();
@@ -718,6 +734,7 @@ export function createScene() {
       if (!on && (was || !s.start)) s.start = { x: s.player.x, y: s.player.y };                      // "Play again" returns here
       if (on) { s.matter.world.pause(); s.pv(0, 0); s.locked = false; }
       else { s.matter.world.resume(); pReset(s.player.x, s.player.y); s.sel = null; s.view(); }
+      count();
       s.grid.setVisible(on); updateSel(); updateHud();
     },
     setTool(t) { s.tool = t; s.drag = null; s.rotDrag = null; s.scaleDrag = null; updateSel(); },
@@ -800,7 +817,7 @@ export function createScene() {
     setMusic(id) { s.music = id; save(); },                                       // the toolbar's Music menu
     previewMusic(on) { s.musicPreview = on; },
     setVerify(on) { s.verify = on; },
-    freeze() { s.finished = true; s.matter.world.pause(); calm(); },
+    freeze() { turn++; s.counting = false; s.finished = true; s.matter.world.pause(); calm(); },
     check() {                                                                    // is there an objective players can complete?
       if (TD) return s.level.some(o => o.kind === 'finish') ? { ok: true } : { ok: false, msg: 'Your maze needs a finish line before it can be published. Add one from the + menu (Objectives).' };
       if (s.level.some(o => o.kind === 'finish' || o.kind === 'collectable')) return { ok: true };   // a finish line, or coins to collect
@@ -808,7 +825,7 @@ export function createScene() {
     },
     restart() {                                                                  // from the Level complete card
       resetGoals(); updateHud(); const st = s.start || { x: s.player.x, y: s.player.y };
-      calm(); pReset(st.x, st.y); s.matter.world.resume(); s.view();
+      calm(); pReset(st.x, st.y); s.matter.world.resume(); s.view(); count();
     },
     addObject(kind, x, y, variant) {
       if (kind === 'player') {                                                   // there is only one character: this moves it here and changes its skin

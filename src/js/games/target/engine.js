@@ -10,6 +10,7 @@ import { PICTURES, isWebPic, picImg, picOf } from '../pictured/engine.js';
 import { playSfx } from '../sfx.js';
 import { rampAt } from '../ramp.js';
 import { canvasDensity } from '../density.js';
+import { countdown, onTouch } from '../countdown.js';
 
 export const COLOURS = [
   { id: 'red', name: 'Red', c: '#ef4444', d: '#991b1b' },
@@ -91,14 +92,14 @@ export function targetSvg(recIn, uid = '') {
 
 // playTarget(parent, rec, opts) -> { stop }. opts: top (keep clear of a score bar), onStart(), onScore(hits),
 // onStrike(strikes), onOver(hits).
-const INTRO_MS = 1300, MAX_LIVE = 6, POP_MS = 150, OUT_MS = 160;
+const MAX_LIVE = 6, POP_MS = 150, OUT_MS = 160;
 export function playTarget(parent, recIn, opts = {}) {
   const rec = tidyTarget({ ...recIn }), sp = speedOf(rec.speed), sz = sizeOf(rec.size), kinds = rec.bad + 1;
   parent.textContent = '';
   const cv = document.createElement('canvas'); cv.style.cssText = 'display:block;width:100%;height:100%;touch-action:none';
   parent.appendChild(cv);
   const g = cv.getContext('2d');
-  let W = 0, H = 0, dpr = 1, stopped = false, raf = 0, phase = 'load', t0 = 0, playAt = 0, overAt = 0, nextAt = 0, hits = 0, strikes = 0, life = sp.life, every = sp.every, flash = 0, missText = null;
+  let W = 0, H = 0, dpr = 1, stopped = false, count = null, raf = 0, phase = 'load', t0 = 0, playAt = 0, overAt = 0, nextAt = 0, hits = 0, strikes = 0, life = sp.life, every = sp.every, flash = 0, missText = null;
   const targets = [], fx = [], pics = [];
   const dens = canvasDensity();                                                  // device px per CSS px, lowered when frames run slow (density.js)
   const layout = () => {
@@ -111,7 +112,7 @@ export function playTarget(parent, recIn, opts = {}) {
   const area = () => { const y0 = top() + chipH() + 34, pad = Math.max(8, Math.min(W, H) * .03); return { x0: pad, y0, x1: W - pad, y1: H - pad }; };
   const radius = () => { const a = area(); return Math.max(20, Math.min(90, Math.min(a.x1 - a.x0, a.y1 - a.y0) * sz.f)); };
   Promise.all(Array.from({ length: kinds }, (_, k) => { const id = kindImg(rec, k); return id ? picImg(id).then(im => { pics[k] = im; }, () => {}) : null; }))
-    .then(() => { if (!stopped) { phase = 'intro'; t0 = performance.now(); } });
+    .then(() => { if (!stopped) { phase = 'intro'; t0 = performance.now(); count = countdown(parent, 'Tap only ' + aimText(rec), onTouch('Tap', 'Click') + ' them before they shrink away', () => stopped); } });
 
   const spawn = now => {
     const live = targets.filter(t => !t.out);
@@ -160,7 +161,7 @@ export function playTarget(parent, recIn, opts = {}) {
     if (stopped) return;
     dens.frame(now); layout();
     if (W && H) {
-      if (phase === 'intro' && now - t0 >= INTRO_MS) { phase = 'play'; nextAt = playAt = now; if (opts.onStart) opts.onStart(); }
+      if (phase === 'intro' && count.over) { phase = 'play'; nextAt = playAt = now; if (opts.onStart) opts.onStart(); }
       if (phase === 'play') {
         if (now >= nextAt) { spawn(now); nextAt = now + every / rampAt(now - playAt) * (.75 + Math.random() * .5); }   // 10% faster every 5 s (ramp.js)
         targets.forEach(t => { if (!t.out && now - t.born > t.life) { t.out = now; if (t.k === 0 && phase === 'play') strike(t.x, t.y, now, 'Missed!'); } });
@@ -192,9 +193,9 @@ export function playTarget(parent, recIn, opts = {}) {
       g.lineWidth = 4; g.lineCap = 'round'; g.strokeStyle = on ? '#ef4444' : 'rgba(255,255,255,.22)';
       g.beginPath(); g.moveTo(x - ms / 1.6, sy - ms / 1.6); g.lineTo(x + ms / 1.6, sy + ms / 1.6); g.moveTo(x + ms / 1.6, sy - ms / 1.6); g.lineTo(x - ms / 1.6, sy + ms / 1.6); g.stroke();
     }
-    if (phase === 'load' || phase === 'intro') {
+    if (phase === 'load') {
       g.fillStyle = 'rgba(255,255,255,.85)'; g.textAlign = 'center'; g.font = '900 ' + Math.round(Math.min(W, H) * .07) + 'px system-ui, sans-serif';
-      g.fillText(phase === 'load' ? 'Loading\u2026' : 'Get ready!', W / 2, H / 2); g.textAlign = 'left';
+      g.fillText('Loading\u2026', W / 2, H / 2); g.textAlign = 'left';
     }
     targets.forEach(t => {
       const a = now - t.born, pop = Math.min(1, a / POP_MS), out = t.out ? Math.max(0, 1 - (now - t.out) / OUT_MS) : 1;

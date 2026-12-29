@@ -8,6 +8,7 @@
 import { PICTURES, isWebPic, picImg, picOf } from '../pictured/engine.js';
 import { playSfx } from '../sfx.js';
 import { canvasDensity } from '../density.js';
+import { countdown, onTouch } from '../countdown.js';
 export const FACES = [                                                           // colour and a shape, so the faces differ without colour too
   { id: 'red', name: 'Red', c: '#ef4444', d: '#b91c1c', sym: 'circle' },
   { id: 'blue', name: 'Blue', c: '#3b82f6', d: '#1d4ed8', sym: 'square' },
@@ -87,7 +88,7 @@ export function matchSvg(rec, uid = '') {
 }
 
 /* -------------------------------------------------------------------- play */
-const FLIP_MS = 170, SOLVED_MS = 1000, SPIN_STEP = 150, SPINS = 3, WAVE_MS = 380;   // the solved board, then each square spins through SPINS faces (a wave across the board) to its start
+const FLIP_MS = 170, SOLVED_MS = 150, SPIN_STEP = 150, SPINS = 3, WAVE_MS = 380;   // the solved board, then each square spins through SPINS faces (a wave across the board) to its start
 // Plays rec in parent (which it fills). opts: onStart() when squares can be tapped, onTick(ms), onWin(ms),
 // top: px at the top kept clear (the feed's score bar). Returns { stop }.
 export function playMatch(parent, recIn, opts = {}) {
@@ -113,9 +114,9 @@ export function playMatch(parent, recIn, opts = {}) {
   const syms = FACES.map(f => f.sym);
   // the faces' pictures (Use images): the intro waits until they're decoded; one that fails keeps its colour
   const pics = FACES.map(() => null), cr = crop(C, Rw);
-  let ready = false;
+  let ready = false, count = null;
   Promise.all(FACES.map((f, k) => { const id = k < F && faceImg(rec, k); return id ? picImg(id).then(im => { pics[k] = im; }, () => {}) : null; }))
-    .then(() => { ready = true; t0 = performance.now(); dirty = true; });
+    .then(() => { if (stopped) return; ready = true; dirty = true; count = countdown(parent, 'Make ' + goalText(rec), onTouch('Tap', 'Click') + ' a square to turn it to its next face', () => stopped, () => { t0 = performance.now(); }); });
   const slice = (im, c, r, n = 1, m = 1) => { const kx = im.naturalWidth / 960, ky = im.naturalHeight / 720; return [(cr.x + c * cr.w / C) * kx, (cr.y + r * cr.h / Rw) * ky, cr.w / C * n * kx, cr.h / Rw * m * ky]; };
   const dens = canvasDensity();                                                  // device px per CSS px, lowered when frames run slow (density.js)
   const layout = () => {
@@ -184,7 +185,7 @@ export function playMatch(parent, recIn, opts = {}) {
     if (!L) return;
     if (!ready) { if (dirty) { draw(now); dirty = false; } return; }
     if (!playAt) {                                                                // the intro's flips, then the timer starts
-      const t = now - t0;
+      const t = count.over ? now - t0 : 0;                                       // the solved board shows during the countdown
       if (!shuffled && t >= SOLVED_MS) { shuffled = true; playSfx('shuffle', .45); }   // the squares start spinning
       spins.forEach((l, i) => { let sp = null; for (const x of l) if (t >= x.at) sp = x; if (sp) { from[i] = sp.from; to[i] = sp.to; flipAt[i] = t0 + sp.at; } });
       if (t >= introMs) { spins.forEach((l, i) => { to[i] = board[i]; flipAt[i] = 0; }); playAt = now; dirty = true; if (opts.onStart) opts.onStart(); }

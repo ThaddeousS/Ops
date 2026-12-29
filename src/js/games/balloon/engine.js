@@ -12,6 +12,7 @@ import { COLOURS, colourOf } from '../target/engine.js';
 import { playSfx } from '../sfx.js';
 import { rampAt } from '../ramp.js';
 import { canvasDensity } from '../density.js';
+import { countdown, onTouch } from '../countdown.js';
 
 export { COLOURS };
 // rise: ms to float up the whole screen at the start, every: ms between balloons, min: the quickest rise it gets to
@@ -85,14 +86,14 @@ export function balloonSvg(recIn, uid = '') {
 
 // playBalloon(parent, rec, opts) -> { stop }. opts: top (keep clear of a score bar), onStart(), onScore(hits),
 // onStrike(strikes), onOver(hits).
-const INTRO_MS = 1300, MAX_LIVE = 9, POP_MS = 260;
+const MAX_LIVE = 9, POP_MS = 260;
 export function playBalloon(parent, recIn, opts = {}) {
   const rec = tidyBalloon({ ...recIn }), sp = speedOf(rec.speed), kinds = rec.colors;
   parent.textContent = '';
   const cv = document.createElement('canvas'); cv.style.cssText = 'display:block;width:100%;height:100%;touch-action:none';
   parent.appendChild(cv);
   const g = cv.getContext('2d');
-  let W = 0, H = 0, dpr = 1, stopped = false, raf = 0, phase = 'load', t0 = 0, playAt = 0, overAt = 0, nextAt = 0, hits = 0, strikes = 0, rise = sp.rise, every = sp.every, flash = 0, last = 0, sinceGood = 0;
+  let W = 0, H = 0, dpr = 1, stopped = false, count = null, raf = 0, phase = 'load', t0 = 0, playAt = 0, overAt = 0, nextAt = 0, hits = 0, strikes = 0, rise = sp.rise, every = sp.every, flash = 0, last = 0, sinceGood = 0;
   const balloons = [], fx = [], pics = [];
   const dens = canvasDensity();                                                  // device px per CSS px, lowered when frames run slow (density.js)
   const layout = () => {
@@ -105,7 +106,7 @@ export function playBalloon(parent, recIn, opts = {}) {
   const topLine = () => top() + chipH() + 34;                                    // a balloon whose bottom passes this has got away
   const rxOf = () => Math.max(24, Math.min(58, Math.min(W * .085, H * .055)));
   Promise.all(Array.from({ length: kinds }, (_, k) => { const id = kindImg(rec, k); return id ? picImg(id).then(im => { pics[k] = im; }, () => {}) : null; }))
-    .then(() => { if (!stopped) { phase = 'intro'; t0 = performance.now(); } });
+    .then(() => { if (!stopped) { phase = 'intro'; t0 = performance.now(); count = countdown(parent, 'Pop only ' + aimText(rec), onTouch('Tap', 'Click') + ' them before they float away', () => stopped); } });
 
   const spawn = now => {
     if (balloons.filter(b => !b.out).length >= MAX_LIVE) return;
@@ -155,7 +156,7 @@ export function playBalloon(parent, recIn, opts = {}) {
     dens.frame(now); layout();
     const dt = Math.min(50, last ? now - last : 16); last = now;
     if (W && H) {
-      if (phase === 'intro' && now - t0 >= INTRO_MS) { phase = 'play'; nextAt = playAt = now; if (opts.onStart) opts.onStart(); }
+      if (phase === 'intro' && count.over) { phase = 'play'; nextAt = playAt = now; if (opts.onStart) opts.onStart(); }
       if (phase === 'play' && now >= nextAt) { spawn(now); nextAt = now + every / rampAt(now - playAt) * (.7 + Math.random() * .6); }   // 10% faster every 5 s (ramp.js)
       balloons.forEach(b => {                                                     // rise and sway; after the run they keep floating up
         if (b.popped) return;
@@ -226,9 +227,9 @@ export function playBalloon(parent, recIn, opts = {}) {
       g.lineWidth = 4; g.lineCap = 'round'; g.strokeStyle = on ? '#ef4444' : 'rgba(255,255,255,.22)';
       g.beginPath(); g.moveTo(x - ms / 1.6, sy - ms / 1.6); g.lineTo(x + ms / 1.6, sy + ms / 1.6); g.moveTo(x + ms / 1.6, sy - ms / 1.6); g.lineTo(x - ms / 1.6, sy + ms / 1.6); g.stroke();
     }
-    if (phase === 'load' || phase === 'intro') {
+    if (phase === 'load') {
       g.fillStyle = 'rgba(255,255,255,.85)'; g.textAlign = 'center'; g.font = '900 ' + Math.round(Math.min(W, H) * .07) + 'px system-ui, sans-serif';
-      g.fillText(phase === 'load' ? 'Loading\u2026' : 'Get ready!', W / 2, H / 2); g.textAlign = 'left';
+      g.fillText('Loading\u2026', W / 2, H / 2); g.textAlign = 'left';
     }
   };
   raf = requestAnimationFrame(frame);

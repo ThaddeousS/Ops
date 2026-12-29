@@ -10,6 +10,7 @@
 import { PICTURES, isWebPic, picImg, picOf } from '../pictured/engine.js';
 import { playSfx } from '../sfx.js';
 import { canvasDensity } from '../density.js';
+import { countdown, onTouch } from '../countdown.js';
 import { BACK_ART, SYM_ART } from './pairs-data.js';
 import { loadPic, showWhile } from '../art.js';
 import { PAIRS, backOf, layOut, mix, tidyBase } from './logic.js';
@@ -76,10 +77,10 @@ export function playPairs(parent, recIn, opts = {}) {
   const cards = mix([...rec.level.keys(), ...rec.level.keys()]).map(k => ({ k, look: lookOf(rec, k), up: false, flipAt: 0, gone: 0 }));   // a new shuffle every play
   const introMs = n * DEAL_STEP + DEAL_MS;
   const art = [], pics = []; let back = null;
-  let stopped = false, raf = 0, W = 0, H = 0, dpr = 1, L = null, sprites = null, ready = false, t0 = 0, playAt = 0, wonAt = 0, done = false, dirty = true, lastSec = -1, open = [], downAt = 0, found = 0, tries = 0;
+  let stopped = false, raf = 0, W = 0, H = 0, dpr = 1, L = null, sprites = null, ready = false, count = null, t0 = 0, playAt = 0, wonAt = 0, done = false, dirty = true, lastSec = -1, open = [], downAt = 0, found = 0, tries = 0;
   showWhile(parent, Promise.all([loadPic(backSrc(rec.back)).then(i => { back = i; }),
     ...rec.level.flatMap((o, k) => { const id = pairImg(rec, k); return [loadPic(SYM_ART[o.s]).then(i => { art[k] = i; }), id ? picImg(id).then(i => { pics[k] = i; }, () => {}) : null]; })
-  ])).then(() => { if (stopped) return; ready = true; sprites = null; dirty = true; t0 = performance.now(); playSfx('shuffle', .4); });
+  ])).then(() => { if (stopped) return; ready = true; sprites = null; dirty = true; t0 = performance.now(); playSfx('shuffle', .4); count = countdown(parent, 'Find the cards that match', onTouch('Tap', 'Click') + ' two cards at a time to turn them over', () => stopped); });
 
   const dens = canvasDensity();                                                  // device px per CSS px, lowered when frames run slow (density.js)
   const layout = () => {
@@ -132,7 +133,7 @@ export function playPairs(parent, recIn, opts = {}) {
     raf = requestAnimationFrame(frame);
     dens.frame(now); if (layout()) dirty = true;
     if (!L) return;
-    if (ready && !playAt && now - t0 >= introMs) { playAt = now; dirty = true; if (opts.onStart) opts.onStart(); if (opts.onPairs) opts.onPairs(0, total, 0); }
+    if (ready && !playAt && count.over && now - t0 >= introMs) { playAt = now; dirty = true; if (opts.onStart) opts.onStart(); if (opts.onPairs) opts.onPairs(0, total, 0); }
     if (playAt && !wonAt) {
       const ms = now - playAt, sec = Math.floor(ms / 100); if (sec !== lastSec) { lastSec = sec; if (opts.onTick) opts.onTick(ms); }
       if (downAt && now >= downAt) { turnBack(now); playSfx('flip', .3); }

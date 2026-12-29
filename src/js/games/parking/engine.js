@@ -4,6 +4,7 @@
 // (npm run parking): white vehicles tinted here, on a canvas by multiplying, in thumbnails with an SVG filter.
 import { playSfx } from '../sfx.js';
 import { canvasDensity } from '../density.js';
+import { countdown } from '../countdown.js';
 import { PARKING_ART as ART } from './parking-data.js';
 import { loadPics, showWhile } from '../art.js';
 import { DIRS4, SIDES, cellsOf, exitCell, findPath, gridOf, isAcross, lenOf, paintOf, tidyParking } from './logic.js';
@@ -103,7 +104,7 @@ export function playParking(parent, recIn, opts = {}) {
     if (stopped) return;
     ready = true;
     if (findPath(rec, gridOf(rec))) { if (opts.onFail) opts.onFail('The way out is already clear. Park some cars in it first.'); return; }
-    playAt = performance.now(); playSfx('car_horn', .4); if (opts.onStart) opts.onStart();
+    countdown(parent, 'Get the red car to the exit', 'Drag the parked cars out of its way', () => stopped, () => { playAt = performance.now(); playSfx('car_horn', .4); if (opts.onStart) opts.onStart(); });
   });
 
   const layout = () => {

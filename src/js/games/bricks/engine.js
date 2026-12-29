@@ -15,12 +15,13 @@ import { colourOf } from '../target/engine.js';
 import { playSfx } from '../sfx.js';
 import { rampAt } from '../ramp.js';
 import { canvasDensity } from '../density.js';
+import { countdown, onTouch } from '../countdown.js';
 import { AH, AW, AX, AY, COL_IDS, H, W, WALL, brickOf, paddleOf, speedOf, tidyBase } from './logic.js';
 
 export const BG = ['#1b1446', '#0d2b52'];
 export const CLEAR_PTS = 200;
 const PY = 900, PH = 20, R = 11, GAP = 2;                                         // the paddle's top edge and thickness, a ball's radius, the space round a brick
-const MAX_ANGLE = 58 * Math.PI / 180, INTRO_MS = 1500, NEXT_BALL_MS = 1300, BACK_MS = 900;
+const MAX_ANGLE = 58 * Math.PI / 180, NEXT_BALL_MS = 1300, BACK_MS = 900;
 
 export function tidyBricks(r) {
   tidyBase(r);
@@ -79,7 +80,7 @@ export function playBricks(parent, recIn, opts = {}) {
   const grid = new Array(cols * rows).fill(null), cells = rec.level.map(o => ({ c: o.c, r: o.r, k: COL_IDS.indexOf(o.col), on: true }));
   cells.forEach(b => { grid[b.r * cols + b.c] = b; });
   const pics = [], boxes = COL_IDS.map((_, k) => usesCol(rec, k) ? boxOf(rec, k) : null);
-  let vw = 0, vh = 0, dpr = 1, k = 1, ox = 0, oy = 0, stopped = false, raf = 0, phase = 'load', t0 = 0, playAt = 0, overAt = 0, last = 0, lastWall = 0;
+  let vw = 0, vh = 0, dpr = 1, k = 1, ox = 0, oy = 0, stopped = false, count = null, raf = 0, phase = 'load', t0 = 0, playAt = 0, overAt = 0, last = 0, lastWall = 0;
   let px = W / 2, touch = null, keyL = false, keyR = false, points = 0, broken = 0, walls = 0, left = cells.length, backAt = 0;
   const balls = Array.from({ length: rec.balls }, (_, i) => ({ i, x: 0, y: 0, dx: 0, dy: 0, wait: true, row: 0, trail: [] })), fx = [];
   const dens = canvasDensity();                                                  // device px per CSS px, lowered when frames run slow (density.js)
@@ -130,7 +131,7 @@ export function playBricks(parent, recIn, opts = {}) {
 
   Promise.all(COL_IDS.map((_, i) => { const id = usesCol(rec, i) && colImg(rec, i); return id ? picImg(id).then(im => { pics[i] = im; }, () => {}) : null; })).then(() => {
     if (stopped) return;
-    vw = 0; phase = left ? 'intro' : 'none'; t0 = performance.now();              // vw = 0: paint again, with the pictures
+    vw = 0; phase = left ? 'intro' : 'none'; t0 = performance.now(); if (left) count = countdown(parent, rec.balls > 1 ? 'Break the bricks and keep the balls up' : 'Break the bricks and keep the ball up', onTouch('Slide your finger to move the paddle', 'Move the mouse or press the left and right arrows'), () => stopped);              // vw = 0: paint again, with the pictures
     if (!left && opts.onFail) opts.onFail('There are no bricks yet. Add some first.');
   });
 
@@ -230,7 +231,7 @@ export function playBricks(parent, recIn, opts = {}) {
     dens.frame(now); layout();
     const dt = Math.min(50, last ? now - last : 16) / 1000; last = now;
     if (vw && vh) {
-      if (phase === 'intro' && now - t0 >= INTRO_MS) { phase = 'play'; playAt = now; if (opts.onStart) opts.onStart(); }
+      if (phase === 'intro' && count.over) { phase = 'play'; playAt = now; if (opts.onStart) opts.onStart(); }
       if (phase !== 'load' && phase !== 'over') step(dt, now);
       for (let i = fx.length - 1; i >= 0; i--) if (now - fx[i].at > fx[i].ms) fx.splice(i, 1);
       draw(now);
@@ -262,9 +263,8 @@ export function playBricks(parent, recIn, opts = {}) {
       g.fillStyle = '#fff'; g.beginPath(); g.arc(b.x - R * .16, b.y - R * .18, R * .76, 0, Math.PI * 2); g.fill();
     });
     if (phase === 'play' || phase === 'over' || phase === 'done') return;
-    g.fillStyle = '#fff'; g.font = '900 52px system-ui, sans-serif'; g.fillText(phase === 'load' ? 'Loading\u2026' : phase === 'none' ? 'No bricks yet' : 'Get ready!', W / 2, 600);
-    if (phase === 'intro') {                                                       // how to play, with an arrow each side of the paddle
-      g.font = '700 26px system-ui, sans-serif'; g.fillStyle = 'rgba(255,255,255,.8)'; g.fillText('Slide the paddle left and right', W / 2, 655);
+    g.fillStyle = '#fff'; g.font = '900 52px system-ui, sans-serif'; g.fillText(phase === 'load' ? 'Loading\u2026' : phase === 'none' ? 'No bricks yet' : '', W / 2, 600);
+    if (phase === 'intro') {                                                       // an arrow each side of the paddle
       const s = 8 * Math.sin((now - t0) / 160); g.lineWidth = 6; g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#ffd23f'; g.beginPath();
       [-1, 1].forEach(d => { const x = px + d * (pw / 2 + 30 + s); g.moveTo(x, PY - 6); g.lineTo(x + d * 16, PY + 10); g.lineTo(x, PY + 26); }); g.stroke();
     }

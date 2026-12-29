@@ -187,12 +187,18 @@ export function recStart(S) {                          // a run starts
     try { mr = new MediaRecorder(out); }                    // the browser's own default format
     catch (e2) { console.warn('MediaRecorder failed:', e.name, e.message, e2.name, e2.message); toast('This browser can\u2019t record video'); release(); return; }
   }
-  const r = run = { S, mr, g, chunks: [], t0: performance.now(), phase: 'rec', end: null, label: null, secs: 0, max: getLimits().seconds, visibility: armedVis };
+  const r = run = { S, mr, g, chunks: [], t0: performance.now(), at: performance.now(), phase: 'rec', end: null, label: null, secs: 0, max: getLimits().seconds, visibility: armedVis };
   mr.ondataavailable = e => { if (e.data && e.data.size) r.chunks.push(e.data); };
   mr.onstop = () => stopped(r);
   draw(r);                                                     // the first frame is ready before recording begins
   mr.start(1000);
-  const frame = () => { if (r.phase === 'rec' || r.phase === 'tail') { draw(r); r.raf = requestAnimationFrame(frame); } };
+  // the countdown before the run isn't filmed: it would use up the plan's seconds
+  const hold = () => {
+    const now = performance.now(), on = r.phase === 'rec' && !!S.el.querySelector('.gcount:not(.out)');
+    if (on) { r.t0 += now - r.at; if (mr.state === 'recording') mr.pause(); } else if (mr.state === 'paused') mr.resume();
+    r.at = now;
+  };
+  const frame = () => { hold(); if (r.phase === 'rec' || r.phase === 'tail') { draw(r); r.raf = requestAnimationFrame(frame); } };
   r.raf = requestAnimationFrame(frame);
   r.tick = setInterval(() => {
     const s = Math.min(r.max, (performance.now() - r.t0) / 1000);

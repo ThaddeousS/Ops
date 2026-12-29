@@ -14,6 +14,7 @@ import { PICTURES, isWebPic, picImg, picOf } from '../pictured/engine.js';
 import { COLOURS, colourOf } from '../target/engine.js';
 import { playPiano, playSfx } from '../sfx.js';
 import { canvasDensity } from '../density.js';
+import { countdown, onTouch } from '../countdown.js';
 
 // a song: note names with octave, ':beats' when not one beat, 'R' a rest. hold: how long (ms) a note over a beat has to be
 // held, a little less than it lasts so there's time to let go before the next one; 0 for a plain tap
@@ -126,7 +127,7 @@ export function previewSong(id, notes = 10) {
 // playNoteDrop(parent, rec, opts) -> { stop }. opts: top (keep clear of a score bar), keys (number keys 1..n and
 // A S D F G H play the lanes), onStart(), onScore(points, stats), onOver(stats). stats: { points, hit, perfect, good,
 // miss, total, streak, best, long, held } (long: how many notes have a tail, held: how many were held to the end).
-const INTRO_MS = 1300, LEAD_MS = 500, END_MS = 900;
+const LEAD_MS = 500, END_MS = 900;
 const KEYS = 'asdfgh';
 export function playNoteDrop(parent, recIn, opts = {}) {
   const rec = tidyNoteDrop({ ...recIn }), song = songOf(rec.song), n = rec.lanes, fall = speedOf(rec.speed).fall, lane = laneOf(song, n);
@@ -138,7 +139,7 @@ export function playNoteDrop(parent, recIn, opts = {}) {
   const notes = song.notes.map(x => ({ ...x, k: lane(x.midi), res: null, at: 0, val: 0, mult: 1, holding: false, let: null, mute: null })), pics = [], fx = [], held = new Map(), pressAt = new Array(n).fill(-1e9);
   const st = { points: 0, hit: 0, perfect: 0, good: 0, miss: 0, total: notes.length, streak: 0, best: 0, long: notes.filter(x => x.hold).length, held: 0 };
   const isHeld = k => [...held.values()].includes(k);                            // held: pointer id or key code -> its lane
-  let W = 0, H = 0, dpr = 1, stopped = false, raf = 0, phase = 'load', t0 = 0, songAt = 0, overAt = 0;
+  let W = 0, H = 0, dpr = 1, stopped = false, count = null, raf = 0, phase = 'load', t0 = 0, songAt = 0, overAt = 0;
   const dens = canvasDensity();                                                  // device px per CSS px, lowered when frames run slow (density.js)
   const layout = () => {
     const w = parent.clientWidth, h = parent.clientHeight; if (!w || !h) return;
@@ -154,7 +155,7 @@ export function playNoteDrop(parent, recIn, opts = {}) {
   const startY = () => top() + chipH() + 26;                                     // where notes come into view
   const yAt = (t, now) => hitY() - (t - (now - songAt)) / fall * (hitY() - startY());
   Promise.all(Array.from({ length: n }, (_, k) => { const id = laneImg(rec, k); return id ? picImg(id).then(im => { pics[k] = im; }, () => {}) : null; }))
-    .then(() => { if (!stopped) { phase = 'intro'; t0 = performance.now(); } });
+    .then(() => { if (!stopped) { phase = 'intro'; t0 = performance.now(); count = countdown(parent, 'Play each note as it reaches its circle', (opts.keys ? onTouch('Tap its key', 'Click its key or press 1 to ' + n) : 'Tap its key') + ', and hold the ones with a tail', () => stopped); } });
 
   const judge = (k, now) => {                                                    // a tap on lane k: the nearest open note there in reach
     pressAt[k] = now;
@@ -205,7 +206,7 @@ export function playNoteDrop(parent, recIn, opts = {}) {
     if (stopped) return;
     dens.frame(now); layout();
     if (W && H) {
-      if (phase === 'intro' && now - t0 >= INTRO_MS) { phase = 'play'; songAt = now + fall + LEAD_MS; if (opts.onStart) opts.onStart(); }
+      if (phase === 'intro' && count.over) { phase = 'play'; songAt = now + fall + LEAD_MS; if (opts.onStart) opts.onStart(); }
       if (phase === 'play') {
         const s = now - songAt;
         notes.forEach(x => { if (!x.res && s - x.t > GOOD_MS) { x.res = 'miss'; x.at = now; st.miss++; st.streak = 0; said(x.k, { kind: 'miss', at: now }); } });
@@ -310,9 +311,9 @@ export function playNoteDrop(parent, recIn, opts = {}) {
     rr(cx + ch * .5, ty + ch - 6, cw - ch, 3, 1.5); g.fillStyle = 'rgba(255,255,255,.18)'; g.fill();
     if (prog > 0) { rr(cx + ch * .5, ty + ch - 6, (cw - ch) * prog, 3, 1.5); g.fillStyle = '#fde68a'; g.fill(); }
     if (st.streak >= 5) { g.textAlign = 'center'; g.font = '800 ' + Math.round(fs * .9) + 'px system-ui, sans-serif'; g.fillStyle = '#fde68a'; g.fillText(st.streak + ' in a row', W / 2, ty + ch + 16); }
-    if (phase === 'load' || phase === 'intro') {
+    if (phase === 'load') {
       g.fillStyle = 'rgba(255,255,255,.85)'; g.textAlign = 'center'; g.font = '900 ' + Math.round(Math.min(W, H) * .07) + 'px system-ui, sans-serif';
-      g.fillText(phase === 'load' ? 'Loading\u2026' : 'Get ready!', W / 2, (sy + hy) / 2);
+      g.fillText('Loading\u2026', W / 2, (sy + hy) / 2);
     }
     g.textAlign = 'left'; g.textBaseline = 'alphabetic';
   };

@@ -10,6 +10,7 @@
 import { playSfx, playTone } from '../sfx.js';
 import { PICTURES, isWebPic, picImg, picOf } from '../pictured/engine.js';
 import { canvasDensity } from '../density.js';
+import { countdown, onTouch } from '../countdown.js';
 
 // clockwise from the top left; tones a pentatonic scale, low to high
 export const COLOURS = [
@@ -143,9 +144,9 @@ export function playCopycat(parent, recIn, opts = {}) {
 
   let alive = true, raf = 0, phase = 'intro', t0 = performance.now(), seq = [], step = 0, rounds = 0, deadline = 0, lit = -1, litUntil = 0, chip = 'Get ready\u2026', next = 0, failPad = -1;
   const pics = [];
-  let ready = false;
+  let count = null;
   Promise.all(Array.from({ length: n }, (_, k) => { const id = padImg(rec, k); return id ? picImg(id).then(im => { pics[k] = im; }, () => {}) : null; }))
-    .then(() => { ready = true; t0 = performance.now(); });                      // "Get ready" counts from when the pictures are in
+    .then(() => { if (alive) count = countdown(parent, 'Watch the colours, then repeat them', onTouch('Tap', 'Click') + ' the pads in the same order', () => !alive); });   // once the pictures are in
   const add = () => seq.push(Math.floor(Math.random() * n));
   const light = (k, ms, tone = true) => { lit = k; litUntil = performance.now() + ms; if (tone) playTone(COLOURS[k].f, ms / 1000); };
   const lose = why => {
@@ -164,7 +165,7 @@ export function playCopycat(parent, recIn, opts = {}) {
   }
   const startShow = now => { add(); step = 0; phase = 'show'; chip = 'Watch\u2026'; t0 = now + 250; };
   function tick(now) {
-    if (phase === 'intro' && ready && now - t0 > 1000) { if (opts.onStart) opts.onStart(); startShow(now); }
+    if (phase === 'intro' && count && count.over) { if (opts.onStart) opts.onStart(); startShow(now); }
     else if (phase === 'pause' && now >= next) startShow(now);
     else if (phase === 'show') {
       const per = flash + gap;                                                   // step: how many pads of the pattern have lit so far

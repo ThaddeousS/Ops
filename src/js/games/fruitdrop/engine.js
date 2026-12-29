@@ -10,6 +10,7 @@ import { PICTURES, isWebPic, picImg, picOf } from '../pictured/engine.js';
 import { playSfx } from '../sfx.js';
 import { rampAt } from '../ramp.js';
 import { canvasDensity } from '../density.js';
+import { countdown, onTouch } from '../countdown.js';
 import { FRUIT_ART as ART } from './fruitdrop-data.js';
 import { loadPics } from '../art.js';
 import { BADS, FEET, HALF, HANG, PTS, RIM, TIME_MS, W, fruitOf, plan, runOf, tidyBase } from './logic.js';
@@ -47,7 +48,7 @@ export function fruitSvg(recIn, uid = '') {
 }
 
 /* -------------------------------------------------------------------- play */
-const INTRO_MS = 1500, HANG_MS = 700, OVER_MS = 1100, WH = 940;                   // HANG_MS: how long a fruit grows and shakes in the tree first; WH: the height of the play area
+const HANG_MS = 700, OVER_MS = 1100, WH = 940;                   // HANG_MS: how long a fruit grows and shakes in the tree first; WH: the height of the play area
 const FR = 34, KID = 178, STRIDE = 21;                                            // a fruit's radius, a frame's height (feet at .94 of it), units run per frame
 const pics = {};
 const loadArt = () => loadPics(Object.entries(ART).map(([k, a]) => [k, a.src]), pics);
@@ -60,11 +61,11 @@ export function playFruit(parent, recIn, opts = {}) {
   cv.style.cssText = 'display:block;width:100%;height:100%;touch-action:none';
   cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'Fruit Drop: catch only ' + aimText(rec));
   parent.appendChild(cv);
-  let vw = 0, vh = 0, dpr = 1, k = 1, ox = 0, oy = 0, stopped = false, raf = 0, phase = 'load', t0 = 0, playAt = 0, overAt = 0, last = 0, points = 0, got = 0, wrong = 0, flash = 0;
+  let vw = 0, vh = 0, dpr = 1, k = 1, ox = 0, oy = 0, stopped = false, count = null, raf = 0, phase = 'load', t0 = 0, playAt = 0, overAt = 0, last = 0, points = 0, got = 0, wrong = 0, flash = 0;
   let x = W / 2, vx = 0, face = 1, step = 0, squash = 0, aim = null, touch = null, keyL = false, keyR = false;   // aim: where the mouse or finger is (units), or null
   const mine = [], pile = [], fx = [], dens = canvasDensity();                    // device px per CSS px, lowered when frames run slow (density.js)
   Promise.all([loadArt(), ...Array.from({ length: rec.bads + 1 }, (_, i) => { const id = kindImg(rec, i); return id ? picImg(id).then(im => { mine[i] = im; }, () => {}) : null; })])
-    .then(() => { if (!stopped) { vw = 0; phase = 'intro'; t0 = performance.now(); } });   // vw = 0: the background is drawn again, now with its pictures
+    .then(() => { if (!stopped) { vw = 0; phase = 'intro'; t0 = performance.now(); count = countdown(parent, 'Catch only ' + aimText(rec), onTouch('Hold where you want to run', 'Move the mouse or press the left and right arrows'), () => stopped); } });   // vw = 0: the background is drawn again, now with its pictures
 
   const layout = () => {
     const w = parent.clientWidth, h = parent.clientHeight; if (!w || !h) return;
@@ -133,9 +134,9 @@ export function playFruit(parent, recIn, opts = {}) {
     dens.frame(now); layout();
     const dt = Math.min(50, last ? now - last : 16); last = now;
     if (vw) {
-      if (phase === 'intro' && now - t0 >= INTRO_MS) { phase = 'play'; playAt = now; if (opts.onStart) opts.onStart(); if (opts.onCatch) opts.onCatch(0, rec.count); }
+      if (phase === 'intro' && count.over) { phase = 'play'; playAt = now; if (opts.onStart) opts.onStart(); if (opts.onCatch) opts.onCatch(0, rec.count); }
       if (phase !== 'load') run(dt);
-      const t = playAt ? now - playAt : now - t0 - INTRO_MS;
+      const t = playAt ? now - playAt : count ? -count.left : -1e4;
       if (phase === 'play') {
         things.forEach(o => { if (!o.done && t >= o.land) land(o, now); });
         if (t >= TIME_MS) { phase = 'over'; overAt = now; playSfx('win', .6); }
@@ -185,7 +186,6 @@ export function playFruit(parent, recIn, opts = {}) {
     rr(cx, cy, cw, ch, ch / 2); g.fillStyle = 'rgba(18,44,30,.88)'; g.fill(); g.fillStyle = '#fff'; g.fillText(t1, cx + 22, cy + ch / 2 + 1); g.fillText(t2, cx + w1 + 80, cy + ch / 2 + 1); fruit(0, cx + w1 + 51, cy + ch / 2, 21 + pulse * 3);
     const secs = Math.max(0, Math.ceil((TIME_MS - Math.max(0, playAt ? (overAt || now) - playAt : 0)) / 1000));
     rr(W / 2 - 48, cy + ch + 8, 96, 36, 18); g.fillStyle = 'rgba(18,44,30,.75)'; g.fill(); g.font = '900 24px system-ui, sans-serif'; g.textAlign = 'center'; g.fillStyle = playAt && secs <= 10 ? '#ff8a8a' : '#fff'; g.fillText('0:' + String(secs).padStart(2, '0'), W / 2, cy + ch + 27);
-    if (phase === 'intro') { outlined('Get ready!', W / 2, 440, 54, '#fff'); outlined('Run left and right to catch', W / 2, 500, 26, '#ffe58a'); }
     if (phase === 'over' || phase === 'done') outlined('Time\u2019s up!', W / 2, 440, 54, '#fff');
   };
   raf = requestAnimationFrame(frame);

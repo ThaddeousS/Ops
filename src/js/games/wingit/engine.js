@@ -8,6 +8,7 @@
 import { PICTURES, isWebPic, picImg, picOf } from '../pictured/engine.js';
 import { playSfx } from '../sfx.js';
 import { canvasDensity } from '../density.js';
+import { countdown, onTouch } from '../countdown.js';
 import { matImg, matSrc, materialsReady } from '../materials.js';
 import { bgSrc } from '../platformer/backgrounds.js';
 import { WING_ART as ART } from './wingit-data.js';
@@ -68,7 +69,7 @@ export function playWing(parent, recIn, opts = {}) {
   const pipes = [], fx = [], feathers = [], pics = [], dens = canvasDensity();      // device px per CSS px, lowered when frames run slow (density.js)
   if (!backPic) backPic = loadPic(bgSrc('mountains'));
   Promise.all([loadPic(A.src).then(i => { bird = i; }), backPic.then(i => { scene = i; }), materialsReady(), ...ids.map((id, i) => picImg(id).then(im => { pics[i] = im; }, () => {}))])
-    .then(() => { if (!stopped) { vw = 0; phase = 'ready'; } });                   // vw = 0: laid out again, now with the pictures
+    .then(() => { if (!stopped) { vw = 0; phase = 'ready'; countdown(parent, 'Fly through the openings', onTouch('Tap', 'Click or press Space') + ' to flap. It starts by itself', () => stopped, begin); } });                   // vw = 0: laid out again, now with the pictures
 
   const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; };
   const layout = () => {
@@ -97,9 +98,9 @@ export function playWing(parent, recIn, opts = {}) {
     lip = part(PW + LIP * 2, LIP_H, null); const q = lip.getContext('2d'); q.strokeStyle = tex.c; q.lineWidth = 8; q.strokeRect(0, 0, PW + LIP * 2, LIP_H);
   };
 
+  const begin = () => { phase = 'play'; if (opts.onStart) opts.onStart(); if (opts.onScore) opts.onScore(0, 0); flap(); };   // the countdown is over: off it goes, with a first flap
   const flap = () => {
-    if (stopped || (phase !== 'ready' && phase !== 'play')) return;
-    if (phase === 'ready') { phase = 'play'; if (opts.onStart) opts.onStart(); if (opts.onScore) opts.onScore(0, 0); }
+    if (stopped || phase !== 'play') return;
     vy = -FLAP; flapAt = performance.now(); playSfx('flap', .45);
   };
   const down = e => { if (e.pointerType === 'mouse' && e.button) return; e.preventDefault(); flap(); };
@@ -177,7 +178,6 @@ export function playWing(parent, recIn, opts = {}) {
     g.fillStyle = '#fff'; feathers.forEach(o => { o.vy += 420 * dt; o.vx *= 1 - dt * 1.5; o.x += o.vx * dt; o.y += o.vy * dt; o.a += dt * 4; g.save(); g.globalAlpha = Math.max(0, 1 - (now - hitAt) / 1100); g.translate(o.x, o.y); g.rotate(o.a); g.beginPath(); g.ellipse(0, 0, o.s, o.s * .38, 0, 0, 7); g.fill(); g.restore(); });
     for (let i = fx.length - 1; i >= 0; i--) { const f = fx[i], p = (now - f.at) / 700; if (p >= 1) { fx.splice(i, 1); continue; } g.globalAlpha = 1 - p * p; outlined(f.text, f.x, f.y - p * 50, 32, '#ffe58a'); g.globalAlpha = 1; }
     if (phase === 'play' || phase === 'fall') outlined(String(cleared), VW / 2, top + 62, 66, '#fff');
-    if (phase === 'ready') { outlined('Tap to flap!', VW / 2, y - 150, 52, '#fff'); outlined('Fly through the openings', VW / 2, y - 98, 27, '#ffe58a'); }
     if (phase === 'fall' && now - hitAt < 90) { g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(-20, 0, VW + 40, H); }
   };
   raf = requestAnimationFrame(frame);

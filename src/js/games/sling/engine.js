@@ -12,6 +12,7 @@ import { matSrc } from '../materials.js';
 import { SLING_ART } from './sling-data.js';
 import { playSfx } from '../sfx.js';
 import { canvasDensity } from '../density.js';
+import { countdown } from '../countdown.js';
 
 export const COLS = 7, ROWS = 7;
 export const SHOTS = { min: 1, max: 8, def: 3 };
@@ -30,6 +31,22 @@ export const MATS = [
 export const SHOT_BONUS = 250;
 export const ptsText = () => MATS.slice().sort((a, b) => a.pts - b.pts).map(m => m.name.toLowerCase() + ' ' + m.pts).join(', ');   // "ice 50, wood 100, stone 200"
 export const bestPoints = r => tidySling({ ...r, level: (r.level || []).slice() }).level.reduce((t, o) => t + matOf(o.m).pts, 0);
+// scores for sample boards that a real run could end on (server/scripts/seed.js has a copy). Playing the real physics
+// through thousands of aimed shots (2026-12-29), one shot takes about half of a level's points at best and 12 to 16
+// blocks take 3 good shots, so shotsToClear is what a very good player needs.
+const shotsToClear = n => n <= 3 ? 1 : n < 8 ? 2 : Math.max(3, Math.ceil(n / 6));
+export function goodPoints(recIn) {
+  const r = tidySling({ ...recIn, level: (recIn.level || []).slice() }), all = bestPoints(r), need = shotsToClear(r.level.length);
+  return nearPoints(r, r.shots < need ? all * r.shots / need : all + (r.shots - need) * SHOT_BONUS);
+}
+// the closest final score to v: some of the blocks' points (never all of them), or all of them plus whole shot bonuses
+export function nearPoints(recIn, v) {
+  const r = tidySling({ ...recIn, level: (recIn.level || []).slice() }), all = bestPoints(r);
+  if (v >= all) return all + Math.min(r.shots - 1, Math.floor((v - all) / SHOT_BONUS)) * SHOT_BONUS;
+  let sums = new Set([0]);
+  r.level.forEach(o => { sums = new Set([...sums, ...[...sums].map(x => x + matOf(o.m).pts)]); });
+  return [...sums].filter(x => x > 0).reduce((b, x) => Math.abs(x - v) < Math.abs(b - v) ? x : b, all);
+}
 // the publish check (opts.verify): the level stands with no slingshot for STEADY_MS, with a countdown; a block that
 // falls off in that time fails it (onFell). Then the slingshot rises in (RISE_MS) and play goes on as normal.
 const STEADY_MS = 5000, RISE_MS = 550;
@@ -120,7 +137,7 @@ const slingShape = dx => `<image href="${SLING_ART.src}" x="${(SX + dx).toFixed(
 // onStart(), onScore(points), onShot(left), onWin(points), onOver(points, knocked), onFell().
 export function playSling(parent, rec, opts = {}) {
   let run = null, stopped = false;
-  const need = Promise.all([phaserLib(), loadPic(SLING_ART.src)]);
+  const need = Promise.all([phaserLib(), loadPic(SLING_ART.src), ...['dirt', ...MATS.map(m => m.id)].map(k => loadPic(matSrc(k)))]);
   showWhile(parent, need).then(() => { if (!stopped) run = playNow(parent, rec, opts); }, () => { if (!stopped) loadingScreen(parent, true).fail('Couldn\u2019t load the game.'); });
   return { stop: () => { stopped = true; if (run) run.stop(); } };
 }
@@ -175,7 +192,7 @@ function playNow(parent, recIn, opts) {
   let shotsLeft = rec.shots, points = 0, ball = null, shotAt = 0, calmSince = 0, state = !total ? 'done' : opts.verify ? 'check' : 'ready', pull = null, start = null;
   let fell = false, knocked = 0, checkAt = performance.now(), riseAt = 0, rise = 0;      // checkAt: the publish check's start; riseAt: when the slingshot rose in   // no blocks: nothing to play (can't be cleared, so can't be published)
   let cam = VIEW_X, introAt = performance.now(), aimed = false;                    // cam: the world x at the view's left edge
-  let stopped = false, raf = 0, last = performance.now(), acc = 0, Wc = 0, Hc = 0, dpr = 1, k = 1, ox = 0, oy = 0;
+  let stopped = false, counting = false, raf = 0, last = performance.now(), acc = 0, Wc = 0, Hc = 0, dpr = 1, k = 1, ox = 0, oy = 0;
   const fx = [];
   const dens = canvasDensity();                                                  // device px per CSS px, lowered when frames run slow (density.js)
   const layout = () => {
@@ -191,7 +208,7 @@ function playNow(parent, recIn, opts) {
 
   // aiming: a drag from anywhere; the ball sits at the anchor plus the pull, and flies the other way
   let stretched = false;                                                         // the band's creak plays once a pull gets going
-  const down = e => { if (state !== 'ready') return; start = { x: e.clientX, y: e.clientY }; pull = { x: 0, y: 0 }; aimed = true; stretched = false; try { view.setPointerCapture(e.pointerId); } catch (x) {} };
+  const down = e => { if (state !== 'ready' || counting) return; start = { x: e.clientX, y: e.clientY }; pull = { x: 0, y: 0 }; aimed = true; stretched = false; try { view.setPointerCapture(e.pointerId); } catch (x) {} };
   const move = e => { if (pull && state === 'ready') { pull = pullVec(e); if (!stretched && Math.hypot(pull.x, pull.y) > 24) { stretched = true; playSfx('stretch', .5); } } };
   const lean = p => Math.max(-34, Math.min(34, p.x * BEND));
   const up = () => {
@@ -355,7 +372,7 @@ function playNow(parent, recIn, opts) {
     } else if (!total) {                                                                 // nothing to shoot at (a blank layout)
       g.fillStyle = 'rgba(20,30,50,.75)'; g.font = '800 ' + Math.round(Math.max(13, Math.min(18, Wc * .035))) + 'px system-ui, sans-serif'; g.textAlign = 'center';
       g.fillText('No blocks yet. Add some in the editor.', Wc / 2, ty + r + 30); g.textAlign = 'left';
-    } else if (state === 'ready' && shotsLeft === rec.shots && !pull && rise < 1) {
+    } else if (state === 'ready' && shotsLeft === rec.shots && !pull && rise < 1 && !counting) {
       g.fillStyle = 'rgba(20,30,50,.75)'; g.font = '800 ' + Math.round(Math.max(13, Math.min(18, Wc * .035))) + 'px system-ui, sans-serif'; g.textAlign = 'center';
       g.fillText('Drag back anywhere to aim, let go to shoot', Wc / 2, ty + r + 30); g.textAlign = 'left';
     }
@@ -370,6 +387,10 @@ function playNow(parent, recIn, opts) {
     raf = requestAnimationFrame(frame);
   };
   raf = requestAnimationFrame(frame);
+  if (total && !opts.verify) {                                                    // (the publish check has its own countdown)
+    counting = true;
+    countdown(parent, 'Knock every block off the platform', 'Drag back anywhere to aim, let go to shoot', () => stopped, () => { counting = false; });
+  }
   if (opts.onStart) setTimeout(() => !stopped && opts.onStart(), 0);
   // slState: the test hook (push: knocks the top block off, for tests of the publish check)
   if (window.__pxTest) view.slState = () => ({ state, shotsLeft, points, knocked, fell, rising: rise > 0, push: () => { const b = blocks.filter(x => !x.gone).sort((p, q) => p.position.y - q.position.y)[0]; if (b) { M.Sleeping.set(b, false); Body.setVelocity(b, { x: 30, y: -8 }); } }, left: blocks.filter(b => !b.gone).length, total,
