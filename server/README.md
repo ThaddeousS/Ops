@@ -61,8 +61,8 @@ To try it on a phone on the same network, open `http://<this-PC's-IP>:3000`. It 
 
 Players pay on Stripe's own pages, so card details never reach this server. It stores Stripe's customer id (`billing_customers`) and a copy of what the customer holds (`entitlements`); `players.plan` is the best plan among those, and `players.premium` is 1 on any paid plan. `src/billing.js` has the rules and knows nothing about Stripe; `src/stripe.js` is the Stripe side. On every event it asks Stripe for the customer's current state instead of trusting the event's contents, so repeated or out-of-order events do no harm.
 
-- Every paid plan unlocks all Premium options: the level creators' premium materials, objects and enemy skins, puzzle pictures and Use Images, profile looks and the profile picture. The tiers differ only in the limits above.
-- Publishing a game with premium things (level materials and objects, a premium or searched picture in a Pictured puzzle, Use Images) needs a paid plan (`src/premium.js`). A game that's already published keeps the ones it has, also when it's published again after the plan ended.
+- Every paid plan unlocks all Premium options: the level creators' premium materials, objects and enemy skins, puzzle pictures and Use Images, music tracks, profile looks and the profile picture. The tiers differ only in the limits above.
+- Publishing a game with premium things (level materials and objects, a premium or searched picture in a Pictured puzzle, a premium music track, Use Images) needs a paid plan (`src/premium.js`). A game that's already published keeps the ones it has, also when it's published again after the plan ended.
 - A subscriber picking another tier goes to Stripe's page that confirms the change, so nobody pays for two subscriptions.
 - Buying Max for life cancels a running subscription at once (the rest of that month isn't refunded).
 - A cancelled plan lasts until the paid month ends; a failed renewal keeps it while Stripe retries. A full refund or a bank dispute on the one-time purchase takes it back; if you win the dispute, it isn't given back by itself.

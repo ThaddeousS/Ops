@@ -1,7 +1,7 @@
 // Premium things in a creation that only players on a paid plan may publish: a platformer or maze level's materials,
-// oil, collectables, balls and enemy skins; a premium gallery picture or searched web picture as a Pictured puzzle's picture or a Sticker Spot background; a Pairs game's premium card back; and
+// oil, collectables, balls and enemy skins; a premium gallery picture or searched web picture as a Pictured puzzle's picture or a Sticker Spot background; a Pairs game's premium card back; a premium music track; and
 // Use Images in the other puzzle and reflex games. The creators' side is src/js/games/premium.js, with the lists in
-// games/data.js, pictured/pictures-data.js and pairs/logic.js (premium: true): keep them in step (server/test/billing.test.js compares them).
+// games/data.js, pictured/pictures-data.js, pairs/logic.js and sfx.js (premium: true): keep them in step (server/test/billing.test.js compares them).
 const TEX = { gold: 'Gold', lava: 'Lava', marble: 'Marble', neon: 'Neon' };
 const LIQUID = { oil: 'Oil' };
 const COLLECT = { ruby: 'Ruby', crown: 'Crown' };
@@ -9,6 +9,7 @@ const BALL = { bowling: 'Bowling ball', tennis: 'Tennis ball' };
 const ENEMY = { jump: { 3: 'Lava', 4: 'Royal' }, walk: { 3: 'Robo', 4: 'Royal' }, static: { 3: 'Gold', 4: 'Void' } };
 const PICTURE = { galaxy: 'Alien Galaxy', deepsea: 'Deep Sea', volcano: 'Volcano Island' };
 const CARD_BACK = { royal: 'Royal', stardust: 'Stardust', dragon: 'Dragon', koi: 'Koi Pond', neon: 'Neon' };
+const MUSIC = { stick_arr: 'I Got a Stick', mesmerizing_galaxy: 'Mesmerizing Galaxy' };
 const WEB_PIC = /^w[0-9a-f]{16}$/;                         // a searched picture's id (pictures.js)
 const has = (t, k) => (Object.hasOwn(t, String(k)) ? t[String(k)] : null);
 
@@ -29,6 +30,7 @@ function premiumIn(rec) {
   }
   if (rec && rec.mode !== 'pictured' && rec.useImgs === true && Object.keys(rec).some((k) => /^img\d+$/.test(k) && rec[k])) add('images', 'Use Images');   // one key: a game that has them may swap its pictures
   if (rec && rec.mode === 'pairs') { const label = has(CARD_BACK, rec.back); add('back:' + rec.back, label && label + ' card back'); }
+  if (rec) { const label = has(MUSIC, rec.music); add('music:' + rec.music, label && label + ' music'); }
   return out;
 }
 
@@ -38,4 +40,4 @@ function newPremium(rec, old) {
   return [...premiumIn(rec)].filter(([k]) => !had.has(k)).map(([, label]) => label);
 }
 
-module.exports = { premiumIn, newPremium, TEX, LIQUID, COLLECT, BALL, ENEMY, PICTURE, CARD_BACK };
+module.exports = { premiumIn, newPremium, TEX, LIQUID, COLLECT, BALL, ENEMY, PICTURE, CARD_BACK, MUSIC };

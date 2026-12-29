@@ -7,7 +7,10 @@ import { mk } from '../feed.js';
 import { toast } from '../home/helpers.js';
 import { newDraftId } from '../home/page.js';
 import { getPubs, saveDraft, savePub } from '../store/storage.js';
+import { hasPremium } from '../home/looks.js';
+import { licensed } from './license.js';
 import { mayPublish } from './premium.js';
+import { LOCK } from './search.js';
 import { createView } from '../view.js';
 import { nameProblem } from './pubname.js';
 import { MUSIC_TRACKS, musicOf, playMusic, stopMusic } from './sfx.js';
@@ -147,7 +150,8 @@ export function puzzleShell(o) {
     ninput.value = def; nameDlg.hidden = false; check(); setTimeout(() => { ninput.focus(); ninput.select(); }, 50);
   };
 
-  /* ---- background music: the same tracks as the platformers (games/sfx.js); a tap previews one, a second tap stops it */
+  /* ---- background music: the same tracks as the platformers (games/sfx.js); a tap previews one, a second tap stops it.
+     Premium ones are locked on the free plan (a draft that already has one keeps it) */
   let stopPreview = () => {};                                                    // the Music section closing stops its preview
   const musicSec = () => {
     sec('Music');
@@ -163,8 +167,15 @@ export function puzzleShell(o) {
     };
     [{ id: 'none', label: 'No music' }, ...MUSIC_TRACKS].forEach(t => {
       const b = pbtn('pxsbtn'), ic = mk('span', 'stkic'); ic.innerHTML = t.id === 'none' ? MUTE : NOTE;   // static trusted markup
+      const locked = () => !!t.premium && !hasPremium() && rec.music !== t.id;
       b.append(ic, mk('span', null, t.label));
+      if (t.premium) {
+        const tag = mk('em', 'pxprem'), lk = locked(); tag.innerHTML = (lk ? LOCK : '') + 'Premium'; b.appendChild(tag); b.classList.toggle('lock', lk);   // static trusted markup
+        b.setAttribute('aria-label', t.label + (lk ? ' (Premium, locked)' : ' (Premium)'));
+      }
+      licensed(b, t.id);
       b.addEventListener('click', () => {
+        if (locked()) { b.classList.add('lock'); toast(t.label + ' is Premium music. Get Premium to use it in your games.'); return; }
         if (t.id === 'none' || previewing === t.id) { previewing = null; stopMusic(PREVIEW); }
         else { previewing = t.id; playMusic(t.id, PREVIEW); }
         if (rec.music !== t.id) { rec.music = t.id; save(); }

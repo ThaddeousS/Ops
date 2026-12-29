@@ -28,7 +28,7 @@ import { balloonDef } from './balloon/game.js';
 import { noteDropDef } from './notedrop/game.js';
 import { dropCatchDef } from './dropcatch/game.js';
 import SEEDED from './seeded.json';
-import { musicOf, playMusic, stopMusic } from './sfx.js';
+import { musicCredit, musicOf, playMusic, stopMusic } from './sfx.js';
 
 // a puzzle or reflex game's background music in the feed: it starts with a run and stops when the run ends or the
 // slide is left (platformer levels play theirs from the scene)
@@ -46,7 +46,7 @@ function withMusic(def, rec) {
 // Match, Sling Shot, Parked In, Leaky Pipes), memory games (Pairs, Sticker Spot, Shell Game, Cup Count, Dig Down, Copy Cat, Pictured) and reflex games (Stack, Target, Balloon Pop, Note Drop, Drop Catch, Arrow Alley, Brick Buster, Fruit Drop, Wing It). The feed mixes them (feedorder.js), and shows every kind before one comes back.
 const REFLEX_MODES = ['stack', 'target', 'balloon', 'notedrop', 'dropcatch', 'archery', 'bricks', 'fruitdrop', 'wingit'], PUZZLE_MODES = ['maze', 'match', 'sling', 'parking', 'pipes'], MEMORY_MODES = ['pairs', 'stickers', 'shell', 'cupcount', 'digdown', 'copycat', 'pictured'];
 export const gameType = mode => REFLEX_MODES.includes(mode) ? 'reflex' : PUZZLE_MODES.includes(mode) ? 'puzzle' : MEMORY_MODES.includes(mode) ? 'memory' : 'platformer';
-function pubDef(rec) { const d = pubDef1(rec); d.type = gameType(rec.mode); d.kind = d.type === 'platformer' ? 'platformer' : rec.mode; d.rec = rec; return d; }
+function pubDef(rec) { const d = pubDef1(rec); d.desc += musicCredit(rec); d.type = gameType(rec.mode); d.kind = d.type === 'platformer' ? 'platformer' : rec.mode; d.rec = rec; return d; }
 function pubDef1(rec) {                                                          // a published level as a feed minigame
   const puz = { pictured: picturedDef, pairs: pairsDef, stickers: stickersDef, shell: shellDef, cupcount: cupCountDef, digdown: digDownDef, copycat: copycatDef, sling: slingDef, parking: parkingDef, pipes: pipesDef, target: targetDef, balloon: balloonDef, archery: archeryDef, bricks: bricksDef, fruitdrop: fruitDropDef, wingit: wingDef, stack: stackDef, match: matchDef, dropcatch: dropCatchDef }[rec.mode];   // (pictured/, copycat/, sling/, target/, balloon/, stack/, match/, dropcatch/ game.js)
   if (puz) return withMusic(puz(rec), rec);

@@ -1,0 +1,5 @@
+/* A music track's license, popping up over its button in the creators (games/license.js) */
+.lictip{position:fixed;z-index:30;box-sizing:border-box;width:max-content;max-width:min(340px,calc(100vw - 16px));padding:10px 14px;border-radius:12px;background:#0b0e18;border:1px solid rgba(255,210,63,.55);box-shadow:0 10px 30px rgba(0,0,0,.55);color:#fff;font-size:13px;line-height:1.45;text-align:left;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
+.lictip[hidden]{display:none}
+.lictip span{display:block}
+.lictip a{color:#ffd23f}

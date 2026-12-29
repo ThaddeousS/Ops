@@ -49,4 +49,9 @@
 .pxpbtn.lock{color:var(--mute)}
 /* puzzle creators' Music section: the previewing track's note pulses */
 .pxmusic .pxsbtn.playing .stkic{animation:pxmpulse .9s ease-in-out infinite}
+/* premium tracks: the badge under the name, not over the note */
+.pxmusic .pxsbtn{align-items:center}
+.pxmusic .pxprem{position:static}
+.pxmusic .pxsbtn.lock{color:var(--mute)}
+.pxmusic .pxsbtn.lock .stkic{opacity:.55}
 @keyframes pxmpulse{50%{transform:scale(1.18);opacity:.7}}

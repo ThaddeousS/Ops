@@ -28,7 +28,7 @@ export async function publishPremium(items) {
 const BUYING = 'mgs:buying';
 const buying = v => { try { if (v === undefined) return sessionStorage.getItem(BUYING); if (v) sessionStorage.setItem(BUYING, v); else sessionStorage.removeItem(BUYING); } catch (e) {} return null; };
 const gives = p => [many(p.recordings, 'recorded run'), 'Recordings up to ' + length(p.seconds), many(p.games, 'published game'),
-  ...(p.id === 'free' ? [] : ['Premium materials, objects and enemies for your levels', 'Premium profile looks, profile picture and puzzle pictures'])];
+  ...(p.id === 'free' ? [] : ['Premium materials, objects and enemies for your levels', 'Premium profile looks, profile picture and puzzle pictures', 'Premium music tracks'])];
 // the same on a plan's card, short: everything from the plan before it (prev), then only what's different
 const adds = (p, prev, once) => prev ? ['Everything from ' + prev.name, ...(once ? ['Pay once, no monthly payments'] : gives(p).filter(t => !gives(prev).includes(t)))] : gives(p);
 const listOf = lines => { const l = mk('ul'); lines.forEach(t => l.appendChild(mk('li', null, t))); return l; };

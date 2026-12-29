@@ -15,6 +15,7 @@ import { mk } from '../feed.js';
 import { toast } from '../home/helpers.js';
 import { hasPremium } from '../home/looks.js';
 import { MUSIC_TRACKS } from './sfx.js';
+import { licensed } from './license.js';
 import { BACKDROPS, bgSrc } from './platformer/backgrounds.js';
 import { ADDABLE, BALLS, COLLECTS, ENEMIES, ENEMY_SKINS, LIQUIDS, MATS, MAZE_ENEMIES, OBJECTIVES, SKINS, SKIN_MENU, SPRING_DIRS, liquidH, mazeNow, preview, sizesOf, triH } from './data.js';
 
@@ -35,7 +36,7 @@ export function buildPanel(addIt) {
   const api = () => shared.pscene && shared.pscene.api;
 
   // a card: picture (trusted SVG / markup from the data tables), label, optional note; more: it opens a further menu
-  const card = ({ pic, label, note, more, premium, cur, onPick, bg }) => {
+  const card = ({ pic, label, note, more, premium, cur, onPick, bg, track }) => {
     const locked = !!premium && !hasPremium();
     const b = mk('button', 'cpcard' + (locked ? ' lock' : '') + (cur ? ' sel' : '')); b.type = 'button';
     const p = mk('span', 'cppic'); if (bg) p.style.backgroundImage = bg; else p.innerHTML = pic;   // static trusted markup
@@ -44,6 +45,7 @@ export function buildPanel(addIt) {
     if (premium) { const t = mk('em', 'pxprem'); t.innerHTML = (locked ? LOCK : '') + 'Premium'; b.appendChild(t); }   // static trusted markup
     b.setAttribute('aria-label', label + (note ? ', ' + note : '') + (premium ? locked ? ' (Premium, locked)' : ' (Premium)' : ''));
     if (cur) b.setAttribute('aria-pressed', 'true');
+    if (track) licensed(b, track);                                             // a music track's license, shown on hover
     b.addEventListener('click', () => {
       if (locked) { toast(label + ' needs Premium. Every paid plan unlocks it.'); return; }
       onPick(b);
@@ -108,7 +110,7 @@ export function buildPanel(addIt) {
   /* ---- Music and Background tabs */
   const musicMenu = () => ({
     title: 'Music', head: 'Background music \u00b7 it plays while this tab is open', cards: () => [{ id: 'none', label: 'No music', desc: 'Silence, just the sounds' }, ...MUSIC_TRACKS].map(t => ({
-      pic: svgIcon(t.id === 'none' ? MUTE : NOTE), label: t.label, note: t.desc, cur: !!api() && api().music() === t.id,
+      pic: svgIcon(t.id === 'none' ? MUTE : NOTE), label: t.label, note: t.desc, premium: t.premium, track: t.id, cur: !!api() && api().music() === t.id,
       onPick: () => { const a = api(); if (a) { a.setMusic(t.id); a.previewMusic(t.id !== 'none'); render(); } } }))
   });
   const bgMenu = () => ({

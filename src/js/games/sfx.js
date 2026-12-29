@@ -4,11 +4,12 @@
 // One shared Web Audio context, made on first use; each sound is decoded once. Every play gets a little random pitch and
 // volume, so repeated footsteps don't sound mechanical. Browsers only start audio after a tap or key press: the context
 // is resumed on the first one.
-import { MUSIC, MUSIC_LEN, SFX } from './sfx-data.js';
+import { MUSIC, MUSIC_LEN, MUSIC_LICENSE, SFX } from './sfx-data.js';
 import { loadFile } from './art.js';
 
 // background music for every game: a level or puzzle saves one of these ids, or 'none' (old platformer levels without
-// one get the first; old puzzle and reflex games get defaultMusic(mode))
+// one get the first; old puzzle and reflex games get defaultMusic(mode)). premium: only paid plans may pick it (keep
+// server/src/premium.js in step)
 export const MUSIC_TRACKS = [
   { id: 'sunny_hop', label: 'Sunny Hop', desc: 'Ukulele, xylophone and whistling' },
   { id: 'jelly_jam', label: 'Jelly Jam', desc: 'Marimba, plucked strings and tuba' },
@@ -18,12 +19,17 @@ export const MUSIC_TRACKS = [
   { id: 'neon_rush', label: 'Neon Rush', desc: 'EDM: big synth lead and a pumping beat' },
   { id: 'laser_loop', label: 'Laser Loop', desc: 'Electronic: bubbly retro synths and drums' },
   { id: 'swing_street', label: 'Swing Street', desc: 'Swing jazz: trumpet, piano and walking bass' },
-  { id: 'moonlight_lounge', label: 'Moonlight Lounge', desc: 'Lounge jazz: electric piano and vibraphone, relaxed' }
+  { id: 'moonlight_lounge', label: 'Moonlight Lounge', desc: 'Lounge jazz: electric piano and vibraphone, relaxed' },
+  { id: 'stick_arr', label: 'I Got a Stick', desc: 'By Kevin MacLeod, arranged by Bryan Teoh', premium: true },
+  { id: 'mesmerizing_galaxy', label: 'Mesmerizing Galaxy', desc: 'By Kevin MacLeod, a minute and a half long', premium: true }
 ];
 export const DEFAULT_MUSIC = MUSIC_TRACKS[0].id;
 // the track a puzzle or reflex game plays: its own choice, else by kind (reflex games the fast one, puzzles the gentle one)
 export const defaultMusic = mode => mode === 'notedrop' ? 'none' : mode === 'stack' || mode === 'target' || mode === 'balloon' || mode === 'dropcatch' || mode === 'archery' || mode === 'bricks' || mode === 'fruitdrop' || mode === 'wingit' ? 'turbo_tap' : 'puzzle_pop';
 export const musicOf = rec => rec.mode === 'notedrop' ? 'none' : rec.music === 'none' || MUSIC_TRACKS.some(t => t.id === rec.music) ? rec.music : defaultMusic(rec.mode);
+// a track's license text, when it has one that must be shown with it (license.js), and the short credit for a game's text in the feed
+export const licenseOf = id => (Object.hasOwn(MUSIC_LICENSE, String(id)) ? MUSIC_LICENSE[id] : '');
+export const musicCredit = rec => { const l = licenseOf(musicOf(rec)); return l ? ' Music: ' + l.split('\n')[0] + ', CC BY 4.0.' : ''; };
 const MUSIC_VOL = .32;
 
 const SKIN_SFX = {                                                  // skin id -> its sounds (step: one of these at random)

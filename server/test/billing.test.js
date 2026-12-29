@@ -91,10 +91,10 @@ test('premium pictures need a paid plan to publish', async () => {
   const t = await signUp('BillPics'), uid = db.userByUsername('BillPics').id, web = 'w0123456789abcdef', web2 = 'wfedcba9876543210';
   const put = async (rec, list = 'published') => { const r = await call('PUT', `/api/${list}/q1`, { token: t, body: { id: 'q1', name: 'Pics q1', level: [], player: {}, ...rec } }); return [r.status, r.body.items]; };
   const pic = (id) => ({ mode: 'pictured', pic: id }), imgs = { mode: 'stack', useImgs: true, img3: 'farm' };
-  for (const [rec, label] of [[pic('volcano'), 'Volcano Island picture'], [pic(web), 'Web picture'], [imgs, 'Use Images'], [{ mode: 'copycat', useImgs: true, img7: web }, 'Use Images'], [{ mode: 'pairs', useImgs: true, img23: 'farm' }, 'Use Images'], [{ mode: 'pairs', back: 'koi' }, 'Koi Pond card back'], [{ mode: 'stickers', pic: 'deepsea' }, 'Deep Sea picture'], [{ mode: 'stickers', pic: 'beach', useImgs: true, img11: 'farm' }, 'Use Images']]) {
+  for (const [rec, label] of [[pic('volcano'), 'Volcano Island picture'], [pic(web), 'Web picture'], [imgs, 'Use Images'], [{ mode: 'copycat', useImgs: true, img7: web }, 'Use Images'], [{ mode: 'pairs', useImgs: true, img23: 'farm' }, 'Use Images'], [{ mode: 'pairs', back: 'koi' }, 'Koi Pond card back'], [{ mode: 'stickers', pic: 'deepsea' }, 'Deep Sea picture'], [{ mode: 'stack', music: 'stick_arr' }, 'I Got a Stick music'], [{ mode: 'maze', music: 'mesmerizing_galaxy' }, 'Mesmerizing Galaxy music'], [{ mode: 'stickers', pic: 'beach', useImgs: true, img11: 'farm' }, 'Use Images']]) {
     assert.deepStrictEqual(await put(rec), [403, [label]]); assert.strictEqual((await put(rec, 'drafts'))[0], 204);
   }
-  for (const rec of [pic('farm'), { mode: 'stickers', pic: 'beach' }, { mode: 'pairs', back: 'waves' }, { mode: 'match', back: 'koi' }, { mode: 'match', useImgs: true }, { mode: 'match', useImgs: false, img0: 'farm' }]) assert.strictEqual((await put(rec))[0], 204);
+  for (const rec of [pic('farm'), { mode: 'stickers', pic: 'beach' }, { mode: 'pairs', back: 'waves' }, { mode: 'stack', music: 'neon_rush' }, { mode: 'match', back: 'koi' }, { mode: 'match', useImgs: true }, { mode: 'match', useImgs: false, img0: 'farm' }]) assert.strictEqual((await put(rec))[0], 204);
   db.setPremium(uid, true); assert.strictEqual((await put(imgs))[0], 204);
   db.setPremium(uid, false);                                 // the plan ended: this game keeps its images, and may swap them
   assert.strictEqual((await put({ ...imgs, img0: 'castle' }))[0], 204);
@@ -117,6 +117,8 @@ test('the server\u2019s premium list is the creator\u2019s', () => {
   assert.deepStrictEqual(Object.fromEntries([...pics.matchAll(/"id": "(\w+)",\s+"name": "([^"]+)",\s+"premium": true/g)].map((m) => [m[1], m[2]])), P.PICTURE);
   const backs = fs.readFileSync(path.join(__dirname, '../../src/js/games/pairs/logic.js'), 'utf8');
   assert.deepStrictEqual(Object.fromEntries([...backs.matchAll(/id: '(\w+)', name: '([^']+)', premium: true/g)].map((m) => [m[1], m[2]])), P.CARD_BACK);
+  const music = fs.readFileSync(path.join(__dirname, '../../src/js/games/sfx.js'), 'utf8');
+  assert.deepStrictEqual(Object.fromEntries([...music.matchAll(/id: '(\w+)', label: '([^']+)'.*premium: true/g)].map((m) => [m[1], m[2]])), P.MUSIC);
   const sk = src.slice(src.indexOf('export const ENEMY_SKINS'), src.indexOf('export const enemySkin'));
   for (const type of ['jump', 'walk', 'static']) {
     const l = [...sk.slice(sk.indexOf(type + ': [')).split(']')[0].matchAll(/label: '([^']+)'[^}]*/g)];
