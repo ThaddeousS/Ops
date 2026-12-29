@@ -23,6 +23,12 @@ export const saveDraft = dr => drafts().put(dr);
 export const deleteDraft = id => drafts().remove(id);
 export const getPubs = () => pubs().all().filter(okRec);
 export const savePub = rec => { pubs().put(rec); syncPubGames(); };                      // keyed by the draft it came from: publishing again replaces the old version
+// is a draft the same game as its published copy? The name and save time don't count, nor do key order, empty fields
+// or the last digits of positions (a level saved again without a change can differ there)
+const sameKey = r => JSON.stringify(r, (k, v) => typeof v === 'number' ? Math.round(v * 1e6) / 1e6
+  : v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().filter(x => v[x] != null).map(x => [x, v[x]])) : v);
+const bare = ({ name, updated, ...rest }) => rest;
+export const sameGame = (dr, pb) => sameKey(bare(dr)) === sameKey(bare(pb));
 // may this creation go live? One that's already published may always be published again
 export const canPublish = id => pubs().all().some(r => r.id === id) || pubs().all().length < getLimits().games;
 export const deletePub = id => { pubs().remove(id); syncPubGames(); };

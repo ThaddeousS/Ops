@@ -9,7 +9,7 @@ import { recordingsSection } from '../recorder.js';
 import { challengesSection } from '../challenge.js';
 import { applyLook, lookOf, myLook, paintAvatar, paintBadge, paintBg, premiumTag } from './looks.js';
 import { FRIENDS, avatar, bestOf, fmtScore, friendTile, grad, hasPlayed, home, madeTile, rankOf, runsOf, section, tile, toast } from './helpers.js';
-import { deleteDraft, deletePub, getDrafts, getPubs } from '../store/storage.js';
+import { deleteDraft, deletePub, getDrafts, getPubs, sameGame } from '../store/storage.js';
 import { show } from '../view.js';
 import { dirOf } from '../picker.js';
 import { PV, SKINS, ballArt, collectArt, enemyArt, enemySkin, skinSvg } from '../games/data.js';
@@ -101,7 +101,8 @@ export function draftThumb(dr, uid = '') {                                      
 }
 // what kind of game a saved record is, for its tile
 export const kindLabel = r => r.mode === 'shell' ? 'Shell Game \u00b7 ' + shSpeed(r.speed).name : r.mode === 'wingit' ? 'Wing It \u00b7 ' + wiSpeed(r.speed).name : r.mode === 'fruitdrop' ? 'Fruit Drop \u00b7 ' + fdSpeed(r.speed).name : r.mode === 'stickers' ? 'Sticker Spot \u00b7 ' + stickersText(tidyStickers({ ...r })) : r.mode === 'pairs' ? 'Pairs \u00b7 ' + pairsText(tidyPairs({ ...r })) : r.mode === 'bricks' ? 'Brick Buster \u00b7 ' + bkSpeed(r.speed).name : r.mode === 'archery' ? 'Arrow Alley \u00b7 ' + arSpeed(r.speed).name : r.mode === 'parking' ? 'Parked In \u00b7 ' + tidyParking({ ...r }).cols + ' \u00d7 ' + tidyParking({ ...r }).rows : r.mode === 'pipes' ? 'Leaky Pipes \u00b7 ' + tidyPipes({ ...r }).cols + ' \u00d7 ' + tidyPipes({ ...r }).rows : r.mode === 'dropcatch' ? 'Drop Catch \u00b7 ' + dcSpeed(r.speed).name : r.mode === 'notedrop' ? 'Note Drop \u00b7 ' + ndSpeed(r.speed).name : r.mode === 'balloon' ? 'Balloon Pop \u00b7 ' + blSpeed(r.speed).name : r.mode === 'copycat' ? 'Copy Cat \u00b7 ' + tidyCopycat({ ...r }).pads + ' colours' : r.mode === 'sling' ? 'Sling Shot \u00b7 ' + tidySling({ ...r }).shots + (tidySling({ ...r }).shots === 1 ? ' shot' : ' shots') : r.mode === 'target' ? 'Target \u00b7 ' + tgSpeed(r.speed).name : r.mode === 'stack' ? 'Stack \u00b7 ' + speedOf(r.speed).name : r.mode === 'match' ? 'Match \u00b7 ' + tidyMatch({ ...r }).cols + ' \u00d7 ' + tidyMatch({ ...r }).rows : r.mode === 'pictured' ? 'Pictured \u00b7 ' + piecesOf(r.pieces) + ' pieces' : r.mode === 'maze' ? 'Maze' : 'Platformer \u00b7 ' + dirOf(r.mode).name;
-function pubTile(pb) {
+// dr: its draft, when that has no changes since publishing: it gets no tile of its own, so this one has the Edit button
+function pubTile(pb, dr) {
   const b = mk('button', 'tile dtile'); b.type = 'button';
   const th = mk('div', 'thumb dthumb'); th.innerHTML = draftThumb(pb, 'p');
   th.prepend(mk('span', 'badge pubd', 'Published'));
@@ -113,6 +114,13 @@ function pubTile(pb) {
     armed = setTimeout(() => { armed = 0; del.textContent = '\u00d7'; del.classList.remove('arm'); }, 2500); del.textContent = 'Unpublish?'; del.classList.add('arm');
   });
   th.appendChild(del);
+  if (dr) {
+    const ed = mk('span', 'dedit', 'Edit'); ed.setAttribute('role', 'button'); ed.tabIndex = 0; ed.setAttribute('aria-label', 'Edit ' + pb.name);
+    const open = e => { e.preventDefault(); e.stopPropagation(); show('platformer', dr.mode, false, dr.id); };
+    ed.addEventListener('click', open);
+    ed.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') open(e); });
+    th.appendChild(ed);
+  }
   b.append(th, mk('div', 'tt', pb.name), mk('div', 'tm', kindLabel(pb) + ' \u00b7 ' + ago(pb.updated)));
   b.addEventListener('click', () => show('feed', GAMES.find(g => g.pubId === pb.id)));
   return b;
@@ -370,7 +378,9 @@ export function renderHome() {
   wrap.appendChild(prof);
 
   // Your games, your recorded runs and your scores share one section with tabs
-  const mine = [...getPubs().map(pb => ({ t: pb.updated, el: pubTile(pb) })), ...getDrafts().map(dr => ({ t: dr.updated, el: draftTile(dr) }))].sort((x, y) => y.t - x.t);
+  const pubs = getPubs(), drafts = getDrafts();
+  const clean = new Map(pubs.map(pb => [pb.id, drafts.find(dr => dr.id === pb.id && sameGame(dr, pb))]));   // published and not changed since: not in progress
+  const mine = [...pubs.map(pb => ({ t: pb.updated, el: pubTile(pb, clean.get(pb.id)) })), ...drafts.filter(dr => !clean.get(dr.id)).map(dr => ({ t: dr.updated, el: draftTile(dr) }))].sort((x, y) => y.t - x.t);
   const games = mine.length ? bare(section('Your games', mine.map(m => m.el)))
     : mk('div', 'sempty', 'Nothing here yet. Hit Start creating and your levels are saved here as you build.');
   const sc = mk('div');                            // redrawn once the server's ranks arrive

@@ -25,17 +25,6 @@ import { layoutLevel } from './games/bricks/logic.js';
 import { copycatSvg } from './games/copycat/engine.js';
 
 /* -------------------------------------- create page: pick a game type */
-const puzzleSvg = () => {
-  let t = '';
-  for (let i = 0; i < 15; i++) {
-    const x = 39 + (i % 4) * 42, y = 9 + (i / 4 | 0) * 42;
-    t += `<rect x="${x}" y="${y}" width="36" height="36" rx="8" fill="hsl(${200 + i * 9} 70% 58%)"/>` +
-         `<text x="${x + 18}" y="${y + 24}" text-anchor="middle" font-size="16" font-weight="800" fill="#fff">${i + 1}</text>`;
-  }
-  return `<svg viewBox="0 0 240 180" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
-    <defs><linearGradient id="pkP" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1a1f4d"/><stop offset="1" stop-color="#7b3fa0"/></linearGradient></defs>
-    <rect width="240" height="180" fill="url(#pkP)"/>${t}</svg>`;
-};
 const tiles = uid => `<pattern id="pkD${uid}" patternUnits="userSpaceOnUse" width="12" height="12"><image href="${matSrc('dirt')}" width="12" height="12"/></pattern>` +
   `<pattern id="pkG${uid}" patternUnits="userSpaceOnUse" width="8" height="8"><image href="${matSrc('grass')}" width="8" height="8"/></pattern>`;
 const cartoonSky = uid => `<defs><linearGradient id="pkSky${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6ec3ff"/><stop offset="1" stop-color="#e3f6ff"/></linearGradient>${tiles(uid)}</defs>
@@ -49,7 +38,7 @@ const platformerSvg = (uid, overlay = '') => `<svg viewBox="0 0 240 180" preserv
       ${skinSvg(SKINS[0], 124, 87 - 24 * 1.2, 1.2)}${overlay}</svg>`;
 const KINDS = [
   { id: 'platformer', name: 'Platformer', desc: 'Run, jump and climb across platforms.', on: true, next: 'direction', get svg() { return platformerSvg('K'); } },
-  { id: 'puzzle', name: 'Puzzle', desc: 'Mazes, matching and more.', on: true, next: 'puzzle', svg: puzzleSvg() },
+  { id: 'puzzle', name: 'Puzzle', desc: 'Mazes, matching and more.', on: true, next: 'puzzle', get svg() { return parkingSvg(layoutRec('starter'), 'pkK'); } },
   { id: 'memory', name: 'Memory', desc: 'Remember what goes where.', on: true, next: 'memory', get svg() { return pairsSvg(pairsOf('frog', 'star', 'rocket'), 'pkK'); } },
   { id: 'reflex', name: 'Reflex', desc: 'Tap fast, react faster.', on: true, next: 'reflex',
     svg: `<svg viewBox="0 0 240 180" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">

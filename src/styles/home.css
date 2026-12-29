@@ -67,6 +67,8 @@
 .dthumb::after{display:none}
 .ddel{position:absolute;top:8px;right:8px;z-index:2;min-width:28px;height:28px;padding:0 8px;border-radius:14px;display:grid;place-items:center;background:rgba(0,0,0,.55);color:#fff;font-size:17px;font-weight:700;line-height:1;cursor:pointer}
 .ddel.arm{background:#e0457b;font-size:12px}
+.dedit{position:absolute;bottom:8px;right:8px;z-index:2;height:28px;padding:0 12px;border-radius:14px;display:grid;place-items:center;background:rgba(0,0,0,.65);color:#fff;font-size:12px;font-weight:700;line-height:1;cursor:pointer}
+.dedit:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
 .hnote{margin-left:10px;font-size:12px;font-weight:500;color:var(--mute)}
 /* ---- home: the third start button, Watch runs (server mode) */
 .home.sb3{padding-bottom:calc(var(--sb-room) + var(--cb-h) + var(--sb-gap))}

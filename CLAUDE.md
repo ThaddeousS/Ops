@@ -42,7 +42,7 @@ Since 2026-12-15 every game lives under `src/js/games/`: one folder per puzzle a
 | `account.js` | `openAccount('login'|'signup')`: the log in / sign up dialog |
 | `feed.js` | feed: `addSlide`, `go`, `activate`, desktop arrows, keys, wheel. Order (since 2026-12-15): game types take turns, platformer / puzzle / memory / reflex (`def.type`, set by `pubDef` from `gameType(mode)` in `games/published.js`; Maze counts as a puzzle; Pairs, Sticker Spot, Shell Game, Copy Cat and Pictured are the memory games): `nextGame` picks a random type not in `shared.typesSeen`, and when none is left (all seen, or no games of the others) the list starts over; each type has its own shuffled queue (`shared.typeQueue`), refilled from `GAMES` when empty, so a game comes back only after the rest of its type. `startTypes(first)` / `addGames(n)` (used by `buildFeed` in `view.js`; a game asked for comes first), `addBatch` adds more near the end |
 | `home/helpers.js` | home helpers: `view`, scores, tiles, sample friends, `toast`, `section` |
-| `store/storage.js` | `okRec`, `getDrafts/saveDraft/deleteDraft`, `getPubs/savePub/deletePub` |
+| `store/storage.js` | `okRec`, `getDrafts/saveDraft/deleteDraft`, `getPubs/savePub/deletePub`, `sameGame(dr, pb)` (a draft with no changes since it was published; `renderHome` then shows only the Published tile, which gets an Edit button that opens the draft; the In progress tile comes back with the first change, or on unpublishing) |
 | `games/published.js` | `pubDef`, `syncPubGames` |
 | `home/page.js` | `curPub`, `curDraft`, `draftThumb`, `pubTile`, `draftTile`, `renderHome` |
 | `home/looks.js` | profile card looks: `BGS` (card backgrounds), `BADGES` (avatar rings and icons), `lookOf`, `myLook`, `saveLook`, `applyLook` |
