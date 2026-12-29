@@ -27,6 +27,7 @@
     "fruitdrop": "node scripts/make-fruitdrop.js",
     "wingit": "node scripts/make-wingit.js",
     "shell": "node scripts/make-shell.js",
+    "cupcount": "node scripts/make-cupcount.js",
     "parking": "node scripts/make-parking.js",
     "sfx": "node scripts/make-sfx.js",
     "backgrounds": "node scripts/make-backgrounds.js",

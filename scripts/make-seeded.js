@@ -342,6 +342,16 @@ function pipes(start) {
     return { ...r, id, name: names[k], by: makersP[k], updated: Date.UTC(2026, 11, 29, 14) + k * 3600e3, player: {}, music: trackFor(id) };
   });
 }
+// Cup Count (src/js/games/cupcount/logic.js), added 2026-12-29 after Leaky Pipes, the same way: easy to hard, the second
+// with a gallery picture on its objects.
+function cupCounts(start) {
+  const makersQ = lshuffle(MAKERS);
+  return [['Hop Count', 'ball', 'brick', 3, 3, 6, 'slow'], ['Picture Hoppers', 'block', 'marble', 4, 3, 9, 'normal'], ['Star Leap', 'star', 'gold', 5, 4, 14, 'fast']].map(([name, good, tex, cups, each, jumps, speed], k) => {
+    const id = 'seed' + String(start + k + 1).padStart(2, '0'), r = { mode: 'cupcount', name, cups, each, jumps, speed, good, tex, useImgs: k === 1 };
+    if (r.useImgs) r.img0 = lshuffle(PICS)[0];
+    return { ...r, id, by: makersQ[k], updated: Date.UTC(2026, 11, 29, 17) + k * 3600e3, level: [], player: {}, music: trackFor(id) };
+  });
+}
 function levels(start) {
   const list = [];
   VARIANTS.forEach(v => { for (let k = 0; k < PER_KIND; k++) list.push(v === 'maze' ? maze() : platformer(v)); });
@@ -388,6 +398,7 @@ out.push(...fruitDrops(all.length + VARIANTS.length * PER_KIND + PER_KIND * 8));
 out.push(...wings(all.length + VARIANTS.length * PER_KIND + PER_KIND * 9));
 out.push(...shells(all.length + VARIANTS.length * PER_KIND + PER_KIND * 10));
 out.push(...pipes(all.length + VARIANTS.length * PER_KIND + PER_KIND * 11));
+out.push(...cupCounts(all.length + VARIANTS.length * PER_KIND + PER_KIND * 12));
 fs.writeFileSync(OUT, JSON.stringify(out, null, 1) + '\n');
 console.log(out.length + ' games written to ' + path.relative(ROOT, OUT));
 out.forEach(r => console.log('  ' + r.id + '  ' + (r.mode + (r.scroll === 'auto' ? '-auto' : '')).padEnd(12) + r.name.padEnd(18) + 'by ' + r.by.padEnd(10) + r.music.padEnd(11) + (r.useImgs ? '  (pictures)' : '')));

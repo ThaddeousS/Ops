@@ -1,0 +1,6 @@
+/* Cup Count (cupcount/): the creator's colours, and the see-through buttons over the arrows drawn on the canvas */
+.cuview .pxprev,.cuview .pxplay{background:#c98a4b}
+.cuview .pxbar{background:#0c2f4d}
+.cubtn{position:absolute;z-index:1;margin:0;padding:0;border:0;border-radius:999px;background:transparent;cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
+.cubtn:disabled{cursor:default}
+.cubtn:focus-visible{outline:4px solid #fff;outline-offset:2px}

@@ -101,6 +101,11 @@ function gameBoard(r) {
     return [r.name + '|score', false, Math.min(r.count, Math.round(n * 1.02)) * 10, Math.round(n * .4) * 10, 10];
   }
   if (r.mode === 'shell') return [r.name + '|score', false, r.rounds * 190, Math.max(1, r.rounds - 1) * 150];   // points: 100 a right guess plus up to 100 for speed (src/js/games/shell/logic.js)
+  if (r.mode === 'cupcount') {   // points: 100 a cup guessed right plus up to 100 for speed, 50 off a wrong one (pointsFor in src/js/games/cupcount/logic.js)
+    const n = r.cups, at = (k, bonus) => Math.max(0, k * (100 + bonus) - (n - k) * 50);
+    const near = (v) => Array.from({ length: n }, (_, i) => at(i + 1, Math.max(0, Math.min(100, Math.round((v + (n - i - 1) * 50) / (i + 1)) - 100)))).reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a), 0);
+    return [r.name + '|score', false, at(n, 85), at(n - 1, 40), near];
+  }
   if (r.mode === 'wingit') {   // points, in tens; the same sum as goodScore in src/js/games/wingit/logic.js
     const n = 34 * Math.pow(230 / ({ slow: 180, normal: 230, fast: 290, crazy: 360 }[r.speed] || 230), .8) * Math.pow(({ close: 330, medium: 440, far: 570 }[r.dist] || 440) / 440, .7);
     return [r.name + '|score', false, Math.round(n * 1.1) * 10, Math.max(1, Math.round(n * .15)) * 10, 10];

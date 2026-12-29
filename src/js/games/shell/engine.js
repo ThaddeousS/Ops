@@ -36,8 +36,17 @@ const CW = 100, CH = 116;                                                       
 const cupIn = id => `<defs><linearGradient id="${id}"><stop offset="0" stop-color="#8f1524"/><stop offset=".22" stop-color="#f0485a"/><stop offset=".5" stop-color="#d32a3e"/><stop offset="1" stop-color="#7a0f1d"/></linearGradient><linearGradient id="${id}g"><stop offset="0" stop-color="#b57a12"/><stop offset=".25" stop-color="#ffe58a"/><stop offset=".55" stop-color="#f2bb2e"/><stop offset="1" stop-color="#94600c"/></linearGradient></defs>`
   + `<path d="M27 9Q28 3 50 3T73 9L94 103Q95 113 50 113T6 103z" fill="url(#${id})" stroke="#3a0710" stroke-width="4" stroke-linejoin="round"/><path d="M9.5 88Q50 99 90.5 88L94 103Q95 113 50 113T6 103z" fill="url(#${id}g)" stroke="#3a0710" stroke-width="3" stroke-linejoin="round"/><path d="M24.5 21Q50 28 75.5 21L77.3 29Q50 36 22.7 29z" fill="url(#${id}g)" stroke="#3a0710" stroke-width="2.5" stroke-linejoin="round"/><path d="M29 42L22 80" stroke="#fff" stroke-opacity=".45" stroke-width="6" stroke-linecap="round" fill="none"/>`;
 const cupSvg = (id, x, y, w) => `<svg x="${x}" y="${y}" width="${w}" height="${w * CH / CW}" viewBox="0 0 ${CW} ${CH}">${cupIn(id)}</svg>`;
-const objIn = (o, t, img, id) => `<defs><radialGradient id="${id}s" cx=".36" cy=".28" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".42"/></radialGradient><clipPath id="${id}c"><path d="${o.d}"/></clipPath></defs>`
+export const objIn = (o, t, img, id) => `<defs><radialGradient id="${id}s" cx=".36" cy=".28" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".42"/></radialGradient><clipPath id="${id}c"><path d="${o.d}"/></clipPath></defs>`
   + `<image href="${img ? picOf(img).src : matSrc(t.id)}" width="100" height="100" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id}c)"/>` + `<path d="${o.d}" fill="url(#${id}s)" stroke="${t.c}" stroke-width="5" stroke-linejoin="round"/>`;
+// the same on a canvas of its own, s px wide: the tile tx or the picture im inside the outline, shaded (Cup Count uses it too)
+export function objectPic(s, o, tx, im) {
+  const c = document.createElement('canvas'), q = c.getContext('2d'), path = new Path2D(o.d); c.width = c.height = Math.max(1, Math.ceil(s)); q.scale(s / 106, s / 106); q.translate(3, 3); q.imageSmoothingQuality = 'high';
+  q.save(); q.clip(path); q.fillStyle = tx.c; q.fillRect(0, 0, 100, 100);
+  if (im) { const m = Math.min(im.width, im.height); q.drawImage(im, (im.width - m) / 2, (im.height - m) / 2, m, m, 0, 0, 100, 100); }
+  else { const i = matImg(tx.id); if (i && i.naturalWidth) q.drawImage(i, 0, 0, 100, 100); }
+  const f = q.createRadialGradient(36, 28, 0, 36, 28, 80); f.addColorStop(0, 'rgba(255,255,255,.5)'); f.addColorStop(.45, 'rgba(255,255,255,0)'); f.addColorStop(1, 'rgba(0,0,0,.42)'); q.fillStyle = f; q.fillRect(0, 0, 100, 100); q.restore();
+  q.strokeStyle = tx.c; q.lineWidth = 5; q.lineJoin = 'round'; q.stroke(path); return c;
+}
 const objSvg = (r, k, id, x, y, w) => `<svg x="${x}" y="${y}" width="${w}" height="${w}" viewBox="0 0 100 100">${objIn(kindOf(r, k), kindTex(r, k), kindImg(r, k), id + k)}</svg>`;
 export const objectIcon = (id, tex, img = null) => `<svg viewBox="-3 -3 106 106">${objIn(objectOf(id), texOf(tex || objectOf(id).tex), img, 'sh' + id + (tex || ''))}</svg>`;
 export const cupIcon = (r, id) => `<svg viewBox="0 0 40 40">${objSvg(r, 0, id, 9, 23, 16)}<g transform="rotate(14 22 14)">${cupSvg(id + 'k', 12, 2, 20)}</g></svg>`;   // a tipped cup and the right object
@@ -92,14 +101,7 @@ export function playShell(parent, recIn, opts = {}) {
     const b = back.getContext('2d'); b.setTransform(d, 0, 0, d, 0, 0); b.imageSmoothingQuality = 'high'; b.fillStyle = BG[1]; b.fillRect(0, 0, w, h);
     if (table) { const s = Math.max(w / table.naturalWidth, h / table.naturalHeight), iw = table.naturalWidth * s, ih = table.naturalHeight * s; b.drawImage(table, (w - iw) / 2, (h - ih) * .75, iw, ih); }
     cupC = canvas(cw * d, ch * d); if (cupPic) { const c = cupC.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(cupPic, 0, 0, cupC.width, cupC.height); }
-    objs = Array.from({ length: rec.wrong + 1 }, (_, k) => {                      // each object, drawn once: its tile or picture inside its outline, shaded
-      const s = cw * .62 * d, c = canvas(s, s), q = c.getContext('2d'), path = new Path2D(kindOf(rec, k).d), tx = kindTex(rec, k), im = pics[k]; q.scale(s / 106, s / 106); q.translate(3, 3); q.imageSmoothingQuality = 'high';
-      q.save(); q.clip(path); q.fillStyle = tx.c; q.fillRect(0, 0, 100, 100);
-      if (im) { const m = Math.min(im.width, im.height); q.drawImage(im, (im.width - m) / 2, (im.height - m) / 2, m, m, 0, 0, 100, 100); }
-      else { const i = matImg(tx.id); if (i && i.naturalWidth) q.drawImage(i, 0, 0, 100, 100); }
-      const f = q.createRadialGradient(36, 28, 0, 36, 28, 80); f.addColorStop(0, 'rgba(255,255,255,.5)'); f.addColorStop(.45, 'rgba(255,255,255,0)'); f.addColorStop(1, 'rgba(0,0,0,.42)'); q.fillStyle = f; q.fillRect(0, 0, 100, 100); q.restore();
-      q.strokeStyle = tx.c; q.lineWidth = 5; q.lineJoin = 'round'; q.stroke(path); return c;
-    });
+    objs = Array.from({ length: rec.wrong + 1 }, (_, k) => objectPic(cw * .62 * d, kindOf(rec, k), kindTex(rec, k), pics[k]));   // each object, drawn once
   };
 
   /* ---- guessing: tap a cup, or its number (counted left to right, top row first) */
