@@ -24,5 +24,5 @@ export function mazeMove(s, ptr, now) {
   }
   s.pv(0, 0);
   if (dx || dy) s.setFace(dx < 0 ? 'west' : dx > 0 ? 'east' : dy < 0 ? 'north' : 'south');   // face the way it is going (top-down art per direction)
-  s.walkAnim(!!s.gm || !!(dx || dy));                                          // walk while stepping between cells
+  s.walkAnim(s.gm || dx || dy ? true : 'idle');                                // walk while stepping between cells, idle standing still
 }

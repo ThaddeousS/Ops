@@ -216,7 +216,7 @@ export function createScene() {
   s.clouds = [];
   s.ground = s.add.tileSprite(0, 0, 10, 10, 'mat_dirt').setTileScale(matScale());                        // picture only: the ground's body is rebuilt in layout()
   s.groundGrass = s.add.tileSprite(0, 0, 10, 12, 'mat_grass').setTileScale(matScale()).setDepth(1);
-  s.player = s.add.sprite(s.VW / 2, s.VH - 140, 'hero_kid', 0); if (TD) s.player.setDepth(4);   // maze: the character is drawn above liquids
+  s.player = s.add.sprite(s.VW / 2, s.VH - 140, 'hero_boy', 0); if (TD) s.player.setDepth(4);   // maze: the character is drawn above liquids
   s.sfx = kind => { if (kind === 'land') s.landAt = s.time.now; skinSfx((SKINS[s.skin] || SKINS[0]).id, kind); };   // the skin's sound: 'step', 'jump' or 'land'
   const footstep = (anim, frame) => {                                           // a footstep each time a foot touches down: walk frames 0 and 4
     if (!s.editing && !s.finished && /^walk/.test(anim.key) && (frame.index === 1 || frame.index === 5)) s.sfx('step');
@@ -246,13 +246,15 @@ export function createScene() {
     s.player.setOrigin(.5, TD ? .5 : 1 - PH / 2 / (a.fh * s.pScale));
   };
   // on: true = the walk cycle, false = the standing frame, 'idle' = the idle cycle (standing frame for skins without one),
-  // 'up' / 'down' = the rising / falling jump frame (platformers; the standing frame for skins without them)
-  s.walkAnim = on => {
+  // 'up' / 'down' = the rising / falling jump frame (platformers; the standing frame for skins without them);
+  // vy: the vertical speed, px/s, which picks between two of each for skins that have four
+  s.walkAnim = (on, vy = 0) => {
     const p = s.player, td = tdOf(), id = (SKINS[s.skin] || SKINS[0]).id, a = heroArt(id), f0 = stillFrame();
     const play = key => { if (!p.anims.isPlaying || p.anims.currentAnim.key !== key) p.play(key); };
     if (on === true) return play(td ? 'walktd_' + td + '_' + s.face : 'walk_' + id);
+    if (td && on === 'idle' && heroTd(td).per > 9) { p.anims.timeScale = 1; return play('idletd_' + td + '_' + s.face); }
     if (!td && on === 'idle' && a.anims.idle && s.anims.exists('idle_' + id)) { p.anims.timeScale = 1; return play('idle_' + id); }
-    const f = !td && a.anims.jump && (on === 'up' || on === 'down') ? a.anims.jump[on === 'up' ? 0 : 1] : f0;
+    const j = a.anims.jump, f = !td && j && (on === 'up' || on === 'down') ? (on === 'up' ? j[0] + (j[1] - j[0] > 1 && vy > -260 ? 1 : 0) : j[1] - (j[1] - j[0] > 1 && vy < 260 ? 1 : 0)) : f0;
     if (p.anims.isPlaying || p.frame.name !== f) { p.anims.stop(); p.setFrame(f); }
   };
   s.setFace = d => { if (!TD || d === s.face) return; s.face = d; if (!s.player.anims.isPlaying) s.player.setFrame(stillFrame()); };   // maze: turn to face d

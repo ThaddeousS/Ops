@@ -1,7 +1,7 @@
 // Character skins drawn with ComfyUI (art in assets/heroes, built into heroes-data.js by scripts/make-heroes.js).
 // Each skin is a sprite sheet: frame 0 standing still, frames 1-8 a walk cycle facing right (mirrored for left), and for
-// skins that have them an idle cycle (HERO_ART[id].anims.idle, animation idle_<id>) and a rising and a falling jump frame (.anims.jump).
-// Mazes use a second, top-down sheet per skin (HERO_ART[id].td): for each of TD_DIRS a still and an 8-frame walk.
+// skins that have them an idle cycle (HERO_ART[id].anims.idle, animation idle_<id>) and jump frames (.anims.jump, rising to falling: 2 or 4).
+// Mazes use a second, top-down sheet per skin (HERO_ART[id].td): for each of TD_DIRS a still, an 8-frame walk and, for some, an idle cycle (td.per: frames per direction).
 import { HERO_ART } from './heroes-data.js';
 import { loadPics } from './art.js';
 
@@ -23,20 +23,19 @@ export function heroTextures(s) {                                 // createScene
     if (s.textures.exists(key) && !s.anims.exists('walk_' + id))
       s.anims.create({ key: 'walk_' + id, frames: s.anims.generateFrameNumbers(key, { start: a.anims.walk[0], end: a.anims.walk[1] }), frameRate: 12, repeat: -1 });
     if (a.anims.idle && s.textures.exists(key) && !s.anims.exists('idle_' + id))     // standing still: a slow breath (skins that have one)
-      s.anims.create({ key: 'idle_' + id, frames: s.anims.generateFrameNumbers(key, { start: a.anims.idle[0], end: a.anims.idle[1] }), frameRate: 3, repeat: -1 });
+      s.anims.create({ key: 'idle_' + id, frames: s.anims.generateFrameNumbers(key, { start: a.anims.idle[0], end: a.anims.idle[1] }), frameRate: a.anims.idle[1] - a.anims.idle[0] > 3 ? 5 : 3, repeat: -1 });
     const td = a.td, tk = 'herotd_' + id;                            // maze: the top-down sheet, one walk per direction (walktd_<id>_<dir>)
     if (td && !s.textures.exists(tk) && imgs['td_' + id] && imgs['td_' + id].complete) {
       s.textures.addSpriteSheet(tk, imgs['td_' + id], { frameWidth: td.fw, frameHeight: td.fh });
       s.textures.get(tk).setFilter(Phaser.Textures.FilterMode.LINEAR);
     }
     if (s.textures.exists(tk)) TD_DIRS.forEach((d, n) => {
-      if (!s.anims.exists('walktd_' + id + '_' + d)) s.anims.create({ key: 'walktd_' + id + '_' + d, frames: s.anims.generateFrameNumbers(tk, { start: n * td.per + 1, end: n * td.per + td.per - 1 }), frameRate: 12, repeat: -1 });
+      if (!s.anims.exists('walktd_' + id + '_' + d)) s.anims.create({ key: 'walktd_' + id + '_' + d, frames: s.anims.generateFrameNumbers(tk, { start: n * td.per + 1, end: n * td.per + 8 }), frameRate: 12, repeat: -1 });
+      if (td.per > 9 && !s.anims.exists('idletd_' + id + '_' + d)) s.anims.create({ key: 'idletd_' + id + '_' + d, frames: s.anims.generateFrameNumbers(tk, { start: n * td.per + 9, end: n * td.per + td.per - 1 }), frameRate: 3, repeat: -1 });
     });
   });
 }
 export const heroScale = id => HERO_H / HERO_ART[id].still;     // sheet pixels -> screen pixels
 export const heroArt = id => HERO_ART[id];
 export const heroTd = id => HERO_ART[id] && HERO_ART[id].td;      // the maze art, if this skin has it
-const TD_FIT = { blob: .78 };                                     // skins as wide as they are tall look bigger at the same height
-export const tdH = id => TD_H * (TD_FIT[id] || 1);               // the skin's on-screen height in a maze
-export const heroTdScale = id => tdH(id) / HERO_ART[id].td.still;
+export const heroTdScale = id => TD_H / HERO_ART[id].td.still;

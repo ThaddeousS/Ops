@@ -117,7 +117,7 @@ const LEVEL_NAMES = {   // per kind of level; names must be new (they're leaderb
   static: ['Three Steps', 'Quick Hop', 'Stairway Skip', 'Little Leaps'],
   maze: ['Lost and Found', 'Twisty Turns', 'Corner Maze', 'Winding Way', 'Labyrinth Lane']
 };
-const SKIN_N = 5;                                   // src/js/games/data.js SKINS: Kid, Knight, Blob, Kid (medium), Kid (dark)
+const SKIN_N = 6;                                   // src/js/games/data.js SKINS: the Boy and Girl in three skin tones
 const BGS = ['clouds', 'mountains', 'forest'];      // src/js/games/platformer/backgrounds.js BACKDROPS
 const FLOORS = [{ tex: 'dirt', plain: false }, { tex: 'dirt', plain: true }, { tex: 'stone', plain: true }];   // grass, dirt, stone (no sand or ice: they change how it plays)
 const WALLS = ['stone', 'dirt', 'wood', 'brick', 'ice'];                       // free wall materials (data.js MATS.wall)

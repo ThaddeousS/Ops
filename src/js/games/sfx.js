@@ -27,9 +27,7 @@ export const musicOf = rec => rec.mode === 'notedrop' ? 'none' : rec.music === '
 const MUSIC_VOL = .32;
 
 const SKIN_SFX = {                                                  // skin id -> its sounds (step: one of these at random)
-  kid: { step: ['kid_step_0', 'kid_step_1'], jump: 'kid_jump', stepVol: .21 },
-  knight: { step: ['knight_step_0', 'knight_step_1'], jump: 'knight_jump', stepVol: .18 },
-  blob: { step: ['blob_step_0', 'blob_step_1'], jump: 'blob_jump', stepVol: .22 }
+  kid: { step: ['kid_step_0', 'kid_step_1'], jump: 'kid_jump', stepVol: .21 }
 };
 let ctx = null, out = null, mus = null;
 const bufs = {};
@@ -137,7 +135,7 @@ export function preloadSfx() {                                      // decode ev
 }
 // a skin's sound: kind 'step', 'jump' or 'land' (a footstep, louder and lower)
 export function skinSfx(id, kind) {
-  const k = SKIN_SFX[id] || SKIN_SFX[String(id).split('_')[0]] || SKIN_SFX.kid;   // kid_medium / kid_dark: the Kid's
+  const k = SKIN_SFX[id] || SKIN_SFX[String(id).split('_')[0]] || SKIN_SFX.kid;   // the Boy and Girl, every skin tone: the kid sounds
   if (kind === 'jump') playSfx(k.jump, .4);
   else if (kind === 'step') playSfx(k.step[Math.random() * k.step.length | 0], k.stepVol);
   else if (kind === 'land') playSfx(k.step[0], k.stepVol * 1.4, .85);

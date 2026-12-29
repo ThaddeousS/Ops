@@ -16,7 +16,7 @@ export function platformerMove(s, now) {
   if (grounded && s.airSince != null && now - s.airSince > 260 && !s.inLiquid()) s.sfx('land');   // a thump after a real fall or jump
   if (grounded) s.airSince = null; else if (s.airSince == null) s.airSince = now;
   const vy = s.vel(s.pb).y / (1 / 60), air = !grounded && !s.inLiquid() && (vy < -60 || now - s.airSince > 90);   // (not for a moment's gap under the feet)
-  s.walkAnim(air ? (vy < 0 ? 'up' : 'down') : grounded && vxNow > 30 ? true : 'idle');   // walk on the ground, idle standing still, jump frames in the air
+  s.walkAnim(air ? (vy < 0 ? 'up' : 'down') : grounded && vxNow > 30 ? true : 'idle', vy);   // walk on the ground, idle standing still, jump frames in the air
   p.anims.timeScale = grounded && vxNow > 30 ? Phaser.Math.Clamp(vxNow / 221, .5, 1.6) : 1;   // legs keep pace with the speed
   const sand = s.inSand();
   const wet = s.inLiquid();
