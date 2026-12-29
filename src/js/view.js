@@ -38,11 +38,11 @@ function teardownFeed() {
   if (shared.cur) shared.cur.halt();
   if (openSlide) openSlide.closeComments();
   closeBoards(); io.disconnect();
-  feed.textContent = ''; slides.length = 0; shared.cur = null; shared.idx = 0; shared.created = 0; shared.lastDef = null; shared.typesSeen = []; shared.typeQueue = {};
+  feed.textContent = ''; slides.length = 0; shared.cur = null; shared.idx = 0; shared.created = 0;
 }
 function buildFeed(start) {
   teardownFeed(); feed.scrollTop = 0;
-  startTypes(start);                                                             // the game types take turns (feed.js)
+  startTypes(start);                                                             // every kind of game before any repeats (feedorder.js)
   const ch = shared.challenge; shared.challenge = null;                          // a challenge being played (challenge.js) goes with it
   if (start) addSlide(start, ch);                                                // a game asked for comes first
   addGames(Math.max(12, GAMES.length));

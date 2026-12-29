@@ -1,5 +1,5 @@
+import { feedOrder } from './feedorder.js';
 import { shared } from './store/state.js';
-import { shuffle } from './util.js';
 import { GAMES } from './games/index.js';
 import { gameIcon } from './games/icons.js';
 import { store, storeMode, getAccount, submitScore } from './store/store.js';
@@ -11,7 +11,7 @@ import { recAvailable, recButtonHtml, recFinish, recHalt, recStart, recordedPlay
 /* ------------------------------------------------------------------- feed */
 export const feed = document.getElementById('feed');
 const upBtn = document.getElementById('up'), downBtn = document.getElementById('down');
-export const slides = []; export let openSlide = null; shared.cur = null; shared.idx = 0; shared.created = 0; shared.lastDef = null; shared.typesSeen = []; shared.typeQueue = {};
+export const slides = []; export let openSlide = null; shared.cur = null; shared.idx = 0; shared.created = 0;
 const GI = {                                                                     // interface icons as SVG, so no device has to have the right emoji font (a game's own icon: games/icons.js)
   trophy: '<path d="M7 3h10v6a5 5 0 0 1-10 0z"/><path d="M7 5H3.5v2a4 4 0 0 0 4 4M17 5h3.5v2a4 4 0 0 1-4 4" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="10.8" y="13.5" width="2.4" height="4"/><rect x="7" y="17.5" width="10" height="3.5" rx="1"/>',
   flag: '<rect x="4" y="2.5" width="2.4" height="19" rx="1"/><path d="M7 4h13l-2.5 4.5L20 13H7z"/>',
@@ -37,7 +37,7 @@ export const io = new IntersectionObserver(entries => {
 }, { root: feed, threshold: [.6] });
 
 export function addSlide(def, ch = null) {                                   // ch: a challenge to play (challenge.js), for the first slide
-  const n = ++shared.created; shared.lastDef = def;
+  const n = ++shared.created;
   const el = document.createElement('section'); el.className = 'slide';
   el.innerHTML = `<div class="card" style="--g1:${def.c1};--g2:${def.c2}">
     <div class="hud"><div class="ttl"><b>${def.name}</b><small>#${n}</small></div>
@@ -309,31 +309,9 @@ export function addSlide(def, ch = null) {                                   // 
   io.observe(el);
 }
 
-// Game types take turns (def.type from published.js: platformer, puzzle, memory, reflex): the feed doesn't show a type again
-// until the others have been seen. shared.typesSeen lists the types seen since the last reset; the next game is of a
-// type not in it (picked at random among those), and when there's none (every type seen, or no games of the others) the
-// list starts over. Each type has its own queue of games (shared.typeQueue), shuffled, refilled from GAMES when it runs
-// out, so a type never runs dry while it has games, and a game comes back only after the rest of its type.
-const typeOf = d => d.type || 'other';
-function nextGame() {
-  const types = [...new Set(GAMES.map(typeOf))];
-  if (!types.length) return null;
-  let open = types.filter(t => !shared.typesSeen.includes(t));
-  if (!open.length) { shared.typesSeen = []; open = types; }
-  const t = open[Math.floor(Math.random() * open.length)], q = shared.typeQueue;
-  q[t] = (q[t] || []).filter(d => GAMES.includes(d));                           // games that left the feed drop out
-  if (!q[t].length) {                                                            // refill: the type's games in a new order, not starting with the last one shown
-    q[t] = shuffle(GAMES.filter(d => typeOf(d) === t));
-    if (q[t].length > 1 && q[t][0] === shared.lastDef) q[t].push(q[t].shift());
-  }
-  shared.typesSeen.push(t);
-  return q[t].shift();
-}
-export function addGames(n) { for (let k = 0; k < n; k++) { const d = nextGame(); if (!d) return; addSlide(d); } }
-export function startTypes(first) {                                              // a new feed: the queues start over (first: a game shown first)
-  shared.typesSeen = first ? [typeOf(first)] : []; shared.typeQueue = {};
-  if (first) shared.typeQueue[typeOf(first)] = shuffle(GAMES.filter(d => typeOf(d) === typeOf(first) && d !== first));
-}
+let order = feedOrder();                                                         // which game comes next: every kind before any repeats (feedorder.js)
+export function addGames(n) { for (let k = 0; k < n; k++) { const d = order.next(GAMES); if (!d) return; addSlide(d); } }
+export function startTypes(first) { order = feedOrder(); if (first) order.first(first, GAMES); }   // a new feed (first: a game shown first)
 function addBatch() { addGames(Math.max(12, GAMES.length)); }
 
 function activate(s) {
