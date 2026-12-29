@@ -22,7 +22,7 @@ export function startDropCatch() {
     play: (stage, r, cbs) => playDropCatch(stage, r, { onStart: cbs.onStart, onScore: n => cbs.onScore(blocksTxt(n)), onOver: n => cbs.onWin(n) }),
     winTitle: n => blocksTxt(n) + '!', winText: n => n >= 15 ? 'Tower master!' : 'How high can you pile them?',
     playMsg: () => 'Drag to move the catcher',
-    title: 'Make a Drop Catch game', sub: 'Blocks fall from the top; players move a box along the bottom to catch them and pile them up. The pile is real physics, so it sways as the box moves. Once a block falls out of the bottom the run ends, and the blocks still on the pile are the score.',
+    title: 'Make a Drop Catch game', sub: 'Blocks fall from the top; players move a box along the bottom to catch them and pile them up. Blocks stick where they land, but the pile leans as the box moves, and topples if it leans too far. If the pile reaches the top of the screen, the view moves up and the building goes on from its last block. Once a block falls out of the bottom the run ends, and the blocks still on the pile are the score.',
     anyRun: true, askText: 'Play your game once before you publish it. There\u2019s no winning: however the run ends, you can publish it after.',
     notPub: 'Not published. Play your game once to publish it.', unchanged: 'Not published. Your game is unchanged.',
     namePh: 'e.g. Brick Juggler', defName: 'My drop catch'

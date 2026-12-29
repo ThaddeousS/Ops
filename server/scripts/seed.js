@@ -41,7 +41,6 @@ const BALLOON_RISE = { slow: 6500, normal: 5000, fast: 3800, crazy: 2800 };   //
 const ND_TOP = { twinkle: 8665, ode: 12175, mary: 5350, frere: 6325, jingle: 13000 };   // src/js/games/notedrop/engine.js maxPoints of each of SONGS
 const ND_FALL = { slow: 2600, normal: 2000, fast: 1500, crazy: 1100 };         // src/js/games/notedrop/engine.js SPEEDS fall
 const DC_FALL = { slow: 150, normal: 210, fast: 290, crazy: 390 }, DC_CATCH = { narrow: .3, medium: .42, wide: .56 }, DC_BLOCK = { small: .1, medium: .14, large: .19 };   // src/js/games/dropcatch/engine.js SPEEDS fall, CATCHERS f, BLOCKS f
-const DC_GRIP = { ice: .55, marble: .8 };                                     // dropcatch/game.js: slippery blocks pile lower
 const TARGET_LIFE = { slow: 2300, normal: 1800, fast: 1400, crazy: 1050 }, TARGET_F = { small: .065, medium: .09, large: .12 };
 // platformer levels and mazes: a time board (not for auto-scroll levels: they have only points) and a points board
 // ("<name>|score": 1000 for finishing plus each collectable's points). Times are estimated from the level: how far it is
@@ -123,8 +122,8 @@ function gameBoard(r) {
     const hard = 1 - (r.lanes - 3) * .04 - (2000 / (ND_FALL[r.speed] || 2000) - 1) * .1;
     return [r.name + '|score', false, Math.round(top * .95 * hard / 10) * 10, Math.round(top * .45 * hard / 10) * 10, 10];
   }
-  if (r.mode === 'dropcatch') {   // blocks left on the pile; as dropcatch/game.js's sample board: faster, smaller-catcher, slippery and big-block games score less
-    const grip = DC_GRIP[r.mat] || 1, b = 18 * Math.sqrt(210 / (DC_FALL[r.speed] || 210)) * ((DC_CATCH[r.catcher] || .42) / .42) * grip * Math.pow(.14 / (DC_BLOCK[r.size] || .14), .4);
+  if (r.mode === 'dropcatch') {   // blocks left on the pile; as dropcatch/game.js's sample board: faster, smaller-catcher and big-block games score less
+    const b = 18 * Math.sqrt(210 / (DC_FALL[r.speed] || 210)) * ((DC_CATCH[r.catcher] || .42) / .42) * Math.pow(.14 / (DC_BLOCK[r.size] || .14), .4);
     return [r.name + '|score', false, Math.round(b * 1.15), Math.max(1, Math.round(b * .5))];
   }
   if (r.mode === 'sling') {   // best: what a very good player gets; typical: about half the blocks

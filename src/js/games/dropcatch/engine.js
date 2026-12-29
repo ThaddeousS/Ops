@@ -1,8 +1,11 @@
 // Drop Catch, a reflex game made in the creator and played in Phaser (added 2026-12-16). The player moves an open-top
 // box (the catcher) left and right along the bottom of the screen; blocks fall from the top one at a time, and every
-// block caught stays in the box or on the blocks already there. The pile is real physics (Matter, from the bundled
-// Phaser; fixed steps), so moving the catcher sways it. The run ends the moment any block leaves the bottom of the
+// block caught sticks where it lands, in the box or on the blocks already there (glue.js). The pile is real physics
+// (Matter, from the bundled Phaser; fixed steps): moving the catcher makes it lean, and leaning too far topples it. The run ends the moment any block leaves the bottom of the
 // screen (one that slid off the pile, or one that was missed); the score is the blocks still on the pile.
+// A pile that gets to the top of the screen scrolls the view up (climb) until its last block is at the bottom: the pile so
+// far is then fixed to the box (it can't topple any more) and what shows of it is what new blocks have to land on. From
+// then on a block that touches the bottom of the screen has fallen off.
 // Settings: the catcher's width (CATCHERS), how fast blocks fall and how soon the next comes (SPEEDS; ramp.js on top:
 // 10% faster every 5 s), the blocks' size (BLOCKS) and material (MATS: how heavy, how grippy, how bouncy, and the
 // material tile it's drawn with, games/materials.js). Use Images (Premium, games/faces.js): img0..img3, imgBy<k>;
@@ -19,8 +22,9 @@ import { fillScale } from '../hidpi.js';
 import { loadingScreen } from '../loading.js';
 import { countdown, onTouch } from '../countdown.js';
 import { matImg, matSrc } from '../materials.js';
+import { makeGlue } from './glue.js';
 
-// block materials: density, friction and bounce for the physics, the rim / fallback colours, and the knock sound
+// block materials: density, friction (once a block has come loose: glue.js) and bounce for the physics, the rim / fallback colours, and the knock sound
 export const MATS = [
   { id: 'wood', name: 'Wood', density: .001, friction: .7, rest: .04, c: '#b07a43', d: '#6e4520', snd: 'wood' },
   { id: 'stone', name: 'Stone', density: .0024, friction: .8, rest: 0, c: '#8d939c', d: '#4d535c', snd: 'stone' },
@@ -49,10 +53,10 @@ export const CATCHERS = [                                                       
 export const PICS = 4;                                                             // picture slots (Use Images)
 export const BG = ['#203a6b', '#5fa8d3'];
 const CATCH_COL = { body: '#ffd23f', light: '#fff1a8', dark: '#b07800' };
-// MOVE: the catcher's top speed (px/s); ACC: how fast it gets there or stops (px/s/s). A column of n square blocks tips at
-// about GRAVITY * 1000 / n px/s/s, so at 420 only columns about 5 high tip at full pace; ice and marble slide sooner.
+// MOVE: the catcher's top speed (px/s); ACC: how fast it gets there or stops (px/s/s): at full pace towers more than
+// about 5 high lean too far and topple. STEP: 240 physics steps a second, which tall piles and the glue's stiff springs need.
 const GRAVITY = 2;
-const OVER_MS = 900, MOVE = 440, ACC = 420, WALL = 10, BASE = 14, STEP = 1000 / 120;
+const OVER_MS = 900, MOVE = 440, ACC = 420, WALL = 10, BASE = 14, STEP = 1000 / 240, CLIMB_MS = 900;
 
 const pick = (list, id) => list.find(x => x.id === id) || list[1] || list[0];
 export const speedOf = id => pick(SPEEDS, id);
@@ -117,7 +121,8 @@ function playNow(parent, recIn, opts) {
   const load = loadingScreen(host, true); load.set(0, 'Loading\u2026');
   let stopped = false, count = null, game = null, s = null, phase = 'load', playAt = 0, overAt = 0, nextAt = 0, caughtN = 0, score = 0, tx = null;
   const pics = [], blocks = [];
-  let falling = null, catcher = null, cv = 0, VW = 0, VH = 0, CY = 0, sz = 40, cw = 160, wh = 36, acc = 0, last = 0, lastHit = 0;
+  let falling = null, catcher = null, glue = null, cv = 0, VW = 0, VH = 0, CY = 0, sz = 40, cw = 160, wh = 36, acc = 0, last = 0, lastHit = 0;
+  let camY = 0, view = null, tallAt = 0, calmAt = 0;                               // camY: the world y at the screen's top; view: after a climb, { floor, dx, from, t0, done }
   const engine = Engine.create({ positionIterations: 10, velocityIterations: 8 });
   engine.gravity.y = GRAVITY;                                                     // 2000 px/s/s: piles of 40 to 80 px blocks sit firm (a falling block's speed is set, not gravity's)
 
@@ -190,24 +195,32 @@ function playNow(parent, recIn, opts) {
   function build() {
     layout();
     const cam = s.cameras.main; cam.setOrigin(0, 0).setZoom(K());
-    bg = s.add.graphics().setDepth(-5); VW = 0; layout();
+    bg = s.add.graphics().setDepth(-5).setScrollFactor(0); VW = 0; layout();
     // the catcher: a base and two walls as one body, moved by setting its speed each step (heavy, can't turn)
     const part = (x, y, w, h) => Bodies.rectangle(x, y, w, h, { friction: .9, frictionStatic: 1, restitution: 0 });
     const cx = VW / 2, by = CY;                                                    // CY: the middle of the base
     catcher = Body.create({ parts: [part(cx, by, cw, BASE), part(cx - cw / 2 + WALL / 2, by + BASE / 2 - wh / 2, WALL, wh), part(cx + cw / 2 - WALL / 2, by + BASE / 2 - wh / 2, WALL, wh)], frictionAir: 0, label: 'catcher' });
     Body.setMass(catcher, 600); Body.setInertia(catcher, Infinity);
     Composite.add(engine.world, catcher);
+    glue = makeGlue(M, { sz, g: GRAVITY * 1000, mat: { friction: mat.friction, frictionStatic: Math.min(1, mat.friction * 1.3) }, isFloor: (o, part) => part === catcher.parts[1] });   // parts[1]: the base (parts[0] is the whole)
     catcher.yOff = catcher.position.y - CY;                                          // the compound's centre of mass sits above the base's middle
     catcher.img = s.add.image(0, 0, catcherTex()).setDisplaySize(cw + 4, wh + 4).setDepth(2);
     const ts = n => Math.round(n) + 'px';
     const label = s.add.text(0, 0, 'Drag to move the catcher', { fontFamily: 'system-ui, sans-serif', fontStyle: '800', fontSize: ts(15), color: '#ffffff' }).setOrigin(.5).setResolution(R());
     const pill = s.add.graphics(), pw = label.width + 32, ph = 36;                  // a rounded chip, as the other games' hint chips
     pill.fillStyle(0xffffff, .14); pill.fillRoundedRect(-pw / 2, 0, pw, ph, ph / 2); label.setY(ph / 2);
-    chip = s.add.container(0, 0, [pill, label]).setDepth(5);
+    chip = s.add.container(0, 0, [pill, label]).setDepth(5).setScrollFactor(0, 0, true);
     VW = 0; layout();
+    // a caught block sticks to what it's lying on; checked while they touch too, as a block can settle flat after landing
+    const stick = p => [[p.bodyA, p.bodyB], [p.bodyB, p.bodyA]].forEach(([q, part]) => {
+      const b = q.parent, o = part.parent;
+      if (b.isBlock && !b.fixed && (b.caught || b.landed) && (o === catcher || o.caught)) glue.stick(b, o, part);
+    });
+    Events.on(engine, 'collisionActive', e => e.pairs.forEach(stick));
     Events.on(engine, 'collisionStart', e => e.pairs.forEach(p => {
       const a = p.bodyA.parent, b = p.bodyB.parent;
       [[a, b], [b, a]].forEach(([x, y]) => { if (x === falling && (y === catcher || y.caught)) x.landed = true; });
+      stick(p);
       if ((a.caught || a === catcher) && (b.caught || b === catcher)) {           // knocks within the pile, louder for harder ones
         const v = Math.hypot(a.velocity.x - b.velocity.x, a.velocity.y - b.velocity.y), now = performance.now();
         if (v > 2.2 && now - lastHit > 90) { lastHit = now; playSfx('hit_' + mat.snd, Math.min(.5, .12 + v * .04)); }
@@ -223,16 +236,56 @@ function playNow(parent, recIn, opts) {
   }
 
   const spawn = now => {
-    const lo = Math.max(sz / 2 + 4, cw / 2), hi = Math.min(VW - sz / 2 - 4, VW - cw / 2);   // only where the catcher's middle can get under it
+    const off = view ? view.dx : 0, lo = Math.max(sz / 2 + 4, cw / 2 + off), hi = Math.min(VW - sz / 2 - 4, VW - cw / 2 + off);   // only where the catcher's middle (after a climb, the top block) can get under it
     const x = hi > lo ? lo + Math.random() * (hi - lo) : VW / 2;
-    const b = Bodies.rectangle(x, -sz / 2 - 4, sz, sz, { density: mat.density, friction: mat.friction, frictionStatic: Math.min(1, mat.friction * 1.3), restitution: mat.rest, frictionAir: .004, chamfer: { radius: Math.min(2, sz * .04) } });
+    const b = Bodies.rectangle(x, camY - sz / 2 - 4, sz, sz, { density: mat.density, friction: mat.friction, frictionStatic: Math.min(1, mat.friction * 1.3), restitution: mat.rest, frictionAir: .004, chamfer: { radius: Math.min(2, sz * .04) } });
     b.img = s.add.image(x, b.position.y, blockKey(blocks.length)).setDisplaySize(sz, sz).setDepth(1);
+    b.isBlock = true;
     b.fall = sp.fall * rampAt(now - playAt);                                       // 10% faster every 5 s (ramp.js)
     Composite.add(engine.world, b); blocks.push(b); falling = b;
   };
+  /* ---- the view climbs when the pile gets to the top of the screen */
+  const onPile = b => b.caught && !b.gone && !b.fell && b.position.y < CY + BASE;
+  const bottom = () => camY + VH;
+  // is the pile up there? No new block comes then; once it's still (or after a while anyway) the view climbs
+  const climbing = now => {
+    if (view && !view.done) return true;
+    if (falling) return false;
+    const pile = blocks.filter(b => onPile(b) && !b.fixed), limit = camY + Math.max(0, opts.top || 0) + sz * 1.5;
+    if (!pile.some(b => b.position.y - sz / 2 < limit)) { tallAt = calmAt = 0; return false; }
+    if (!tallAt) tallAt = now;
+    const vx = Body.getVelocity(catcher).x, fast = Math.max(...pile.map(b => { const v = Body.getVelocity(b); return Math.hypot(v.x - vx, v.y) * 60; }));   // px/s, against the box
+    if (fast > 40) calmAt = 0; else if (!calmAt) calmAt = now;
+    if ((calmAt && now - calmAt > 250) || (now - tallAt > 2500 && fast < 200)) climb(now, pile);
+    return true;
+  };
+  const climb = (now, pile) => {
+    tallAt = calmAt = 0;
+    pile.forEach(b => {
+      glue.fix(b); b.fixed = { dx: b.position.x - catcher.position.x, dy: b.position.y - CY, a: b.angle, to: Math.round(b.angle / (Math.PI / 2)) * Math.PI / 2 };   // it straightens up on the way
+      Body.setStatic(b, true);
+    });
+    const top = pile.reduce((a, b) => b.position.y < a.position.y ? b : a);
+    view = { floor: top.fixed.dy + sz * .75, dx: top.fixed.dx, from: camY, t0: now, done: false };   // floor: the new bottom of the screen, a quarter of a block under the last one
+    playSfx('rise', .4);
+  };
+  const moveView = now => {
+    if (!view) return;
+    const k = Math.min(1, (now - view.t0) / CLIMB_MS), e = k * k * (3 - 2 * k), to = CY + view.floor - VH;
+    camY = view.from + (to - view.from) * e;
+    if (!view.done) { blocks.forEach(b => { if (b.fixed) Body.setAngle(b, b.fixed.a + (b.fixed.to - b.fixed.a) * e); }); if (k === 1) { view.done = true; blocks.forEach(b => { if (b.fixed) b.fixed.a = b.fixed.to; }); } }
+    s.cameras.main.setScroll(0, camY);
+  };
+  // the fixed blocks go where the box goes, at its speed (which the glue and the grip of the blocks on top read)
+  const carry = () => blocks.forEach(b => {
+    if (!b.fixed || b.gone) return;
+    const x = catcher.position.x + b.fixed.dx, y = CY + b.fixed.dy;
+    Body.setPosition(b, { x, y }); b.positionPrev.x = x - cv * STEP / 1000; b.positionPrev.y = y;
+  });
+  const pileCount = () => blocks.filter(onPile).length;
   const end = now => {
     phase = 'over'; overAt = now; if (falling) falling = null;
-    score = blocks.filter(b => b.caught && !b.gone && b.position.y < CY + BASE).length;   // what's still on the pile
+    score = pileCount();                                                              // what's still on the pile
     if (opts.onScore) opts.onScore(score);
     playSfx('lose', .6);
   };
@@ -246,10 +299,11 @@ function playNow(parent, recIn, opts) {
     if (phase === 'over') cv = 0;
     Body.setVelocity(catcher, { x: cv / 60, y: 0 });
     if (falling) { Body.setVelocity(falling, { x: 0, y: falling.fall / 60 }); Body.setAngularVelocity(falling, 0); Body.setAngle(falling, 0); }
+    carry(); glue.step();
     Engine.update(engine, STEP);
     const lo = cw / 2, hi = VW - cw / 2, x = Math.max(lo, Math.min(hi, catcher.position.x));
     if (x !== catcher.position.x) cv = 0;
-    Body.setPosition(catcher, { x, y: CY + catcher.yOff }); Body.setAngle(catcher, 0);
+    Body.setPosition(catcher, { x, y: CY + catcher.yOff }); Body.setAngle(catcher, 0); carry();
     if (falling && falling.landed) {                                               // caught: it joins the pile
       const b = falling; b.caught = true; falling = null; caughtN++;
       playSfx('drop', .45); playSfx('hit_' + mat.snd, .35);
@@ -274,14 +328,19 @@ function playNow(parent, recIn, opts) {
     watchFps(now); layout();
     const cam = s.cameras.main; if (cam.zoom !== K()) cam.setZoom(K());           // K can drop while playing (hidpi.js)
     if (phase === 'intro' && count.over) { phase = 'play'; playAt = nextAt = now; if (opts.onStart) opts.onStart(); }
-    if (phase === 'play' && !falling && now >= nextAt) spawn(now);
+    moveView(now);
+    if (phase === 'play' && !climbing(now) && !falling && now >= nextAt) spawn(now);
     if (phase === 'play' && now - playAt > 4000) chip.setAlpha(Math.max(0, 1 - (now - playAt - 4000) / 600));
     acc += Math.min(100, now - last); last = now;                                  // fixed physics steps; a long gap counts as one frame
     while (acc >= STEP) { stepOnce(); acc -= STEP; }
     blocks.forEach(b => {
       if (b.gone) return;
-      if (b.position.y - sz > VH + 10) {                                           // out of the bottom of the screen: the run is over
-        b.gone = true; Composite.remove(engine.world, b); b.img.destroy();
+      if (view && !b.fixed && !b.fell && b.position.y + sz / 2 >= bottom()) {      // after a climb, touching the bottom of the screen is falling off
+        b.fell = true;
+        if (phase === 'play') end(now); else if (phase === 'over' && b.caught) { score = pileCount(); if (opts.onScore) opts.onScore(score); }
+      }
+      if (!b.fixed && b.position.y - sz > bottom() + 10) {                                           // out of the bottom of the screen: the run is over
+        b.gone = true; glue.drop(b); Composite.remove(engine.world, b); b.img.destroy();
         if (b === falling) falling = null;
         if (phase === 'play') end(now);
         return;
@@ -300,7 +359,7 @@ function playNow(parent, recIn, opts) {
   if (window.__pxTest) host.dcState = () => {
     const b = host.getBoundingClientRect();
     return { phase, score, caught: caughtN, falling: !!falling, sz, K: K(), VW, VH, catcher: catcher && { x: catcher.position.x, y: CY, w: cw, page: [b.left + catcher.position.x, b.top + CY] },
-      blocks: blocks.filter(q => !q.gone).map(q => ({ x: q.position.x, y: q.position.y, a: q.angle, caught: !!q.caught })),
+      blocks: blocks.filter(q => !q.gone).map(q => ({ x: q.position.x, y: q.position.y, a: q.angle, caught: !!q.caught, loose: !!q.loose, fixed: !!q.fixed, fell: !!q.fell })), camY, climbs: view ? view.done : null,
       fallingX: falling ? falling.position.x : null, aim: x => { tx = x; } };
   };
   return { stop };
