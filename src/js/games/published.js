@@ -13,6 +13,7 @@ import { pairsDef } from './pairs/game.js';
 import { stickersDef } from './stickers/game.js';
 import { shellDef } from './shell/game.js';
 import { cupCountDef } from './cupcount/game.js';
+import { digDownDef } from './digdown/game.js';
 import { stackDef } from './stack/game.js';
 import { targetDef } from './target/game.js';
 import { slingDef } from './sling/game.js';
@@ -42,12 +43,12 @@ function withMusic(def, rec) {
   return def;
 }
 // the feed's game types, as in the create picker: platformers (every scroll direction and static), puzzles (Maze,
-// Match, Sling Shot, Parked In, Leaky Pipes), memory games (Pairs, Sticker Spot, Shell Game, Cup Count, Copy Cat, Pictured) and reflex games (Stack, Target, Balloon Pop, Note Drop, Drop Catch, Arrow Alley, Brick Buster, Fruit Drop, Wing It). The feed mixes them (feedorder.js), and shows every kind before one comes back.
-const REFLEX_MODES = ['stack', 'target', 'balloon', 'notedrop', 'dropcatch', 'archery', 'bricks', 'fruitdrop', 'wingit'], PUZZLE_MODES = ['maze', 'match', 'sling', 'parking', 'pipes'], MEMORY_MODES = ['pairs', 'stickers', 'shell', 'cupcount', 'copycat', 'pictured'];
+// Match, Sling Shot, Parked In, Leaky Pipes), memory games (Pairs, Sticker Spot, Shell Game, Cup Count, Dig Down, Copy Cat, Pictured) and reflex games (Stack, Target, Balloon Pop, Note Drop, Drop Catch, Arrow Alley, Brick Buster, Fruit Drop, Wing It). The feed mixes them (feedorder.js), and shows every kind before one comes back.
+const REFLEX_MODES = ['stack', 'target', 'balloon', 'notedrop', 'dropcatch', 'archery', 'bricks', 'fruitdrop', 'wingit'], PUZZLE_MODES = ['maze', 'match', 'sling', 'parking', 'pipes'], MEMORY_MODES = ['pairs', 'stickers', 'shell', 'cupcount', 'digdown', 'copycat', 'pictured'];
 export const gameType = mode => REFLEX_MODES.includes(mode) ? 'reflex' : PUZZLE_MODES.includes(mode) ? 'puzzle' : MEMORY_MODES.includes(mode) ? 'memory' : 'platformer';
 function pubDef(rec) { const d = pubDef1(rec); d.type = gameType(rec.mode); d.kind = d.type === 'platformer' ? 'platformer' : rec.mode; d.rec = rec; return d; }
 function pubDef1(rec) {                                                          // a published level as a feed minigame
-  const puz = { pictured: picturedDef, pairs: pairsDef, stickers: stickersDef, shell: shellDef, cupcount: cupCountDef, copycat: copycatDef, sling: slingDef, parking: parkingDef, pipes: pipesDef, target: targetDef, balloon: balloonDef, archery: archeryDef, bricks: bricksDef, fruitdrop: fruitDropDef, wingit: wingDef, stack: stackDef, match: matchDef, dropcatch: dropCatchDef }[rec.mode];   // (pictured/, copycat/, sling/, target/, balloon/, stack/, match/, dropcatch/ game.js)
+  const puz = { pictured: picturedDef, pairs: pairsDef, stickers: stickersDef, shell: shellDef, cupcount: cupCountDef, digdown: digDownDef, copycat: copycatDef, sling: slingDef, parking: parkingDef, pipes: pipesDef, target: targetDef, balloon: balloonDef, archery: archeryDef, bricks: bricksDef, fruitdrop: fruitDropDef, wingit: wingDef, stack: stackDef, match: matchDef, dropcatch: dropCatchDef }[rec.mode];   // (pictured/, copycat/, sling/, target/, balloon/, stack/, match/, dropcatch/ game.js)
   if (puz) return withMusic(puz(rec), rec);
   if (rec.mode === 'notedrop') return noteDropDef(rec);                         // no background music: the notes are the music
   const scrolling = (rec.scroll === 'manual' || rec.scroll === 'auto') && rec.mode !== 'static', auto = scrolling && rec.scroll === 'auto';

@@ -25,6 +25,7 @@ import { birdIcon, texIcon, tidyWing, usedImgs as wiImgs } from './wingit/engine
 import { stickerSvg, tidyStickers } from './stickers/engine.js';
 import { cupIcon, tidyShell } from './shell/engine.js';
 import { cupsIcon, tidyCups } from './cupcount/engine.js';
+import { digIcon, tidyDig } from './digdown/engine.js';
 import { copycatSvg } from './copycat/engine.js';
 import { matOf as slMat, tidySling } from './sling/engine.js';
 import { SLING_ART } from './sling/sling-data.js';
@@ -102,6 +103,7 @@ const ICONS = {
     return put(texIcon(r.tex, wiImgs(r)[0] || null), 9, 0, 40, 40) + put(birdIcon(r.bird), -1, 7, 27, 27, -10);
   },
   cupcount(rec, id) { return cupsIcon(tidyCups(copy(rec)), id + 'c'); },          // an upright cup with an object over it
+  digdown(rec, id) { return digIcon(tidyDig(copy(rec)), id + 'd'); },             // its character digging down to a treasure
   shell(rec, id) { return cupIcon(tidyShell(copy(rec)), id + 's'); },              // a tipped cup and the object to follow
   stickers(rec, id) {                                                            // its first two stickers
     const r = tidyStickers(copy(rec));

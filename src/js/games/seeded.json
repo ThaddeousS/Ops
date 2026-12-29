@@ -13144,5 +13144,277 @@
   "level": [],
   "player": {},
   "music": "puzzle_pop"
+ },
+ {
+  "mode": "digdown",
+  "name": "Buried Bounty",
+  "cols": 5,
+  "rows": 4,
+  "who": "girl",
+  "tone": "light",
+  "useImgs": false,
+  "level": [
+   {
+    "kind": "bad",
+    "c": 2,
+    "r": 2,
+    "s": "bomb"
+   },
+   {
+    "kind": "bad",
+    "c": 1,
+    "r": 2,
+    "s": "bomb"
+   },
+   {
+    "kind": "good",
+    "c": 3,
+    "r": 0,
+    "s": "bone"
+   },
+   {
+    "kind": "good",
+    "c": 4,
+    "r": 1,
+    "s": "chest"
+   },
+   {
+    "kind": "bad",
+    "c": 1,
+    "r": 1,
+    "s": "bomb"
+   },
+   {
+    "kind": "good",
+    "c": 2,
+    "r": 0,
+    "s": "gem"
+   }
+  ],
+  "id": "seed104",
+  "by": "Comet",
+  "updated": 1798574400000,
+  "player": {},
+  "music": "puzzle_pop"
+ },
+ {
+  "mode": "digdown",
+  "name": "Picture This Dig",
+  "cols": 6,
+  "rows": 6,
+  "who": "boy",
+  "tone": "medium",
+  "useImgs": true,
+  "level": [
+   {
+    "kind": "bad",
+    "c": 2,
+    "r": 5,
+    "s": "bomb"
+   },
+   {
+    "kind": "good",
+    "c": 3,
+    "r": 4,
+    "s": "coins"
+   },
+   {
+    "kind": "good",
+    "c": 5,
+    "r": 4,
+    "s": "crown"
+   },
+   {
+    "kind": "bad",
+    "c": 4,
+    "r": 5,
+    "s": "bomb"
+   },
+   {
+    "kind": "bad",
+    "c": 3,
+    "r": 5,
+    "s": "bomb"
+   },
+   {
+    "kind": "good",
+    "c": 4,
+    "r": 1,
+    "s": "bone"
+   },
+   {
+    "kind": "good",
+    "c": 5,
+    "r": 0,
+    "s": "coins"
+   },
+   {
+    "kind": "bad",
+    "c": 3,
+    "r": 0,
+    "s": "bomb"
+   },
+   {
+    "kind": "good",
+    "c": 4,
+    "r": 4,
+    "s": "gem"
+   },
+   {
+    "kind": "bad",
+    "c": 0,
+    "r": 4,
+    "s": "bomb"
+   },
+   {
+    "kind": "bad",
+    "c": 3,
+    "r": 2,
+    "s": "bomb"
+   }
+  ],
+  "img3": "castle",
+  "img1": "dinos",
+  "id": "seed105",
+  "by": "Waffles",
+  "updated": 1798578000000,
+  "player": {},
+  "music": "turbo_tap"
+ },
+ {
+  "mode": "digdown",
+  "name": "Deep Trouble",
+  "cols": 7,
+  "rows": 9,
+  "who": "girl",
+  "tone": "dark",
+  "useImgs": false,
+  "level": [
+   {
+    "kind": "good",
+    "c": 1,
+    "r": 6,
+    "s": "gem"
+   },
+   {
+    "kind": "bad",
+    "c": 2,
+    "r": 8,
+    "s": "bomb"
+   },
+   {
+    "kind": "bad",
+    "c": 6,
+    "r": 3,
+    "s": "bomb"
+   },
+   {
+    "kind": "bad",
+    "c": 3,
+    "r": 1,
+    "s": "bomb"
+   },
+   {
+    "kind": "bad",
+    "c": 0,
+    "r": 5,
+    "s": "bomb"
+   },
+   {
+    "kind": "good",
+    "c": 4,
+    "r": 8,
+    "s": "gem"
+   },
+   {
+    "kind": "bad",
+    "c": 4,
+    "r": 1,
+    "s": "bomb"
+   },
+   {
+    "kind": "good",
+    "c": 3,
+    "r": 8,
+    "s": "chest"
+   },
+   {
+    "kind": "bad",
+    "c": 6,
+    "r": 2,
+    "s": "bomb"
+   },
+   {
+    "kind": "bad",
+    "c": 4,
+    "r": 0,
+    "s": "bomb"
+   },
+   {
+    "kind": "bad",
+    "c": 3,
+    "r": 2,
+    "s": "bomb"
+   },
+   {
+    "kind": "good",
+    "c": 5,
+    "r": 8,
+    "s": "coins"
+   },
+   {
+    "kind": "bad",
+    "c": 1,
+    "r": 1,
+    "s": "bomb"
+   },
+   {
+    "kind": "bad",
+    "c": 6,
+    "r": 5,
+    "s": "bomb"
+   },
+   {
+    "kind": "good",
+    "c": 5,
+    "r": 6,
+    "s": "bone"
+   },
+   {
+    "kind": "good",
+    "c": 2,
+    "r": 7,
+    "s": "chest"
+   },
+   {
+    "kind": "bad",
+    "c": 3,
+    "r": 3,
+    "s": "bomb"
+   },
+   {
+    "kind": "good",
+    "c": 5,
+    "r": 7,
+    "s": "crown"
+   },
+   {
+    "kind": "good",
+    "c": 6,
+    "r": 0,
+    "s": "coins"
+   },
+   {
+    "kind": "bad",
+    "c": 0,
+    "r": 8,
+    "s": "bomb"
+   }
+  ],
+  "id": "seed106",
+  "by": "Quark",
+  "updated": 1798581600000,
+  "player": {},
+  "music": "jelly_jam"
  }
 ]

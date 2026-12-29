@@ -2,7 +2,7 @@
 // Sling Shot and Copy Cat) with random settings, credited to the sample players. Writes src/js/games/seeded.json, which the app turns into feed
 // games (published.js, syncPubGames) and the server's seed script uses for fake leaderboard scores and sample runs.
 //
-//   npm run seeded                 (the same 84 every time: the random numbers come from fixed seeds; of the first 34, 3 per kind are kept)
+//   npm run seeded                 (the same 90 every time: the random numbers come from fixed seeds; of the first 34, 3 per kind are kept)
 //
 // The Sling Shot games (seed26 on) and the Copy Cat games (seed31 on) were added later. They're made after the first 25 are shuffled, so those kept their
 // names, ids and leaderboards.
@@ -352,6 +352,20 @@ function cupCounts(start) {
     return { ...r, id, by: makersQ[k], updated: Date.UTC(2026, 11, 29, 17) + k * 3600e3, level: [], player: {}, music: trackFor(id) };
   });
 }
+// Dig Down (src/js/games/digdown/logic.js), added 2026-12-29 after Cup Count, the same way: easy to hard, the second with
+// gallery pictures on two of its things. The things lie on random squares, always with a way to every treasure.
+const DIG = require('../src/js/games/digdown/logic.js');
+function digDowns(start) {
+  const makersR = lshuffle(MAKERS);
+  return [['Buried Bounty', 5, 4, ['chest', 'gem', 'bone'], 3, 'girl', 'light'], ['Picture This Dig', 6, 6, ['coins', 'crown', 'coins', 'gem', 'bone'], 6, 'boy', 'medium'],
+    ['Deep Trouble', 7, 9, ['chest', 'gem', 'crown', 'coins', 'bone', 'gem', 'chest', 'coins'], 12, 'girl', 'dark']].map(([name, cols, rows, good, bad, who, tone], k) => {
+    const id = 'seed' + String(start + k + 1).padStart(2, '0'), r = DIG.tidyBase({ mode: 'digdown', name, cols, rows, who, tone, useImgs: k === 1, level: [] });
+    if (r.useImgs) { r.img3 = PICS[5]; r.img1 = PICS[7]; }                        // the pots of gold's and the gem's places in ITEMS
+    [...Array(bad).fill('bomb'), ...good].forEach(s => DIG.bury(r, s, lrnd)); DIG.rebury(r, lrnd);
+    if (!DIG.winnable(r)) throw new Error(name + ' cannot be won');
+    return { ...r, id, by: makersR[k], updated: Date.UTC(2026, 11, 29, 20) + k * 3600e3, player: {}, music: trackFor(id) };
+  });
+}
 function levels(start) {
   const list = [];
   VARIANTS.forEach(v => { for (let k = 0; k < PER_KIND; k++) list.push(v === 'maze' ? maze() : platformer(v)); });
@@ -399,6 +413,7 @@ out.push(...wings(all.length + VARIANTS.length * PER_KIND + PER_KIND * 9));
 out.push(...shells(all.length + VARIANTS.length * PER_KIND + PER_KIND * 10));
 out.push(...pipes(all.length + VARIANTS.length * PER_KIND + PER_KIND * 11));
 out.push(...cupCounts(all.length + VARIANTS.length * PER_KIND + PER_KIND * 12));
+out.push(...digDowns(all.length + VARIANTS.length * PER_KIND + PER_KIND * 13));
 fs.writeFileSync(OUT, JSON.stringify(out, null, 1) + '\n');
 console.log(out.length + ' games written to ' + path.relative(ROOT, OUT));
 out.forEach(r => console.log('  ' + r.id + '  ' + (r.mode + (r.scroll === 'auto' ? '-auto' : '')).padEnd(12) + r.name.padEnd(18) + 'by ' + r.by.padEnd(10) + r.music.padEnd(11) + (r.useImgs ? '  (pictures)' : '')));

@@ -196,8 +196,9 @@ def bend(x, y, p, q, deg, soft):
 
 
 class Frame:
-    def __init__(self, ox):
-        self.w, self.h, self.ox = int(CW * WORK), int(CH * WORK), ox     # ox: the source x in the middle of the frame
+    def __init__(self, ox, size=(CW, CH)):
+        self.cw = size[0]
+        self.w, self.h, self.ox = int(size[0] * WORK), int(size[1] * WORK), ox     # ox: the source x in the middle of the frame
         self.rgb, self.a = np.zeros((self.h, self.w, 3)), np.zeros((self.h, self.w))
 
     def add(self, img, move, shade=1.0):
@@ -205,7 +206,7 @@ class Frame:
         ys, xs = np.nonzero(ndimage.binary_dilation(img[..., 3] > 0, iterations=3))
         px = img[ys, xs].astype(float)
         x, y = move(xs + .5, ys + .5)
-        i, j = np.floor((x - self.ox + CW / 2) * WORK).astype(int), np.floor((y + FLOOR - 972) * WORK).astype(int)
+        i, j = np.floor((x - self.ox + self.cw / 2) * WORK).astype(int), np.floor((y + FLOOR - 972) * WORK).astype(int)
         ok = (i >= 0) & (j >= 0) & (i < self.w) & (j < self.h)
         k, px = j[ok] * self.w + i[ok], px[ok]
         N = self.w * self.h
@@ -230,11 +231,14 @@ class Frame:
 HIP, KNEE, ANKLE, SOLE = (274, 690), (272, 782), (268, 884), 970
 JOINTS = {'boy': {'near': ((178, 482), (112, 590)), 'far': ((345, 480), (396, 590)), 'neck': (270, 440)},
           'girl': {'near': ((190, 480), (148, 590)), 'far': ((345, 475), (398, 590)), 'neck': (275, 436)}}
+HAND = {'boy': (113, 662), 'girl': (138, 680)}                      # the middle of the near fist
 
 
-def side(P, who, *, hips=(0, 0), knees=(0, 0), feet=(0, 0), arms=(0, 0), elbows=(0, 0), lean=0.0, nod=0.0, drop=0.0, breath=0.0, hair=0.0, ground=True):
+def side(P, who, *, hips=(0, 0), knees=(0, 0), feet=(0, 0), arms=(0, 0), elbows=(0, 0), lean=0.0, nod=0.0, drop=0.0, breath=0.0, hair=0.0, ground=True, tool=None):
     """The side view posed. Angles in degrees, near limb first: hips / arms + = forward, knees + = the shin back,
-    feet + = the toes up (against the floor), elbows + = the forearm forward."""
+    feet + = the toes up (against the floor), elbows + = the forearm forward.
+    tool: something held (make-dig-kids.py): size (the frame's, source px), img and move (its picture and where its px go, drawn
+    over the body and under the near arm), hands (near, far: the point each hand is put on, or None for the arm as posed)."""
     J = JOINTS[who]
 
     def foot(k):                                                    # how a leg's points move, and its boot's
@@ -268,8 +272,25 @@ def side(P, who, *, hips=(0, 0), knees=(0, 0), feet=(0, 0), arms=(0, 0), elbows=
             x, y = bend(x, y, p, q, -elbows[k], 40)
             return body(*rot(x, y, *p, -arms[k]))
         return f
-    F = Frame(255)
-    if arms[1] > 60:                                                # raised in front: the near arm's picture, whose shoulder isn't hidden
+    F = Frame(255, tool['size']) if tool else Frame(255)
+    if tool:                                                        # each hand put where the tool wants it; None: the arm as posed
+        def reach(hand, at):                                        # the near arm's picture, its shoulder at `at`
+            p, q = J['near']
+            hx, hy = rot(hand[0], hand[1] - up, 255, 720, -lean)    # the target, before the body leans
+            bent = np.arange(0, 146, 2.)
+            ends = [bend(np.array([HAND[who][0]]), np.array([HAND[who][1]]), p, q, -e, 40) for e in bent]
+            far = np.array([np.hypot(x[0] - p[0], y[0] - p[1]) for x, y in ends])
+            i = int(np.argmin(np.abs(far - np.hypot(hx - at[0], hy - at[1]))))
+            turn = np.degrees(np.arctan2(hy - at[1], hx - at[0]) - np.arctan2(ends[i][1][0] - p[1], ends[i][0][0] - p[0]))
+
+            def f(x, y):
+                x, y = rot(*bend(x, y, p, q, -bent[i], 40), *p, turn)
+                return body(x - p[0] + at[0], y - p[1] + at[1])
+            return f
+        hands = tool['hands']
+    if tool and hands[1] is not None:
+        F.add(P['near'], reach(hands[1], (322, 492)), .88)
+    elif arms[1] > 60:                                                # raised in front: the near arm's picture, whose shoulder isn't hidden
         (ax, ay), (bx, by), at = *J['near'], (322, 492)
 
         def raised(x, y):
@@ -287,22 +308,25 @@ def side(P, who, *, hips=(0, 0), knees=(0, 0), feet=(0, 0), arms=(0, 0), elbows=
         F.add(P['leg'], lambda x, y: (leg(x, y)[0], leg(x, y)[1] + up), (1, .8)[k])
     F.add(P['torso'], body)
     F.add(P['head'], head)
-    F.add(P['near'], arm('near', 0))
+    if tool:
+        F.add(tool['img'], tool['move'])
+    F.add(P['near'], reach(hands[0], J['near'][0]) if tool and hands[0] is not None else arm('near', 0))
     return F.image()
+
+
+def walk_legs(q):                                                   # q: 0 the heel lands, .5 the toe leaves, then it swings
+    q %= 1
+    keys = [0, .125, .25, .375, .5, .625, .75, .875, 1]
+    hip = np.interp(q, keys, [30, 20, 3, -14, -27, -12, 16, 33, 30])
+    knee = np.interp(q, keys, [4, 12, 4, 6, 26, 62, 54, 16, 4])
+    foot = np.interp(q, keys, [16, 0, 0, 0, -26, -42, -14, 14, 16])
+    return hip, knee, foot
 
 
 def walk_side(P, who, n):
     """Frame 0: the near heel lands; frame 4: the far one."""
     p = n / 8
-
-    def leg(q):                                                     # q: 0 the heel lands, .5 the toe leaves, then it swings
-        q %= 1
-        keys = [0, .125, .25, .375, .5, .625, .75, .875, 1]
-        hip = np.interp(q, keys, [30, 20, 3, -14, -27, -12, 16, 33, 30])
-        knee = np.interp(q, keys, [4, 12, 4, 6, 26, 62, 54, 16, 4])
-        foot = np.interp(q, keys, [16, 0, 0, 0, -26, -42, -14, 14, 16])
-        return hip, knee, foot
-    a, b = leg(p), leg(p + .5)
+    a, b = walk_legs(p), walk_legs(p + .5)
     s = np.cos(PI2 * p)
     return side(P, who, hips=(a[0], b[0]), knees=(a[1], b[1]), feet=(a[2], b[2]), arms=(-34 * s + 8, 28 * s - 10), elbows=(26 - 14 * s, 18 + 10 * s),
                 lean=3, nod=1.5 * np.cos(2 * PI2 * p + .8), hair=6 + 7 * np.cos(2 * PI2 * p + 1.6))
