@@ -377,6 +377,18 @@ function recalls(start) {
     return { ...r, id, by: makersR[k], updated: Date.UTC(2026, 11, 30, 12) + k * 3600e3, player: {}, music: trackFor(id) };
   });
 }
+// Ghost Hunt (src/js/games/ghosts/logic.js), added 2026-12-30 after Brick Recall, the same way: easy to hard, each in
+// another place, with patterns picked for it on random spots.
+const GHOSTS = require('../src/js/games/ghosts/logic.js');
+function ghostHunts(start) {
+  const makersG = lshuffle(MAKERS);
+  return [['Boo Who?', 'graveyard', 'slow', ['side', 'up', 'loop']], ['Midnight Manor', 'mansion', 'normal', ['zigzag', 'eight', 'side', 'box', 'wave']],
+    ['Carnival of Boos', 'carnival', 'fast', ['curls', 'star', 'zigzag', 'spiral', 'loop', 'eight', 'heart']]].map(([name, bg, speed, pats], k) => {
+    const id = 'seed' + String(start + k + 1).padStart(2, '0'), level = [];
+    pats.forEach((p, i) => level.push(GHOSTS.tidyGhost({ p, s: i % 3 === 2 ? 'small' : 'medium', ...GHOSTS.freeSpot(level, lrnd) })));
+    return { ...GHOSTS.tidyGhosts({ mode: 'ghosts', name, speed, bg, level }), id, by: makersG[k], updated: Date.UTC(2026, 11, 30, 16) + k * 3600e3, player: {}, music: trackFor(id) };
+  });
+}
 function levels(start) {
   const list = [];
   VARIANTS.forEach(v => { for (let k = 0; k < PER_KIND; k++) list.push(v === 'maze' ? maze() : platformer(v)); });
@@ -426,6 +438,7 @@ out.push(...pipes(all.length + VARIANTS.length * PER_KIND + PER_KIND * 11));
 out.push(...cupCounts(all.length + VARIANTS.length * PER_KIND + PER_KIND * 12));
 out.push(...digDowns(all.length + VARIANTS.length * PER_KIND + PER_KIND * 13));
 out.push(...recalls(all.length + VARIANTS.length * PER_KIND + PER_KIND * 14));
+out.push(...ghostHunts(all.length + VARIANTS.length * PER_KIND + PER_KIND * 15));
 fs.writeFileSync(OUT, JSON.stringify(out, null, 1) + '\n');
 console.log(out.length + ' games written to ' + path.relative(ROOT, OUT));
 out.forEach(r => console.log('  ' + r.id + '  ' + (r.mode + (r.scroll === 'auto' ? '-auto' : '')).padEnd(12) + r.name.padEnd(18) + 'by ' + r.by.padEnd(10) + r.music.padEnd(11) + (r.useImgs ? '  (pictures)' : '')));

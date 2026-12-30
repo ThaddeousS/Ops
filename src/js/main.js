@@ -27,6 +27,7 @@ const fromHash = () => {                                  // -> [view, argument]
   if (h === '#build-cupcount') return ['cupcount', 'cupcount'];
   if (h === '#build-digdown') return ['digdown', 'digdown'];
   if (h === '#build-recall') return ['recall', 'recall'];
+  if (h === '#build-ghosts') return ['ghosts', 'ghosts'];
   if (h === '#build-stack') return ['stack', 'stack'];
   if (h === '#build-target') return ['target', 'target'];
   if (h === '#build-sling') return ['sling', 'sling'];

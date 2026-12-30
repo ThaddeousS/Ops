@@ -1,0 +1,18 @@
+/* Ghost Hunt creator (ghosts/creator.js): the preview with the ghosts' paths and the numbers they're moved by */
+.ghview{--par:1}
+.ghview .pxprev,.ghview .pxplay{background:#1a1040}
+.ghpaths,.ghspots{position:absolute;inset:0}
+.ghpaths svg{display:block;width:100%;height:100%}
+.ghline{fill:none;stroke:#fff;stroke-opacity:.45;stroke-width:1.8;stroke-dasharray:5 5;stroke-linecap:round;stroke-linejoin:round}
+.ghline.on{stroke:#ffd23f;stroke-opacity:1;stroke-width:3}
+.ghone{position:absolute;z-index:1;width:calc(32px*var(--pt));height:calc(32px*var(--pt));padding:0;border:2px solid rgba(255,255,255,.85);border-radius:50%;background:rgba(26,16,64,.82);color:#fff;font:inherit;font-weight:900;font-size:calc(14px*var(--pt));transform:translate(-50%,-50%);cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.ghone::before{content:'';position:absolute;inset:-7px;border-radius:50%}
+.ghone.sel{z-index:2;border-color:#ffd23f;background:#ffd23f;color:#1b1500}
+.ghone.drag{z-index:3;cursor:grabbing;transform:translate(-50%,-50%) scale(1.15)}
+.ghone:focus-visible{outline:3px solid #fff;outline-offset:2px}
+/* which ghost the patterns are for */
+.ghwho{display:flex;align-items:center;justify-content:center;gap:calc(10px*var(--pt));margin-bottom:calc(8px*var(--pt))}
+.ghwho b{min-width:calc(104px*var(--pt));font-size:calc(16px*var(--pt))}
+.ghface{width:calc(38px*var(--pt));height:calc(38px*var(--pt))}
+.ghface svg{display:block;width:100%;height:100%}
+.ghview .pxsect .mtgic{width:calc(58px*var(--pt));height:calc(58px*var(--pt))}   /* the patterns: large enough to tell apart */

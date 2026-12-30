@@ -104,9 +104,9 @@ export function playDig(parent, recIn, opts = {}) {
     X = (w - cols * C) / 2; const spare = h - top - chip * 2.1 - (rows + 1.45) * C; Y = top + chip * 2.1 + C * 1.05 + Math.max(0, spare * .45);
     const b = back.getContext('2d'); b.setTransform(d, 0, 0, d, 0, 0); b.imageSmoothingQuality = 'high'; b.fillStyle = BG[0]; b.fillRect(0, 0, w, h);
     const tex = (q, id, size) => { const p = q.createPattern(matImg(id), 'repeat'), k = size / matImg(id).naturalWidth; p.setTransform(new DOMMatrix([k, 0, 0, k, X, Y])); return p; };
-    if (!scene.draw(b, 0, 0, w, Y + 2) && sky) {                                                                      // the hills, and their mirror image to either side of them on a wide screen
+    if (!scene.draw(b, 0, 0, w, Y + 2) && sky) {                                                                      // the hills, over and over on a wide screen (the picture's edges meet)
       const ih = Y * 1.4, iw = ih * sky.naturalWidth / sky.naturalHeight, side = Math.ceil((w / iw - 1) / 2);
-      for (let i = -side; i <= side; i++) { b.save(); b.translate(w / 2 + i * iw, Y + 2 - ih * .74); if (i % 2) b.scale(-1, 1); b.drawImage(sky, -iw / 2 - .5, 0, iw + 1, ih); b.restore(); }
+      for (let i = -side; i <= side; i++) { b.save(); b.translate(w / 2 + i * iw, Y + 2 - ih * .74); b.drawImage(sky, -iw / 2 - .5, 0, iw + 1, ih); b.restore(); }
     }
     if (!sheet) return;
     b.fillStyle = tex(b, 'dirt', C); b.fillRect(0, Y, w, h - Y); b.fillStyle = 'rgba(40,20,6,.42)'; b.fillRect(0, Y, w, h - Y);   // the ground around the board: darker, not for digging

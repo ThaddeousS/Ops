@@ -78,13 +78,13 @@ export function playWing(parent, recIn, opts = {}) {
     bx = Math.min(VW * .3, 250); top = Math.min(260, Math.max(0, opts.top || 0) / k);
     paint();
   };
-  // drawn once per size: the scenery with its mirror image beside it (so it repeats), and the obstacles' bodies and rim
+  // drawn once per size: the scenery (its edges meet, so it repeats), and the obstacles' bodies and rim
   const paint = () => {
     if (phase === 'load' && !bird) return;
     const s = k * dpr;
     if (scene) {
-      const h = GROUND * s, w = h * scene.naturalWidth / scene.naturalHeight; back.width = Math.round(w) * 2; back.height = Math.ceil(h);
-      const c = back.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(scene, 0, 0, Math.round(w), back.height); c.translate(back.width, 0); c.scale(-1, 1); c.drawImage(scene, 0, 0, Math.round(w), back.height);
+      const h = GROUND * s, w = h * scene.naturalWidth / scene.naturalHeight; back.width = Math.round(w); back.height = Math.ceil(h);
+      const c = back.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(scene, 0, 0, back.width, back.height);
     }
     const part = (w, h, im) => {                                                  // a stretch of obstacle: tiles or a picture over and over, shaded round, with dark sides
       const c = canvas(w * s, h * s), q = c.getContext('2d'); q.scale(s, s); q.imageSmoothingQuality = 'high'; q.fillStyle = tex.c; q.fillRect(0, 0, w, h);

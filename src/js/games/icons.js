@@ -27,6 +27,7 @@ import { cupIcon, tidyShell } from './shell/engine.js';
 import { cupsIcon, tidyCups } from './cupcount/engine.js';
 import { digIcon, tidyDig } from './digdown/engine.js';
 import { recallIcon, tidyRecall } from './recall/engine.js';
+import { ghostsIcon } from './ghosts/engine.js';
 import { copycatSvg } from './copycat/engine.js';
 import { matOf as slMat, tidySling } from './sling/engine.js';
 import { SLING_ART } from './sling/sling-data.js';
@@ -105,6 +106,7 @@ const ICONS = {
   },
   cupcount(rec, id) { return cupsIcon(tidyCups(copy(rec)), id + 'c'); },          // an upright cup with an object over it
   recall(rec, id) { return recallIcon(tidyRecall(copy(rec)), id + 'r'); },       // three of its bricks' colours, stacked
+  ghosts() { return ghostsIcon(); },                                             // a ghost in the flashlight's beam
   digdown(rec, id) { return digIcon(tidyDig(copy(rec)), id + 'd'); },             // its character digging down to a treasure
   shell(rec, id) { return cupIcon(tidyShell(copy(rec)), id + 's'); },              // a tipped cup and the object to follow
   stickers(rec, id) {                                                            // its first two stickers

@@ -1,7 +1,7 @@
 // Platformer backdrops: Clouds (the plain sky with cloud shapes, drawn by createScene) or a picture (backgrounds-data.js,
 // built by scripts/make-backgrounds.js from assets/backgrounds). A level saves the id as `bg`.
 // The pictures are 2560 px wide. A scene draws one as a texture made for its screen (the picture shrunk to the screen's
-// height in device px, then its mirror image beside it, so it repeats sideways without a seam), behind the level, moving
+// height in device px; its left and right edges meet, so it repeats sideways without a seam), behind the level, moving
 // slower than the level (parallax), see addBackdrop.
 import { BG_ART } from './backgrounds-data.js';
 import { FRUIT_ART } from '../fruitdrop/fruitdrop-data.js';
@@ -36,7 +36,7 @@ function topColour(img) {                                           // the colou
   for (let i = 0; i < d.length; i += 4) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; }
   return ((r / 64) << 16) | ((gg / 64) << 8) | (b / 64);
 }
-// The picture at h device px tall (never more than its own height), then its mirror image beside it, as one canvas.
+// The picture at h device px tall (never more than its own height), as a canvas.
 // Shrunk in halves first and then once with high-quality smoothing: one big shrink on the GPU looked pixelated.
 export function shrunk(img, h) {                                     // img in halves, as small as still covers h px of height
   let src = img, sw = img.naturalWidth, sh = img.naturalHeight;
@@ -49,9 +49,9 @@ export function shrunk(img, h) {                                     // img in h
 }
 function scaled(img, h) {
   const src = shrunk(img, h), sw = src.naturalWidth || src.width, sh = src.naturalHeight || src.height;
-  const w = Math.round(sw * h / sh), out = document.createElement('canvas'); out.width = w * 2; out.height = h;
+  const w = Math.round(sw * h / sh), out = document.createElement('canvas'); out.width = w; out.height = h;
   const g = out.getContext('2d'); g.imageSmoothingQuality = 'high';
-  g.drawImage(src, 0, 0, w, h); g.translate(w * 2, 0); g.scale(-1, 1); g.drawImage(src, 0, 0, w, h);
+  g.drawImage(src, 0, 0, w, h);
   return out;
 }
 // The backdrop layer of a scene: fixed to the screen (scroll factor 0), under everything. set(id) shows a picture or

@@ -13700,5 +13700,149 @@
   "updated": 1798639200000,
   "player": {},
   "music": "sky_dash"
+ },
+ {
+  "mode": "ghosts",
+  "name": "Boo Who?",
+  "speed": "slow",
+  "bg": "graveyard",
+  "level": [
+   {
+    "kind": "ghost",
+    "p": "side",
+    "s": "medium",
+    "x": 0.621,
+    "y": 0.368
+   },
+   {
+    "kind": "ghost",
+    "p": "up",
+    "s": "medium",
+    "x": 0.168,
+    "y": 0.71
+   },
+   {
+    "kind": "ghost",
+    "p": "loop",
+    "s": "small",
+    "x": 0.808,
+    "y": 0.707
+   }
+  ],
+  "id": "seed110",
+  "by": "Nimbus",
+  "updated": 1798646400000,
+  "player": {},
+  "music": "sunny_hop"
+ },
+ {
+  "mode": "ghosts",
+  "name": "Midnight Manor",
+  "speed": "normal",
+  "bg": "mansion",
+  "level": [
+   {
+    "kind": "ghost",
+    "p": "zigzag",
+    "s": "medium",
+    "x": 0.71,
+    "y": 0.49
+   },
+   {
+    "kind": "ghost",
+    "p": "eight",
+    "s": "medium",
+    "x": 0.29,
+    "y": 0.19
+   },
+   {
+    "kind": "ghost",
+    "p": "side",
+    "s": "small",
+    "x": 0.21,
+    "y": 0.796
+   },
+   {
+    "kind": "ghost",
+    "p": "box",
+    "s": "medium",
+    "x": 0.6,
+    "y": 0.75
+   },
+   {
+    "kind": "ghost",
+    "p": "wave",
+    "s": "medium",
+    "x": 0.624,
+    "y": 0.174
+   }
+  ],
+  "id": "seed111",
+  "by": "PixelPete",
+  "updated": 1798650000000,
+  "player": {},
+  "music": "turbo_tap"
+ },
+ {
+  "mode": "ghosts",
+  "name": "Carnival of Boos",
+  "speed": "fast",
+  "bg": "carnival",
+  "level": [
+   {
+    "kind": "ghost",
+    "p": "curls",
+    "s": "medium",
+    "x": 0.422,
+    "y": 0.385
+   },
+   {
+    "kind": "ghost",
+    "p": "star",
+    "s": "medium",
+    "x": 0.72,
+    "y": 0.461
+   },
+   {
+    "kind": "ghost",
+    "p": "zigzag",
+    "s": "small",
+    "x": 0.229,
+    "y": 0.794
+   },
+   {
+    "kind": "ghost",
+    "p": "spiral",
+    "s": "medium",
+    "x": 0.595,
+    "y": 0.71
+   },
+   {
+    "kind": "ghost",
+    "p": "loop",
+    "s": "medium",
+    "x": 0.26,
+    "y": 0.26
+   },
+   {
+    "kind": "ghost",
+    "p": "eight",
+    "s": "small",
+    "x": 0.505,
+    "y": 0.152
+   },
+   {
+    "kind": "ghost",
+    "p": "heart",
+    "s": "medium",
+    "x": 0.73,
+    "y": 0.25
+   }
+  ],
+  "id": "seed112",
+  "by": "Marble",
+  "updated": 1798653600000,
+  "player": {},
+  "music": "sky_dash"
  }
 ]
