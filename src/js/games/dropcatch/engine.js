@@ -77,7 +77,6 @@ export function tidyDropCatch(r) {
 // slot k's picture id, or null; the pictures in use, in slot order (block i shows pics[i % pics.length]); credits
 export const slotImg = (r, k) => r.useImgs && k < PICS && r['img' + k] ? r['img' + k] : null;
 export const usedImgs = r => Array.from({ length: PICS }, (_, k) => slotImg(r, k)).filter(Boolean);
-export const imgCredits = r => [...new Set(Array.from({ length: PICS }, (_, k) => slotImg(r, k) && isWebPic(slotImg(r, k)) && r['imgBy' + k]).filter(Boolean))];
 
 // the thumbnail: the catcher at the bottom with a leaning pile in it, and a block falling in from the top
 export function dropCatchSvg(recIn, uid = '') {

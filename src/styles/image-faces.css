@@ -12,7 +12,7 @@
 .mtsic{display:block;width:calc(48px*var(--pt));height:calc(48px*var(--pt));border:3px dashed;border-radius:calc(10px*var(--pt));overflow:hidden;background:rgba(255,255,255,.05)}
 .mtslot.set .mtsic{border-style:solid}
 .mtsic img{display:block;width:100%;height:100%;object-fit:cover}
-.mtmenu .cwcard{width:min(560px,94vw);max-width:none;max-height:88dvh;display:flex;flex-direction:column}
+.mtmenu .cwcard{width:min(560px,94*var(--vw));max-width:none;max-height:calc(88*var(--vh));display:flex;flex-direction:column}
 .mtmgrid{display:grid;grid-auto-rows:max-content;flex:1 1 auto;min-height:0;grid-template-columns:repeat(auto-fill,minmax(calc(120px*var(--pt)),1fr));gap:calc(10px*var(--pt));overflow-y:auto;margin:calc(12px*var(--pt)) 0;padding:3px}
 .mtmgrid .pxpbtn img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}
 .mtmgrid.pxloading,.mtmgrid.pxmsgs{flex:0 0 auto;text-align:center;padding:0 12px}

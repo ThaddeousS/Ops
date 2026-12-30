@@ -29,7 +29,6 @@ export function tidyStickers(r) {
 }
 export const stickerImg = (r, k) => r.useImgs && r['img' + k] || null;           // sticker k's picture id, or null
 const lookOf = (r, k) => stickerImg(r, k) || r.level[k].s;
-export const imgCredits = r => [...new Set([r.picBy, ...r.level.map((_, k) => isWebPic(stickerImg(r, k)) && r['imgBy' + k])].filter(Boolean))];
 export const stickersText = r => r.level.length + ' stickers';
 export const overText = (r, n, spot) => Math.round(n / (r.level.length * MAX_PTS) * 100) + '% of the ' + r.level.length * MAX_PTS + ' points for ' + stickersText(r) + (spot ? ', ' + spot + ' spot on' : '') + '.';
 

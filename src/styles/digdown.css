@@ -1,6 +1,6 @@
 /* Dig Down creator (digdown/creator.js): the board editor and what can be buried (its status line is parking.css's .pjstat,
    its character buttons Fruit Drop's .fdwho) */
-.dgview .pxprev{background:#7cc7f2;aspect-ratio:1;max-height:72vh;width:100%}
+.dgview .pxprev{background:#7cc7f2;aspect-ratio:1;max-height:calc(72*var(--vh));width:100%}
 .dgview .pxplay{background:#5c3a1e}
 .dgview .pxbar{background:#3a2213}
 .dggrid{user-select:none;-webkit-user-select:none}

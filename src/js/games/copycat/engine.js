@@ -48,7 +48,6 @@ export const secs = v => (+v).toFixed(2).replace(/0$/, '').replace(/\.0$/, '') +
 export const watchTime = (r, len) => len * r.flash + (len - 1) * r.gap;           // seconds the pattern takes to play
 // pad k's picture id, or null (images off, or none picked); the web pictures' credits (for the feed text)
 export const padImg = (r, k) => r.useImgs && k < r.pads && r['img' + k] ? r['img' + k] : null;
-export const imgCredits = r => [...new Set(Array.from({ length: r.pads }, (_, k) => padImg(r, k) && isWebPic(padImg(r, k)) && r['imgBy' + k]).filter(Boolean))];
 const IMG_DIM = 'rgba(0,0,0,.3)', IMG_LIT = 'rgba(255,255,255,.28)';
 const bbox = pts => { const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), x = Math.min(...xs), y = Math.min(...ys); return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y }; };
 export const padsText = r => tidyCopycat({ ...r }).pads + ' colours';

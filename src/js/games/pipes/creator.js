@@ -4,6 +4,7 @@
 // new ones every time. After each change the line under the board says whether there is a way (rec.par: the squares on
 // the shortest one). Then what the pipes and the blocked squares are made of, and (Premium) pictures on the blocked squares
 // (games/faces.js, slots Block 1..4, which they take turns through).
+import { svgMap } from '../../upright.js';
 import { shared } from '../../store/state.js';
 import { mk } from '../../feed.js';
 import { toast } from '../../home/helpers.js';
@@ -49,7 +50,7 @@ export function startPipes() {
   });
 
   /* ---- the board: taps, in squares */
-  const spot = e => { const m = view.firstElementChild.getScreenCTM(); return m ? [Math.floor((e.clientX - m.e) / m.a / 40), Math.floor((e.clientY - m.f) / m.d / 40)] : [-9, -9]; };
+  const spot = e => { const m = svgMap(view.firstElementChild); return m ? [Math.floor((e.clientX - m.e) / m.a / 40), Math.floor((e.clientY - m.f) / m.d / 40)] : [-9, -9]; };
   view.addEventListener('click', e => {
     const [c, r] = spot(e);
     if (c >= 0 && r >= 0 && c < rec.cols && r < rec.rows) {

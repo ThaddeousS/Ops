@@ -11,7 +11,7 @@ export function parkingDef(recIn) {
   return {
     name: rec.name, pubId: rec.id, canvas: true, c1: BG[0], c2: BG[1],
     metrics: [{ label: 'Time', lower: true, fmt, board }], lower: true, fmt, board,
-    desc: 'The red car is parked in. Slide the ' + n + (n === 1 ? ' parked car' : ' parked cars') + ' to clear a way to the exit, and it drives out by itself.' + (rec.par ? ' Can be done in ' + movesTxt(rec.par) + '.' : ''),
+    desc: 'Slide the parked cars out of the way to clear a path to the exit. The red car then drives out by itself.',
     make(ctx) {
       let run = null;
       const card = ctx.stage.closest('.card');

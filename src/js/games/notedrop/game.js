@@ -1,6 +1,6 @@
 // A published Note Drop game as a feed minigame (published.js calls this for records with mode 'notedrop', without
 // background music: the notes are the music). Scored in points, higher is better. def.canvas: a recorded run films the canvas.
-import { BG, imgCredits, maxPoints, playNoteDrop, songOf, speedOf, tidyNoteDrop } from './engine.js';
+import { BG, maxPoints, playNoteDrop, songOf, speedOf, tidyNoteDrop } from './engine.js';
 
 export function noteDropDef(recIn) {
   const rec = tidyNoteDrop({ ...recIn }), song = songOf(rec.song), sp = speedOf(rec.speed), top = maxPoints(song);
@@ -10,8 +10,7 @@ export function noteDropDef(recIn) {
   return {
     name: rec.name, pubId: rec.id, canvas: true, c1: BG[0], c2: BG[1],
     metrics: [{ label: 'Points', key: rec.name + '|score', lower: false, fmt, board }], lower: false, fmt, board, key: rec.name + '|score',   // '|score': the server's higher-is-better boards (scores.js)
-    desc: 'Play ' + song.name + ': tap each note as it reaches the circle above its key, and hold the ones with a tail until it runs out, for up to 4 times the points. Perfect taps and streaks score more. ' + sp.name + ' notes, ' + rec.lanes + ' colours, ' + song.notes.length + ' notes.'
-      + (imgCredits(rec).length ? ' Pictures: ' + imgCredits(rec).join('; ') + '.' : ''),   // searched pictures' credits (author, license)
+    desc: 'Tap each note as it reaches the circle above its key. Hold the ones with a tail until it runs out. Perfect taps and streaks score more.',
     make(ctx) {
       let run = null;
       const card = ctx.stage.closest('.card');

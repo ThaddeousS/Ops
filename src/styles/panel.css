@@ -1,5 +1,5 @@
 /* Create mode's bottom panel (creator/panel.js): tabs, breadcrumbs and card menus */
-.cpanel{position:absolute;left:0;right:0;bottom:0;height:var(--cph);z-index:4;display:none;flex-direction:column;box-sizing:border-box;padding:calc(10px*var(--pt)) max(calc(14px*var(--pt)),env(safe-area-inset-right)) 0 max(calc(14px*var(--pt)),env(safe-area-inset-left));
+.cpanel{position:absolute;left:0;right:0;bottom:0;height:var(--cph);z-index:4;display:none;flex-direction:column;box-sizing:border-box;padding:calc(10px*var(--pt)) max(calc(14px*var(--pt)),var(--sar)) 0 max(calc(14px*var(--pt)),var(--sal));
   background:linear-gradient(180deg,#171b2c,#0f121d);border-top:1px solid rgba(255,255,255,.08);border-radius:calc(22px*var(--pt)) calc(22px*var(--pt)) 0 0;box-shadow:0 -10px 30px rgba(0,0,0,.4);color:var(--ink,#fff)}
 .create.cedit .cpanel{display:flex}
 .create.verifying .cpanel,.create.playonly .cpanel{display:none}

@@ -1,6 +1,6 @@
 /* The create pickers (picker.js): kind, puzzle, reflex, direction, template and setup cards */
 .create.picker{background:radial-gradient(1100px 520px at 85% -8%,#2a2150 0,transparent 62%),var(--bg);overflow-y:auto}
-.pk{max-width:980px;margin:0 auto;padding:calc(calc(76px*var(--pt)) + env(safe-area-inset-top)) 18px 40px;color:var(--ink)}
+.pk{max-width:980px;margin:0 auto;padding:calc(calc(76px*var(--pt)) + var(--sat)) 18px 40px;color:var(--ink)}
 .pk h1{margin:0 0 6px;font-size:calc(28px*var(--pt))}
 .pk p{margin:0 0 calc(24px*var(--pt));color:var(--mute);font-size:calc(15px*var(--pt))}
 .pkgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(calc(210px*var(--pz)),1fr));gap:calc(16px*var(--pt))}

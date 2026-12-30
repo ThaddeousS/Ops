@@ -62,7 +62,6 @@ export function tidyTarget(r) {
 // kind k (0 = the right target, 1.. the wrong ones): its colour and picture id (or null)
 export const kindCol = (r, k) => colourOf(k === 0 ? r.good : r['bad' + (k - 1)]);
 export const kindImg = (r, k) => r.useImgs && k <= r.bad && r['img' + k] ? r['img' + k] : null;
-export const imgCredits = r => [...new Set(Array.from({ length: r.bad + 1 }, (_, k) => kindImg(r, k) && isWebPic(kindImg(r, k)) && r['imgBy' + k]).filter(Boolean))];
 // what to tap, in words: 'red targets' or 'the castle' / 'the picture'
 export const aimText = r => { const im = kindImg(r, 0); return im ? (isWebPic(im) ? 'the picture' : 'the ' + picOf(im).name.toLowerCase()) : kindCol(r, 0).name.toLowerCase() + ' targets'; };
 

@@ -1,7 +1,7 @@
 // A published Sling Shot puzzle as a feed minigame (published.js calls this for records with mode 'sling').
 // Scored in points, higher is better (blocks knocked down, plus a bonus per shot left when all are down).
 // def.canvas: a recorded run films the canvas (recorder.js).
-import { BG, SHOT_BONUS, blocksText, goodPoints, nearPoints, playSling, ptsText, tidySling } from './engine.js';
+import { BG, goodPoints, nearPoints, playSling, tidySling } from './engine.js';
 
 export function slingDef(recIn) {
   const rec = tidySling({ ...recIn, level: (recIn.level || []).slice() });
@@ -11,8 +11,7 @@ export function slingDef(recIn) {
   return {
     name: rec.name, pubId: rec.id, canvas: true, c1: BG[0], c2: BG[1],
     metrics: [{ label: 'Points', key: rec.name + '|score', lower: false, fmt, board }], lower: false, fmt, board, key: rec.name + '|score',   // '|score': the server's higher-is-better boards (scores.js)
-    desc: 'Pull back the slingshot and knock all ' + blocksText(rec) + ' off the platform in ' + rec.shots + (rec.shots === 1 ? ' shot' : ' shots')
-      + (rec.dist !== 'close' ? ' from ' + (rec.dist === 'far' ? 'far' : 'a way') + ' away' : '') + '. Points a block: ' + ptsText() + '; ' + SHOT_BONUS + ' for each shot left over.',
+    desc: 'Pull back the slingshot and let go to knock every block off the platform. Shots left over score extra.',
     make(ctx) {
       let run = null;
       const card = ctx.stage.closest('.card');

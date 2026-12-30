@@ -1,17 +1,16 @@
 // A published Sticker Spot game as a feed minigame (published.js calls this for records with mode 'stickers').
 // Scored in points, higher is better. def.canvas: a recorded run films the canvas (recorder.js).
-import { BG, imgCredits, overText, playStickers, stickersText, tidyStickers } from './engine.js';
-import { MAX_PTS, goodScore } from './logic.js';
+import { BG, overText, playStickers, tidyStickers } from './engine.js';
+import { goodScore } from './logic.js';
 
 export function stickersDef(recIn) {
-  const rec = tidyStickers({ ...recIn }), base = goodScore(rec), n = rec.level.length, credits = imgCredits(rec);
+  const rec = tidyStickers({ ...recIn }), base = goodScore(rec), n = rec.level.length;
   const board = [['LunaByte', 1], ['Mochi', .9], ['NovaFox', .81], ['Zed', .68], ['Ghosty', .52]].map(([nm, k]) => ({ n: nm, s: Math.round(base * k) }));
   const fmt = v => v + ' pts';
   return {
     name: rec.name, pubId: rec.id, canvas: true, c1: BG[0], c2: BG[1],
     metrics: [{ label: 'Points', key: rec.name + '|score', lower: false, fmt, board }], lower: false, fmt, board, key: rec.name + '|score',   // '|score': the server's higher-is-better boards (scores.js)
-    desc: 'You get 5 seconds to look at ' + stickersText(rec) + ' before they fade away. Drag each one back to where it was: the closer you get, the more it scores, up to ' + MAX_PTS + ' points each.'
-      + (credits.length ? ' Pictures: ' + credits.join('; ') + '.' : ''),   // searched pictures' credits (author, license)
+    desc: 'Remember where the stickers are before they fade away. Then drag each one back to where it was: the closer you get, the more it scores.',
     make(ctx) {
       let run = null;
       const card = ctx.stage.closest('.card');

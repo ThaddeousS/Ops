@@ -27,7 +27,6 @@ export function tidyWing(r) {
 }
 const slots = r => Array.from({ length: PICS }, (_, k) => k).filter(k => r.useImgs && r['img' + k]);
 export const usedImgs = r => slots(r).map(k => r['img' + k]);
-export const imgCredits = r => [...new Set(slots(r).map(k => isWebPic(r['img' + k]) && r['imgBy' + k]).filter(Boolean))];
 export const overText = n => n === 1 ? '1 obstacle cleared.' : n + ' obstacles cleared.';
 
 /* ---- SVG: icons and thumbnails. A bird's art is a strip of 3 frames: wing up, level, down */

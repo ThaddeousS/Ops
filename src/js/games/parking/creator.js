@@ -3,6 +3,7 @@
 // piece (or the red car) to move it, tap one to select it (Turn, Remove, colours under the board), tap an arrow round
 // the edge to move the exit. Then ready-made and random layouts, the pieces to add, columns and rows. After each
 // change the solver (logic.js) says whether a way out can be cleared and in how few moves (saved as rec.par).
+import { svgMap } from '../../upright.js';
 import { shared } from '../../store/state.js';
 import { mk } from '../../feed.js';
 import { toast } from '../../home/helpers.js';
@@ -77,7 +78,7 @@ export function startParking() {
   };
 
   /* ---- the board: taps and drags, in squares */
-  const spot = e => { const m = view.firstElementChild.getScreenCTM(); return m ? [(e.clientX - m.e) / m.a / 40, (e.clientY - m.f) / m.d / 40] : [-9, -9]; };
+  const spot = e => { const m = svgMap(view.firstElementChild); return m ? [(e.clientX - m.e) / m.a / 40, (e.clientY - m.f) / m.d / 40] : [-9, -9]; };
   const inside = (c, r) => c >= 0 && r >= 0 && c < rec.cols && r < rec.rows;
   let hold = null;
   view.addEventListener('pointerdown', e => {

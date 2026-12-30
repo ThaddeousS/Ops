@@ -31,7 +31,7 @@
 .lkopt.locked .lkl{color:rgba(244,245,248,.75)}
 /* Edit profile: top bar with Back and Apply (stays in view), current-item tag, premium note, discard dialog */
 .lkbar{position:sticky;top:0;z-index:6;display:flex;justify-content:space-between;align-items:center;gap:12px;max-width:1040px;margin:0 auto;
-  padding:calc(12px + env(safe-area-inset-top)) 18px 12px;background:linear-gradient(var(--bg) 72%,rgba(11,13,18,0))}
+  padding:calc(12px + var(--sat)) 18px 12px;background:linear-gradient(var(--bg) 72%,rgba(11,13,18,0))}
 .lkbar .pback{margin:0}
 .lkbar + .hwrap{padding-top:4px}
 .lkapply{min-width:96px}

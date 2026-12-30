@@ -2,6 +2,8 @@ import { feedOrder } from './feedorder.js';
 import { shared } from './store/state.js';
 import { GAMES } from './games/index.js';
 import { gameIcon } from './games/icons.js';
+import { licenseLines } from './games/license.js';
+import { licenseOf, musicOf } from './games/sfx.js';
 import { store, storeMode, getAccount, submitScore } from './store/store.js';
 import { cachedBoard, challengeTry, fetchBoard, fetchFriendsBoard, sendChallenge } from './social.js';
 import { canChallenge, celebrate, challengeFriends, isOver, openTab } from './challenge.js';
@@ -43,7 +45,7 @@ export function addSlide(def, ch = null) {                                   // 
     <div class="hud"><div class="ttl"><b>${def.name}</b><small>#${n}</small></div>
       <div class="stat"><span class="score"></span><span class="meta"><span class="info"></span><span class="best"></span></span></div></div>
     <div class="stage"></div>
-    <div class="overlay"><div class="ico"></div><h2></h2><p></p><div class="cta"></div><div class="chbtns"></div>${recAvailable() ? recButtonHtml : ''}
+    <div class="overlay"><h2></h2><div class="oby"></div><div class="omus"></div><div class="ico"></div><p></p><div class="cta"></div><div class="chbtns"></div>${recAvailable() ? recButtonHtml : ''}<div class="ohow"></div>
       <div class="tip"><span class="t-touch">Swipe up for the next game</span><span class="t-key">Scroll or use the arrow buttons for the next game \u00b7 Space to play</span></div></div>
     <div class="lb">
       <button class="lbchip" aria-label="Leaderboard" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg><span class="top1"></span></button>
@@ -69,11 +71,19 @@ export function addSlide(def, ch = null) {                                   // 
   const q = s => el.querySelector(s);
   const scoreEl = q('.score'), infoEl = q('.info'), bestEl = q('.best'), ov = q('.overlay');
   const recLabel = t => { const b = q('.recplay span'); if (b) b.textContent = t; };   // the recording button under Tap to play: "Recorded play", "Record again" after a run
-  const icoEl = q('.ico'), h2 = q('h2'), pEl = q('.overlay p'), cta = q('.cta'), stage = q('.stage'), chBtns = q('.chbtns');
+  const icoEl = q('.ico'), h2 = q('h2'), pEl = q('.overlay p'), cta = q('.cta'), byEl = q('.oby'), musEl = q('.omus'), howEl = q('.ohow'), stage = q('.stage'), chBtns = q('.chbtns');
   const metrics = def.metrics || [{ lower: def.lower, fmt: def.fmt, board: def.board, key: def.key }];   // some games keep more than one leaderboard (time and score)
   const keyOf = m => m.key || def.name;
   const fmt = (v, m = metrics[0]) => m.fmt ? m.fmt(v) : String(v);
   let tab = 0;
+  /* the start screen: the name, who made it, its music's license (when it has one to show), the buttons, then how to play.
+     The end screen (.start off) has the icon on top and the result in the p. */
+  const license = def.rec ? licenseOf(musicOf(def.rec)) : '';
+  howEl.textContent = def.desc; musEl.hidden = !license;
+  if (license) {
+    const text = mk('span', 'olic'); licenseLines(text, license); musEl.append(mk('b', null, 'Music'), text);
+    text.addEventListener('click', e => { if (e.target.closest('a')) e.stopPropagation(); });   // its link opens the license, not the game
+  }
   const showBest = () => {
     bestEl.textContent = metrics.map(m => { const b = store.get(keyOf(m)); return b == null ? '' : (metrics.length > 1 ? m.label + ' ' : 'Best ') + fmt(b, m); }).filter(Boolean).join(' \u00b7 ');
     refreshBoard();
@@ -101,7 +111,7 @@ export function addSlide(def, ch = null) {                                   // 
       });
       showBest(); const place = places.join(' ');
       if (nb) setTimeout(() => loadBoards(true), 1500);                            // once the new best has reached the server
-      icoEl.innerHTML = nb ? gico('trophy') : gameIcon(def); h2.textContent = r.title;
+      icoEl.innerHTML = nb ? gico('trophy') : gameIcon(def); h2.textContent = r.title; ov.classList.remove('start');
       pEl.textContent = [nb ? 'New best!' : '', place, r.detail || ''].filter(Boolean).join(' '); cta.textContent = 'Tap to play again'; recLabel('Record again');
       ov.classList.remove('hide');      recFinish(S, r, def.pubId && r.score != null ? fmt(r.score) : r.title);   // a recording of this run ends with the result (built-in titles name the score: "12 pipes")
       endButtons(r);
@@ -117,7 +127,9 @@ export function addSlide(def, ch = null) {                                   // 
   S.reset = () => {
     S.halt(); stage.innerHTML = ''; S.doneAt = 0;
     ctx.setScore(metrics[0].lower ? '\u2014' : 0); ctx.setInfo(''); showBest(); if (S.refreshRail) S.refreshRail();
-    icoEl.innerHTML = gameIcon(def); h2.textContent = def.name; pEl.textContent = def.desc; cta.textContent = 'Tap to play'; recLabel('Recorded play');
+    icoEl.innerHTML = gameIcon(def); h2.textContent = def.name; pEl.textContent = ''; ov.classList.add('start');
+    byEl.replaceChildren(mk('b', null, 'Created By'), mk('span', null, def.by || (getAccount() || {}).username || 'You'));   // no by: the player's own game
+    cta.textContent = 'Tap to play'; recLabel('Recorded play');
     chBtns.textContent = ''; cta.hidden = false;
     if (S.ch) { icoEl.innerHTML = gico('trophy'); pEl.textContent = S.ch.from.username + ' challenged you to beat ' + chFmt(S.ch.score) + '.'; cta.textContent = 'Tap to take it on'; }
     ov.classList.remove('hide');
@@ -347,7 +359,7 @@ addEventListener('keydown', e => {
   if ((k === 'ArrowUp' || k === 'ArrowDown') && !(shared.cur && shared.cur.playing && shared.cur.def.pubId)) e.preventDefault();
   if (k === 'PageDown' || k === 'j') { e.preventDefault(); go(1); }
   else if (k === 'PageUp' || k === 'k') { e.preventDefault(); go(-1); }
-  else if ((k === ' ' || k === 'Enter') && shared.cur && !openSlide && !(e.target.closest && e.target.closest('.nav,.rail,.recplay,.recmin'))) {
+  else if ((k === ' ' || k === 'Enter') && shared.cur && !openSlide && !(e.target.closest && e.target.closest('.nav,.rail,.recplay,.recmin,.olic'))) {
     e.preventDefault(); if (e.repeat) return;
     if (shared.cur.playing) { shared.cur.ctx.onSpace && shared.cur.ctx.onSpace(); } else shared.cur.start();
   }

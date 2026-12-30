@@ -1,6 +1,6 @@
 // A published Copy Cat game as a feed minigame (published.js calls this for records with mode 'copycat').
 // Scored in rounds, higher is better. def.canvas: a recorded run films the canvas (recorder.js).
-import { BG, imgCredits, playCopycat, secs, tidyCopycat } from './engine.js';
+import { BG, playCopycat, tidyCopycat } from './engine.js';
 
 export function copycatDef(recIn) {
   const rec = tidyCopycat({ ...recIn });
@@ -10,8 +10,7 @@ export function copycatDef(recIn) {
   return {
     name: rec.name, pubId: rec.id, canvas: true, c1: BG[0], c2: BG[1],
     metrics: [{ label: 'Rounds', key: rec.name + '|score', lower: false, fmt, board }], lower: false, fmt, board, key: rec.name + '|score',   // '|score': the server's higher-is-better boards (scores.js)
-    desc: 'Watch the colours light up, then tap them back in the same order. One more each round. ' + rec.pads + ' colours, ' + secs(rec.wait) + ' to tap, ' + secs(rec.flash) + ' flashes, ' + secs(rec.gap) + ' apart.'
-      + (imgCredits(rec).length ? ' Pictures: ' + imgCredits(rec).join('; ') + '.' : ''),   // searched pictures' credits (author, license)
+    desc: 'Watch the colours light up, then tap them back in the same order. One more is added each round.',
     make(ctx) {
       let run = null;
       const card = ctx.stage.closest('.card');

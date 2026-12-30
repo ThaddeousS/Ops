@@ -6,7 +6,7 @@
 .avrow .pbtn svg{width:14px;height:14px;margin-right:6px;vertical-align:-2px;fill:currentColor}
 .avrow .pbtn.lockd{background:rgba(245,197,66,.18);color:#f5c542;box-shadow:inset 0 0 0 2px rgba(245,197,66,.55)}
 .avdlg .cwcard{width:min(360px,100%);text-align:center}
-.avview{position:relative;width:min(240px,62vw);aspect-ratio:1;margin:14px auto 10px;border-radius:50%;overflow:hidden;background:#11141d;box-shadow:0 0 0 4px rgba(255,255,255,.14)}
+.avview{position:relative;width:min(240px,62*var(--vw));aspect-ratio:1;margin:14px auto 10px;border-radius:50%;overflow:hidden;background:#11141d;box-shadow:0 0 0 4px rgba(255,255,255,.14)}
 .avview video,.avview img{display:block;width:100%;height:100%;object-fit:cover}
 .avview.mirror video{transform:scaleX(-1)}
 .avview.shot{box-shadow:0 0 0 4px #ffd23f}

@@ -26,7 +26,6 @@ export const texOf = id => TEXTURES.find(t => t.id === id) || TEXTURES[0];
 export const speedOf = id => SPEEDS.find(s => s.id === id) || SPEEDS[1];
 export const FASTER = .2;                                                         // each round shuffles this much faster than the one before
 export const swapTime = (id, round) => speedOf(id).ms / Math.pow(1 + FASTER, Math.max(0, round - 1));   // ms a swap takes in this round (from 1)
-export const roundsText = n => n + (n === 1 ? ' round' : ' rounds');
 const whole = (n, lo, hi, def) => { const v = n == null ? NaN : Math.round(+n); return Math.max(lo, Math.min(hi, Number.isFinite(v) ? v : def)); };
 export function tidyBase(r) {                                                     // everything but the pictures (engine.js tidyShell does those too)
   r.cups = whole(r.cups, CUPS.min, CUPS.max, CUPS.def); r.rounds = whole(r.rounds, ROUNDS.min, ROUNDS.max, ROUNDS.def); r.wrong = whole(r.wrong, 0, r.cups - 1, 0);

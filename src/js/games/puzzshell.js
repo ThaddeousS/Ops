@@ -8,7 +8,7 @@ import { toast } from '../home/helpers.js';
 import { newDraftId } from '../home/page.js';
 import { getPubs, saveDraft, savePub } from '../store/storage.js';
 import { hasPremium } from '../home/looks.js';
-import { licensed } from './license.js';
+import { addLicense } from './license.js';
 import { mayPublish } from './premium.js';
 import { LOCK } from './search.js';
 import { createView } from '../view.js';
@@ -164,6 +164,7 @@ export function puzzleShell(o) {
       btns.forEach(([id, b]) => { b.classList.toggle('sel', id === rec.music); b.classList.toggle('playing', id === previewing); b.setAttribute('aria-pressed', String(id === rec.music)); });
       const t = MUSIC_TRACKS.find(x => x.id === rec.music);
       note.textContent = t ? t.desc + '. ' + (previewing ? 'Playing a preview: tap it again to stop.' : 'Tap it to hear it.') + ' It plays while your game is played.' : 'No music, just the game\u2019s sounds.';
+      if (t) addLicense(note, t.id);
     };
     [{ id: 'none', label: 'No music' }, ...MUSIC_TRACKS].forEach(t => {
       const b = pbtn('pxsbtn'), ic = mk('span', 'stkic'); ic.innerHTML = t.id === 'none' ? MUTE : NOTE;   // static trusted markup
@@ -173,7 +174,6 @@ export function puzzleShell(o) {
         const tag = mk('em', 'pxprem'), lk = locked(); tag.innerHTML = (lk ? LOCK : '') + 'Premium'; b.appendChild(tag); b.classList.toggle('lock', lk);   // static trusted markup
         b.setAttribute('aria-label', t.label + (lk ? ' (Premium, locked)' : ' (Premium)'));
       }
-      licensed(b, t.id);
       b.addEventListener('click', () => {
         if (locked()) { b.classList.add('lock'); toast(t.label + ' is Premium music. Get Premium to use it in your games.'); return; }
         if (t.id === 'none' || previewing === t.id) { previewing = null; stopMusic(PREVIEW); }

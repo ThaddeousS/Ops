@@ -29,7 +29,6 @@ export function tidyPairs(r) {
 }
 export const pairImg = (r, k) => r.useImgs && r['img' + k] || null;              // pair k's picture id, or null
 const lookOf = (r, k) => pairImg(r, k) || r.level[k].s;                          // what its cards show: cards that look the same match
-export const imgCredits = r => [...new Set(r.level.map((_, k) => isWebPic(pairImg(r, k)) && r['imgBy' + k]).filter(Boolean))];
 export const pairsText = r => r.level.length + (r.level.length === 1 ? ' pair' : ' pairs');
 
 /* ---- the card backs: 80 x 100 pictures */

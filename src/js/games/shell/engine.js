@@ -27,7 +27,6 @@ export function tidyShell(r) {
 export const kindOf = (r, k) => objectOf(k ? r['bad' + (k - 1)] : r.good);          // k: 0 the right object, 1.. the wrong ones
 export const kindTex = (r, k) => texOf(k ? kindOf(r, k).tex : r.tex);
 export const kindImg = (r, k) => r.useImgs && k <= r.wrong && r['img' + k] ? r['img' + k] : null;
-export const imgCredits = r => [...new Set(Array.from({ length: r.wrong + 1 }, (_, k) => isWebPic(kindImg(r, k)) && r['imgBy' + k]).filter(Boolean))];
 export const aimText = r => 'the ' + (kindImg(r, 0) ? 'picture ' : kindTex(r, 0).name.toLowerCase() + ' ') + kindOf(r, 0).name.toLowerCase();
 export const overText = (r, right) => r.rounds === 1 ? (right ? 'You found it!' : 'Wrong cup this time.') : right === r.rounds ? 'All ' + r.rounds + ' rounds right!' : right + ' of ' + r.rounds + ' rounds right.';
 

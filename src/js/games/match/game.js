@@ -1,6 +1,6 @@
 // A published Match puzzle as a feed minigame (published.js calls this for records with mode 'match').
 // Scored on time, lower is better. def.canvas: a recorded run films the canvas (recorder.js).
-import { goalText, imgCredits, playMatch, tidyMatch } from './engine.js';
+import { goalText, playMatch, tidyMatch } from './engine.js';
 
 export function matchDef(recIn) {
   const rec = tidyMatch({ ...recIn }), n = rec.cols * rec.rows, aim = goalText(rec);
@@ -10,8 +10,7 @@ export function matchDef(recIn) {
   return {
     name: rec.name, pubId: rec.id, canvas: true, c1: '#14183a', c2: '#2d4fa8',
     metrics: [{ label: 'Time', lower: true, fmt, board }], lower: true, fmt, board,
-    desc: 'Tap the squares of a ' + rec.cols + ' \u00d7 ' + rec.rows + ' board to make ' + aim + '. Each square has ' + rec.faces + ' faces.'
-      + (imgCredits(rec).length ? ' Pictures: ' + imgCredits(rec).join('; ') + '.' : ''),   // searched pictures' credits (author, license)
+    desc: 'Tap a square to turn it to its next face. Make ' + aim + ' as fast as you can.',
     make(ctx) {
       let run = null;
       const card = ctx.stage.closest('.card');

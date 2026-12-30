@@ -1,7 +1,7 @@
 /* Parked In creator (parking/creator.js): the board editor, its status line and the selected piece's buttons */
 .pjview .pxprev{background:#74bf5a}
 .pjview .pxplay{background:#2b5535}
-.pjview .pxprev{aspect-ratio:1;max-height:72vh;width:100%}
+.pjview .pxprev{aspect-ratio:1;max-height:calc(72*var(--vh));width:100%}
 .pjgrid{user-select:none;-webkit-user-select:none}
 .pjitem{cursor:grab}
 .pjcell,.pjexit{cursor:pointer}

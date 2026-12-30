@@ -36,7 +36,6 @@ export function tidyBricks(r) {
 }
 export const usesCol = (r, k) => r.level.some(o => o.col === COL_IDS[k]);
 export const colImg = (r, k) => r.useImgs && r['img' + k] ? r['img' + k] : null;
-export const imgCredits = r => [...new Set(COL_IDS.map((_, k) => usesCol(r, k) && colImg(r, k) && isWebPic(colImg(r, k)) && r['imgBy' + k]).filter(Boolean))];
 export const bricksText = r => { const n = tidyBase({ ...r, level: r.level.slice() }).level.length; return n + (n === 1 ? ' brick' : ' bricks'); };
 const shade = (hex, f) => { const n = parseInt(hex.slice(1), 16), ch = s => { const v = (n >> s) & 255; return Math.round(f > 0 ? v + (255 - v) * f : v * (1 + f)); }; return `rgb(${ch(16)},${ch(8)},${ch(0)})`; };
 const cellOf = rec => { const b = brickOf(rec.brick); return { cols: b.cols, rows: b.rows, cw: AW / b.cols, ch: AH / b.rows }; };

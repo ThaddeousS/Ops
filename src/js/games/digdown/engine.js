@@ -33,7 +33,6 @@ export function tidyDig(r) {
 }
 export const itemImg = (r, s) => { const id = r['img' + ITEMS.findIndex(i => i.id === s)]; return r.useImgs && id ? id : null; };
 export const kindsUsed = r => ITEMS.filter(i => r.level.some(o => o.s === i.id));
-export const imgCredits = r => [...new Set(kindsUsed(r).map(i => isWebPic(itemImg(r, i.id)) && r['imgBy' + ITEMS.indexOf(i)]).filter(Boolean))];
 export const treasures = n => n + (n === 1 ? ' treasure' : ' treasures');
 export const bombs = n => n + (n === 1 ? ' bomb' : ' bombs');
 export const digText = r => treasures(countOf(r, 'good')) + ', ' + bombs(countOf(r, 'bad'));

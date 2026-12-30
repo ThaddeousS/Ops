@@ -2,17 +2,16 @@
 // Scored on time, lower is better; a run that doesn't find everything has no score. def.canvas: a recorded run films the
 // canvas (recorder.js).
 import { countOf, goodTime } from './logic.js';
-import { BG, imgCredits, loseText, playDig, tidyDig, treasures } from './engine.js';
+import { BG, loseText, playDig, tidyDig, treasures } from './engine.js';
 
 export function digDownDef(recIn) {
-  const rec = tidyDig({ ...recIn }), n = countOf(rec, 'good'), base = goodTime(rec), credits = imgCredits(rec);
+  const rec = tidyDig({ ...recIn }), n = countOf(rec, 'good'), base = goodTime(rec);
   const board = [['LunaByte', 1], ['Mochi', 1.15], ['NovaFox', 1.35], ['Zed', 1.6], ['Ghosty', 1.95]].map(([nm, k]) => ({ n: nm, s: +(base * k).toFixed(2) }));
   const fmt = v => v.toFixed(2) + 's';
   return {
     name: rec.name, pubId: rec.id, canvas: true, c1: BG[0], c2: BG[1],
     metrics: [{ label: 'Time', lower: true, fmt, board }], lower: true, fmt, board,
-    desc: 'Look where the ' + treasures(n) + (countOf(rec, 'bad') ? ' and the bombs' : '') + ' are before the dirt covers them. Then dig left, right or down and find ' + (n === 1 ? 'it' : 'them all') + ' before you reach the bottom. You can\u2019t go back up' + (countOf(rec, 'bad') ? ', and digging up a bomb ends the run' : '') + '.'
-      + (credits.length ? ' Pictures: ' + credits.join('; ') + '.' : ''),         // searched pictures' credits (author, license)
+    desc: 'Look where the treasure' + (countOf(rec, 'bad') ? ' and the bombs are' : ' is') + ' before the dirt covers everything. Then dig left, right or down to find it all. You can\u2019t go back up' + (countOf(rec, 'bad') ? ', and digging up a bomb ends the run' : '') + '.',
     make(ctx) {
       let run = null;
       const card = ctx.stage.closest('.card');

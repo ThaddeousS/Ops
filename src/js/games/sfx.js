@@ -29,7 +29,6 @@ export const defaultMusic = mode => mode === 'notedrop' ? 'none' : mode === 'sta
 export const musicOf = rec => rec.mode === 'notedrop' ? 'none' : rec.music === 'none' || MUSIC_TRACKS.some(t => t.id === rec.music) ? rec.music : defaultMusic(rec.mode);
 // a track's license text, when it has one that must be shown with it (license.js), and the short credit for a game's text in the feed
 export const licenseOf = id => (Object.hasOwn(MUSIC_LICENSE, String(id)) ? MUSIC_LICENSE[id] : '');
-export const musicCredit = rec => { const l = licenseOf(musicOf(rec)); return l ? ' Music: ' + l.split('\n')[0] + ', CC BY 4.0.' : ''; };
 const MUSIC_VOL = .32;
 
 const SKIN_SFX = {                                                  // skin id -> its sounds (step: one of these at random)

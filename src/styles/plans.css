@@ -16,9 +16,9 @@
 .pbuy:disabled{background:#2b2e3a;color:rgba(255,255,255,.65);cursor:default}
 .pnow{height:40px;display:grid;place-items:center;color:#ffd23f;font-weight:800;font-size:14px}
 .pmanage{margin-top:18px}
-.home:has(.plans){padding-bottom:calc(16px + env(safe-area-inset-bottom))}   /* no start buttons on this page to keep clear of */
+.home:has(.plans){padding-bottom:calc(16px + var(--sab))}   /* no start buttons on this page to keep clear of */
 /* the dialog after buying a plan */
-.pcongrats{max-height:88dvh;overflow:auto}
+.pcongrats{max-height:calc(88*var(--vh));overflow:auto}
 .pcic svg{width:calc(64px*var(--cz));height:calc(64px*var(--cz))}
 .pcongrats p{margin-bottom:12px}
 .pcongrats ul{margin:0 0 16px;padding:0 0 0 20px;display:grid;gap:6px;text-align:left;font-size:14px;line-height:1.35}

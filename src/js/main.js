@@ -1,3 +1,4 @@
+import './upright.js';                              // first: a phone on its side still shows the app upright
 import '../styles/index.css';                       // every stylesheet, in cascade order (src/styles/)
 import { shared } from './store/state.js';
 import { initStore, profileShown, whenShown } from './store/store.js';

@@ -27,7 +27,6 @@ export function tidyCups(r) {
   return r;
 }
 export const objImg = r => r.useImgs && r.img0 ? r.img0 : null;
-export const imgCredits = r => isWebPic(objImg(r)) && r.imgBy0 ? [r.imgBy0] : [];
 export const things = (r, n) => n + ' ' + objectOf(r.good).name.toLowerCase() + (n === 1 ? '' : 's');
 export const overText = (r, right) => right === r.cups ? 'You got every cup right!' : right + ' of ' + r.cups + ' cups right.';
 

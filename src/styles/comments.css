@@ -1,6 +1,6 @@
 /* The feed card's like / comment rail and the comments sheet (feed.js) */
 /* Social rail + comments */
-.rail{position:absolute;z-index:5;right:10px;bottom:calc(22px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:14px;transition:opacity .15s}
+.rail{position:absolute;z-index:5;right:10px;bottom:calc(22px + var(--sab));display:flex;flex-direction:column;align-items:center;gap:14px;transition:opacity .15s}
 .act{background:none;border:0;padding:0;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;color:#fff;font-size:12px;font-weight:600;text-shadow:0 1px 3px rgba(0,0,0,.5);min-width:52px}
 .act .ib{width:48px;height:48px;border-radius:50%;background:rgba(0,0,0,.4);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:grid;place-items:center;transition:transform .12s,background .15s}
 .act:hover .ib{background:rgba(0,0,0,.55)}
@@ -27,7 +27,7 @@
 .ctext{font-size:14px;line-height:1.4;margin-top:2px;overflow-wrap:anywhere;white-space:pre-wrap}
 .cdel{background:none;border:0;color:var(--mute);font-size:12px;padding:4px 0 0;cursor:pointer}
 .cdel:hover{color:#fff}
-.cform{display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid rgba(255,255,255,.08)}
+.cform{display:flex;gap:8px;padding:10px 12px calc(10px + var(--sab));border-top:1px solid rgba(255,255,255,.08)}
 .cform input{flex:1;min-width:0;font:inherit;font-size:16px;color:var(--ink);background:rgba(255,255,255,.08);border:0;border-radius:999px;padding:10px 16px;outline:none}
 .cform input:focus{box-shadow:0 0 0 2px rgba(255,210,63,.6)}
 .post{border:0;border-radius:999px;padding:0 18px;background:#ffd23f;color:#1b1500;font-weight:800;cursor:pointer}

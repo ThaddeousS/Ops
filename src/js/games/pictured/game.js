@@ -1,6 +1,6 @@
 // A published Pictured puzzle as a feed minigame (published.js calls this for records with mode 'pictured').
 // Scored on time, lower is better. def.canvas: a recorded run films the canvas (recorder.js).
-import { picOf, piecesOf, playPictured } from './engine.js';
+import { piecesOf, playPictured } from './engine.js';
 
 export function picturedDef(rec) {
   const n = piecesOf(rec.pieces), base = 5 + n * 2.4;
@@ -9,8 +9,7 @@ export function picturedDef(rec) {
   return {
     name: rec.name, pubId: rec.id, canvas: true, c1: '#1d1640', c2: '#7b3fa0',
     metrics: [{ label: 'Time', lower: true, fmt, board }], lower: true, fmt, board,
-    desc: 'Watch ' + (picOf(rec.pic).web ? 'the picture' : 'the ' + picOf(rec.pic).name.toLowerCase() + ' picture') + ' break into ' + n + ' pieces, then drag them back into place.'
-      + (picOf(rec.pic).web && typeof rec.picBy === 'string' && rec.picBy ? ' Picture: ' + rec.picBy + '.' : ''),   // a web picture's credit (author, license)
+    desc: 'Watch the picture break into pieces, then drag them back into place as fast as you can.',
     make(ctx) {
       let run = null;
       const card = ctx.stage.closest('.card');

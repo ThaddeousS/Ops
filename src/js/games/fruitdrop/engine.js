@@ -27,7 +27,6 @@ export function tidyFruit(r) {
 }
 export const kindOf = (r, k) => fruitOf(k ? r['bad' + (k - 1)] : r.good);          // k: 0 the right fruit, 1.. the wrong ones
 export const kindImg = (r, k) => r.useImgs && k <= r.bads && r['img' + k] ? r['img' + k] : null;
-export const imgCredits = r => [...new Set(Array.from({ length: r.bads + 1 }, (_, k) => isWebPic(kindImg(r, k)) && r['imgBy' + k]).filter(Boolean))];
 export const aimText = r => { const im = kindImg(r, 0); return im ? (isWebPic(im) ? 'the picture' : 'the ' + picOf(im).name.toLowerCase() + ' picture') : fruitOf(r.good).many; };
 export const overText = (r, got, wrong) => got + ' of ' + r.count + ' caught' + (wrong ? ', ' + wrong + ' wrong' : '') + '.';
 

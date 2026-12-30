@@ -3,6 +3,7 @@
 // tap it again to take it out, drag one to move it. A line under the board says whether everything good can be dug up.
 // Then how many treasures and bombs (more are buried on random squares, fewer takes the last ones out), Shuffle, the board's
 // size, the character and Use Images (games/faces.js: a slot per kind of thing on the board). Publishing: win it once.
+import { svgMap } from '../../upright.js';
 import { shared } from '../../store/state.js';
 import { mk } from '../../feed.js';
 import { toast } from '../../home/helpers.js';
@@ -47,7 +48,7 @@ export function startDigDown() {
   const changed = () => { tidyDig(rec); shown(); faces.refresh(); save(); };
 
   /* ---- the board: tap to bury or take out, drag to move */
-  const spot = e => { const m = view.firstElementChild.getScreenCTM(); if (!m) return null; const c = Math.floor((e.clientX - m.e) / m.a / 40), r = Math.floor((e.clientY - m.f) / m.d / 40); return c >= 0 && r >= 0 && c < rec.cols && r < rec.rows ? { c, r } : null; };
+  const spot = e => { const m = svgMap(view.firstElementChild); if (!m) return null; const c = Math.floor((e.clientX - m.e) / m.a / 40), r = Math.floor((e.clientY - m.f) / m.d / 40); return c >= 0 && r >= 0 && c < rec.cols && r < rec.rows ? { c, r } : null; };
   const thing = p => p && rec.level.find(o => o.c === p.c && o.r === p.r);
   const room = k => countOf(rec, k) < (k === 'good' ? GOODS.max : BADS.max) || (toast('That\u2019s as many ' + (k === 'good' ? 'treasures' : 'bombs') + ' as a board can have.'), false);
   let from = null;

@@ -30,7 +30,6 @@ export function tidyPipes(r) {
 }
 const slots = r => Array.from({ length: PICS }, (_, k) => k).filter(k => r.useImgs && r['img' + k]);
 export const usedImgs = r => slots(r).map(k => r['img' + k]);                      // the pictures the blocked squares take turns through
-export const imgCredits = r => [...new Set(slots(r).map(k => isWebPic(r['img' + k]) && r['imgBy' + k]).filter(Boolean))];
 const mid = d => [.5 + DIRS4[d][0] / 2, .5 + DIRS4[d][1] / 2];
 const isStraight = (a, b) => (a + 2) % 4 === b;
 // a bend from opening a to b turns round the square's corner between them

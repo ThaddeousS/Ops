@@ -1,5 +1,5 @@
 /* Leaky Pipes creator (pipes/creator.js): the board editor and the entrance / exit buttons (its status line is parking.css's .pjstat) */
-.piview .pxprev{background:#24465f;aspect-ratio:1;max-height:72vh;width:100%}
+.piview .pxprev{background:#24465f;aspect-ratio:1;max-height:calc(72*var(--vh));width:100%}
 .piview .pxplay{background:#1f3d54}
 .pigrid{user-select:none;-webkit-user-select:none}
 .picell,.piend{cursor:pointer}

@@ -1,6 +1,6 @@
 /* The feed's leaderboard chip and panel (feed.js) */
 /* Leaderboard */
-.lb{position:absolute;z-index:5;top:calc(12px + env(safe-area-inset-top));right:12px}
+.lb{position:absolute;z-index:5;top:calc(12px + var(--sat));right:12px}
 .lbchip{display:flex;align-items:center;gap:6px;border:0;border-radius:999px;padding:7px 13px 7px 10px;background:rgba(0,0,0,.42);
   backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);color:#fff;font-weight:700;font-size:14px;cursor:pointer;font-variant-numeric:tabular-nums}
 .lbchip svg{width:18px;height:18px;stroke:#ffd23f;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}

@@ -36,8 +36,6 @@ export const tidyMatch = r => {
 export const faceImg = (r, k) => r.useImgs && r['img' + k] ? r['img' + k] : null;
 // what the player has to do: "every square red", or the goal face's picture
 export const goalText = r => { const gi = FACES.findIndex(f => f.id === r.goal), im = faceImg(r, gi); return im ? (isWebPic(im) ? 'the picture' : 'the ' + picOf(im).name.toLowerCase() + ' picture') : 'every square ' + FACES[gi].name.toLowerCase(); };
-// the credits of the searched pictures on the faces in use (author, license), for the feed card
-export const imgCredits = r => [...new Set(FACES.slice(0, facesOf(r.faces)).map((f, k) => faceImg(r, k) && isWebPic(faceImg(r, k)) && r['imgBy' + k]).filter(Boolean))];
 // the part of a 960 x 720 picture a board of cols x rows shows (cover crop, centred)
 const crop = (C, Rw) => { const a = C / Rw; return a > 4 / 3 ? { x: 0, y: (720 - 960 / a) / 2, w: 960, h: 960 / a } : { x: (960 - 720 * a) / 2, y: 0, w: 720 * a, h: 720 }; };
 

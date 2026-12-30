@@ -1,6 +1,6 @@
 // A published Pairs game as a feed minigame (published.js calls this for records with mode 'pairs').
 // Scored on time, lower is better. def.canvas: a recorded run films the canvas (recorder.js).
-import { BG, imgCredits, pairsText, playPairs, tidyPairs } from './engine.js';
+import { BG, pairsText, playPairs, tidyPairs } from './engine.js';
 import { goodTime } from './logic.js';
 
 export const triesText = n => n + (n === 1 ? ' try' : ' tries');
@@ -11,8 +11,7 @@ export function pairsDef(recIn) {
   return {
     name: rec.name, pubId: rec.id, canvas: true, c1: BG[1], c2: BG[0],
     metrics: [{ label: 'Time', lower: true, fmt, board }], lower: true, fmt, board,
-    desc: 'Turn the cards over two at a time and remember where they are. Two the same leave the board: find all ' + pairsText(rec) + ' as fast as you can. The board is shuffled every time.'
-      + (imgCredits(rec).length ? ' Pictures: ' + imgCredits(rec).join('; ') + '.' : ''),   // searched pictures' credits (author, license)
+    desc: 'Turn the cards over two at a time and remember where they are. Find every pair as fast as you can.',
     make(ctx) {
       let run = null;
       const card = ctx.stage.closest('.card');

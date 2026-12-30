@@ -55,7 +55,6 @@ export function tidyStack(rec) {
 }
 // colour k's picture id, or null (images off, or none picked); the web pictures' credits (for the feed text)
 export const blockImg = (r, k) => r.useImgs && k < r.count && r['img' + k] ? r['img' + k] : null;
-export const imgCredits = r => [...new Set(Array.from({ length: r.count }, (_, k) => blockImg(r, k) && isWebPic(blockImg(r, k)) && r['imgBy' + k]).filter(Boolean))];
 
 // the thumbnail: a tower in the record's colours and width, a block sliding in at the top
 export function stackSvg(recIn, uid = '') {

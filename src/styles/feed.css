@@ -1,13 +1,13 @@
 /* The games feed (feed.js): the swipe feed, each game card, its HUD and start / end overlay, and the desktop arrows */
 .feed{position:fixed;inset:0;overflow-y:scroll;scroll-snap-type:y mandatory;overscroll-behavior:contain;scrollbar-width:none}
 .feed::-webkit-scrollbar{display:none}
-.slide{position:relative;height:100dvh;scroll-snap-align:start;scroll-snap-stop:always;display:grid;place-items:center}
+.slide{position:relative;height:calc(100*var(--vh));scroll-snap-align:start;scroll-snap-stop:always;display:grid;place-items:center}
 
 .card{position:relative;width:var(--cw);height:var(--ch);border-radius:calc(var(--pad) * .7);overflow:hidden;
   background:linear-gradient(160deg,var(--g1),var(--g2));box-shadow:0 20px 60px rgba(0,0,0,.45);
   user-select:none;-webkit-user-select:none}
 .hud{position:absolute;top:0;left:0;right:0;z-index:3;
-  padding:calc(14px + env(safe-area-inset-top)) 16px 0;pointer-events:none;
+  padding:calc(14px + var(--sat)) 16px 0;pointer-events:none;
   background:linear-gradient(rgba(0,0,0,.35),transparent);height:104px}
 .ttl b{display:block;font-size:17px;letter-spacing:.2px}
 .ttl small{color:var(--mute);font-size:12px}
@@ -16,7 +16,7 @@
 .score{font-size:28px;font-weight:800;font-variant-numeric:tabular-nums}
 .info{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums;min-height:15px}
 .best{font-size:12px;color:var(--mute)}
-.stage{position:absolute;left:0;right:0;bottom:env(safe-area-inset-bottom);top:96px;touch-action:pan-y}   /* games stay clear of the home indicator */
+.stage{position:absolute;left:0;right:0;bottom:var(--sab);top:96px;touch-action:pan-y}   /* games stay clear of the home indicator */
 .stage canvas{display:block;width:100%;height:100%}
 
 .overlay{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:center;
@@ -24,11 +24,46 @@
   cursor:pointer;transition:opacity .18s}
 .overlay.hide{opacity:0;pointer-events:none}
 .ico{font-size:64px;line-height:1}
-.ico .gart{width:clamp(56px,17vh,120px);height:clamp(56px,17vh,120px);filter:drop-shadow(0 6px 12px rgba(0,0,0,.4))}   /* the game's own art (games/icons.js) */
+.ico .gart{width:clamp(56px,calc(17*var(--vh)),120px);height:clamp(56px,calc(17*var(--vh)),120px);filter:drop-shadow(0 6px 12px rgba(0,0,0,.4))}   /* the game's own art (games/icons.js) */
 .overlay h2{margin:0;font-size:30px}
 .overlay p{margin:0;color:var(--mute);max-width:26ch;font-size:15px;line-height:1.4}
+.overlay p:empty{display:none}
+.overlay:not(.start) .ico{order:-1}   /* the end screen: the icon on top, then the result */
+.overlay:not(.start) :is(.oby,.omus,.ohow){display:none}
+.oby,.omus{font-size:15px;line-height:1.35;color:var(--mute);max-width:100%;overflow-wrap:anywhere}
+:is(.oby,.omus) b,.oby span{display:block}   /* a bold label, what it names on the line under it */
+.oby,.omus b{color:var(--ink)}
+.omus[hidden]{display:none}
+.olic{display:block;font-size:11px;line-height:1.4}
+.olic span{display:block}
+.olic a{color:#ffd23f}
+.ohow{margin-top:10px;color:var(--mute);max-width:26ch;font-size:15px;line-height:1.4}
 .cta{margin-top:14px;padding:13px 28px;border-radius:999px;background:#ffd23f;color:#1b1500;font-weight:800;font-size:16px}
-.tip{margin-top:22px;font-size:12px;color:var(--mute)}
+.tip{margin-top:22px;max-width:34ch;line-height:1.4;font-size:12px;color:var(--mute)}
+/* the start screen stays below the home button and leaderboard chips; what doesn't fit scrolls */
+.overlay.start{padding:calc(62px + var(--sat)) 32px calc(16px + var(--sab));justify-content:safe center;overflow-y:auto;scrollbar-width:none}
+.overlay.start::-webkit-scrollbar{display:none}
+.overlay.start>*{flex:none}
+.overlay.start .ico{margin-top:40px}   /* room between the name and credits and the icon; the tip's equal margin keeps the rest in place, so it's the text that moves up */
+.overlay.start .tip{margin-bottom:40px}
+.card.chmode .overlay.start{padding-top:calc(100px + var(--sat))}   /* two chips in a challenge */
+.cta,.recplay{white-space:nowrap}
+@media (max-height:760px){
+  .overlay.start{gap:6px}
+  .overlay.start .ico .gart{width:72px;height:72px}
+  .overlay.start .ico{margin-top:24px}
+  .overlay.start .tip{margin:10px 0 14px}
+}
+@media (max-height:480px){   /* a phone on its side: the card is about 200px wide, so the text keeps left of the like / comment buttons */
+  .overlay.start{gap:4px;padding:calc(56px + var(--sat)) 66px 8px 10px}
+  .overlay.start :is(.ico,.tip){display:none}
+  .overlay.start h2{font-size:20px}
+  .overlay.start :is(.oby,.omus,.ohow,p){font-size:12px;line-height:1.3}
+  .overlay.start .olic{font-size:9px}
+  .overlay.start .cta{margin-top:4px;padding:8px 16px;font-size:14px}
+  .overlay.start .recplay{margin-top:2px;padding:6px 10px;font-size:11px;gap:5px}
+  .overlay.start .ohow{margin-top:4px}
+}
 .t-key{display:none}
 @media (hover:hover) and (pointer:fine){ .t-touch{display:none} .t-key{display:inline} }
 

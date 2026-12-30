@@ -1,17 +1,17 @@
 // A published Leaky Pipes puzzle as a feed minigame (published.js calls this for records with mode 'pipes').
 // Scored on time, lower is better; a run the water ends has no score. def.canvas: a recorded run films the canvas
 // (recorder.js).
-import { BG, imgCredits, playPipes, tidyPipes } from './engine.js';
+import { BG, playPipes, tidyPipes } from './engine.js';
 import { goodTime, lastTime } from './logic.js';
 
 export function pipesDef(recIn) {
-  const rec = tidyPipes({ ...recIn }), base = goodTime(rec), most = lastTime(rec), credits = imgCredits(rec);
+  const rec = tidyPipes({ ...recIn }), base = goodTime(rec), most = lastTime(rec);
   const board = [['Mochi', 1], ['NovaFox', 1.2], ['Zed', 1.45], ['LunaByte', 1.7], ['Ghosty', 2.1]].map(([nm, k], i) => ({ n: nm, s: +Math.min(base * k, most - 5 + i).toFixed(2) }));
   const fmt = v => v.toFixed(2) + 's';
   return {
     name: rec.name, pubId: rec.id, canvas: true, c1: BG[0], c2: BG[1],
     metrics: [{ label: 'Time', lower: true, fmt, board }], lower: true, fmt, board,
-    desc: 'The pipe is in pieces. Drag them into place to join the entrance to the exit. The water starts after ' + rec.wait + ' seconds: don\u2019t let it reach an open end.' + (credits.length ? ' Pictures: ' + credits.join('; ') + '.' : ''),
+    desc: 'Drag the pipe pieces into place to join the entrance to the exit. Don\u2019t let the water reach an open end.',
     make(ctx) {
       let run = null;
       const card = ctx.stage.closest('.card');

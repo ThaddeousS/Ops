@@ -74,7 +74,6 @@ export function tidyNoteDrop(r) {
 }
 export const laneCol = (r, k) => colourOf(LANE_COLS[r.lanes][k]);
 export const laneImg = (r, k) => r.useImgs && k < r.lanes && r['img' + k] ? r['img' + k] : null;
-export const imgCredits = r => [...new Set(Array.from({ length: r.lanes }, (_, k) => laneImg(r, k) && isWebPic(laneImg(r, k)) && r['imgBy' + k]).filter(Boolean))];
 // the lane of each pitch of a song with n lanes: its rank among the song's pitches, spread over the lanes (or, with
 // more pitches than lanes, neighbouring pitches sharing one)
 export function laneOf(song, n) {

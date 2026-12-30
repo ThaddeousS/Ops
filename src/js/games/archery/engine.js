@@ -60,7 +60,6 @@ export function tidyArchery(r) {
 }
 // kind k: 0 = the target, 1.. the objects
 export const kindImg = (r, k) => r.useImgs && k <= r.objs && r['img' + k] ? r['img' + k] : null;
-export const imgCredits = r => [...new Set(Array.from({ length: r.objs + 1 }, (_, k) => kindImg(r, k) && isWebPic(kindImg(r, k)) && r['imgBy' + k]).filter(Boolean))];
 export const aimText = r => { const im = kindImg(r, 0); return im ? (isWebPic(im) ? 'the picture' : 'the ' + picOf(im).name.toLowerCase()) : colourOf(r.good).name.toLowerCase() + ' targets'; };
 
 /* ---- SVG: icons, thumbnails */
