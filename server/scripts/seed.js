@@ -89,6 +89,7 @@ function gameBoard(r) {
   if (r.mode === 'pictured') { const base = 5 + r.pieces * 2.4; return [r.name, true, +(base * .75).toFixed(2), +(base * 1.4).toFixed(2)]; }
   if (r.mode === 'match') { const base = 1.5 + r.cols * r.rows * (r.faces - 1) * .22; return [r.name, true, +(base * .75).toFixed(2), +(base * 1.4).toFixed(2)]; }
   if (r.mode === 'pairs') { const base = 2 + r.level.length * 2; return [r.name, true, +(base * .6).toFixed(2), +(base * 1.7).toFixed(2)]; }   // seconds; as goodTime in src/js/games/pairs/logic.js (2 a pair)
+  if (r.mode === 'recall') { const n = r.level.length, base = n * 165 * (1 - n * .03); return [r.name + '|score', false, Math.round(base), Math.round(base * .35)]; }   // points; as goodScore in src/js/games/recall/logic.js
   if (r.mode === 'digdown') { const base = 2 + r.rows * .8 + r.level.filter((o) => o.kind === 'good').length * 1.2; return [r.name, true, +(base * .9).toFixed(2), +(base * 1.8).toFixed(2)]; }   // seconds; as goodTime in src/js/games/digdown/logic.js
   if (r.mode === 'stickers') { const base = r.level.length * 1000 * (.96 - r.level.length * .025); return [r.name + '|score', false, Math.round(base * 1.02), Math.round(base * .5)]; }   // points; as goodScore in src/js/games/stickers/logic.js
   if (r.mode === 'pipes') { const base = 6 + r.par * 1.6, most = r.wait + 3 * (r.par + .5) - 2; return [r.name, true, +Math.min(base * .8, most * .6).toFixed(2), +Math.min(base * 1.9, most).toFixed(2)]; }   // seconds, before the water gets away; as pipes/logic.js goodTime, lastTime
@@ -141,7 +142,7 @@ function gameBoard(r) {
 }
 // [board, lower is better, best, typical, step]: step is what scores come in (10: tens), or a function giving the closest possible score
 const fit = (v, step) => (typeof step === 'function' ? step(v) : step ? Math.round(v / step) * step : v);
-const BOARDS = SEEDED.flatMap((r) => (r.level.length && !['sling', 'parking', 'pipes', 'bricks', 'pairs', 'stickers', 'digdown'].includes(r.mode) ? levelBoards(r) : [gameBoard(r)]));
+const BOARDS = SEEDED.flatMap((r) => (r.level.length && !['sling', 'parking', 'pipes', 'bricks', 'pairs', 'stickers', 'digdown', 'recall'].includes(r.mode) ? levelBoards(r) : [gameBoard(r)]));
 const NAMES = ['NovaFox', 'Mochi', 'LunaByte', 'Zed', 'Ghosty', 'PixelPete', 'Quark', 'Turbo', 'Sprout', 'Comet',
   'Biscuit', 'Waffles', 'Jinx', 'Pebble', 'Rocket_Rae', 'Kiwi', 'Echo_Eli', 'Marble', 'Nimbus', 'Tofu_Tim'];
 // how recently each one was around: most online now or today, a few gone for days

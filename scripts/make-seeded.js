@@ -366,6 +366,17 @@ function digDowns(start) {
     return { ...r, id, by: makersR[k], updated: Date.UTC(2026, 11, 29, 20) + k * 3600e3, player: {}, music: trackFor(id) };
   });
 }
+// Brick Recall (src/js/games/recall/logic.js), added 2026-12-30 after Dig Down, the same way: two templates and a random
+// stack, easy to hard, the second with two gallery pictures.
+const RECALL = require('../src/js/games/recall/logic.js');
+function recalls(start) {
+  const makersR = lshuffle(MAKERS);
+  return [['Tiny Tower Recall', RECALL.template('tower')], ['Castle in Pieces', { ...RECALL.template('castle'), useImgs: true, img4: PICS[5], img6: PICS[7] }],
+    ['Total Brickdown', { cols: 8, rows: 7, level: RECALL.randomStack(8, 7, 11, lrnd) }]].map(([name, o], k) => {
+    const id = 'seed' + String(start + k + 1).padStart(2, '0'), r = RECALL.tidyBase({ mode: 'recall', name, useImgs: false, ...o });
+    return { ...r, id, by: makersR[k], updated: Date.UTC(2026, 11, 30, 12) + k * 3600e3, player: {}, music: trackFor(id) };
+  });
+}
 function levels(start) {
   const list = [];
   VARIANTS.forEach(v => { for (let k = 0; k < PER_KIND; k++) list.push(v === 'maze' ? maze() : platformer(v)); });
@@ -414,6 +425,7 @@ out.push(...shells(all.length + VARIANTS.length * PER_KIND + PER_KIND * 10));
 out.push(...pipes(all.length + VARIANTS.length * PER_KIND + PER_KIND * 11));
 out.push(...cupCounts(all.length + VARIANTS.length * PER_KIND + PER_KIND * 12));
 out.push(...digDowns(all.length + VARIANTS.length * PER_KIND + PER_KIND * 13));
+out.push(...recalls(all.length + VARIANTS.length * PER_KIND + PER_KIND * 14));
 fs.writeFileSync(OUT, JSON.stringify(out, null, 1) + '\n');
 console.log(out.length + ' games written to ' + path.relative(ROOT, OUT));
 out.forEach(r => console.log('  ' + r.id + '  ' + (r.mode + (r.scroll === 'auto' ? '-auto' : '')).padEnd(12) + r.name.padEnd(18) + 'by ' + r.by.padEnd(10) + r.music.padEnd(11) + (r.useImgs ? '  (pictures)' : '')));

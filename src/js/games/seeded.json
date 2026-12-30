@@ -13416,5 +13416,289 @@
   "updated": 1798581600000,
   "player": {},
   "music": "jelly_jam"
+ },
+ {
+  "mode": "recall",
+  "name": "Tiny Tower Recall",
+  "useImgs": false,
+  "cols": 5,
+  "rows": 6,
+  "level": [
+   {
+    "kind": "brick",
+    "s": "one",
+    "d": 0,
+    "c": 2,
+    "r": 0,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "s": "three",
+    "d": 0,
+    "c": 1,
+    "r": 1,
+    "col": "red"
+   },
+   {
+    "kind": "brick",
+    "s": "two",
+    "d": 1,
+    "c": 1,
+    "r": 2,
+    "col": "teal"
+   },
+   {
+    "kind": "brick",
+    "s": "square",
+    "d": 0,
+    "c": 2,
+    "r": 2,
+    "col": "blue"
+   },
+   {
+    "kind": "brick",
+    "s": "three",
+    "d": 0,
+    "c": 1,
+    "r": 4,
+    "col": "orange"
+   },
+   {
+    "kind": "brick",
+    "s": "two",
+    "d": 0,
+    "c": 0,
+    "r": 5,
+    "col": "green"
+   },
+   {
+    "kind": "brick",
+    "s": "three",
+    "d": 0,
+    "c": 2,
+    "r": 5,
+    "col": "purple"
+   }
+  ],
+  "id": "seed107",
+  "by": "Jinx",
+  "updated": 1798632000000,
+  "player": {},
+  "music": "sky_dash"
+ },
+ {
+  "mode": "recall",
+  "name": "Castle in Pieces",
+  "useImgs": true,
+  "cols": 7,
+  "rows": 5,
+  "level": [
+   {
+    "kind": "brick",
+    "s": "one",
+    "d": 0,
+    "c": 0,
+    "r": 0,
+    "col": "red"
+   },
+   {
+    "kind": "brick",
+    "s": "one",
+    "d": 0,
+    "c": 2,
+    "r": 0,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "s": "one",
+    "d": 0,
+    "c": 4,
+    "r": 0,
+    "col": "yellow"
+   },
+   {
+    "kind": "brick",
+    "s": "one",
+    "d": 0,
+    "c": 6,
+    "r": 0,
+    "col": "red"
+   },
+   {
+    "kind": "brick",
+    "s": "three",
+    "d": 0,
+    "c": 0,
+    "r": 1,
+    "col": "blue"
+   },
+   {
+    "kind": "brick",
+    "s": "two",
+    "d": 1,
+    "c": 3,
+    "r": 1,
+    "col": "pink"
+   },
+   {
+    "kind": "brick",
+    "s": "three",
+    "d": 0,
+    "c": 4,
+    "r": 1,
+    "col": "blue"
+   },
+   {
+    "kind": "brick",
+    "s": "square",
+    "d": 0,
+    "c": 0,
+    "r": 2,
+    "col": "purple"
+   },
+   {
+    "kind": "brick",
+    "s": "square",
+    "d": 0,
+    "c": 5,
+    "r": 2,
+    "col": "purple"
+   },
+   {
+    "kind": "brick",
+    "s": "arch",
+    "d": 0,
+    "c": 2,
+    "r": 3,
+    "col": "orange"
+   },
+   {
+    "kind": "brick",
+    "s": "two",
+    "d": 0,
+    "c": 0,
+    "r": 4,
+    "col": "teal"
+   },
+   {
+    "kind": "brick",
+    "s": "two",
+    "d": 0,
+    "c": 5,
+    "r": 4,
+    "col": "teal"
+   }
+  ],
+  "img4": "castle",
+  "img6": "dinos",
+  "id": "seed108",
+  "by": "Zed",
+  "updated": 1798635600000,
+  "player": {},
+  "music": "jelly_jam"
+ },
+ {
+  "mode": "recall",
+  "name": "Total Brickdown",
+  "useImgs": false,
+  "cols": 8,
+  "rows": 7,
+  "level": [
+   {
+    "kind": "brick",
+    "s": "two",
+    "d": 0,
+    "c": 0,
+    "r": 6,
+    "col": "pink"
+   },
+   {
+    "kind": "brick",
+    "s": "tee",
+    "d": 2,
+    "c": 3,
+    "r": 5,
+    "col": "red"
+   },
+   {
+    "kind": "brick",
+    "s": "ell",
+    "d": 2,
+    "c": 1,
+    "r": 4,
+    "col": "blue"
+   },
+   {
+    "kind": "brick",
+    "s": "tee",
+    "d": 2,
+    "c": 4,
+    "r": 3,
+    "col": "purple"
+   },
+   {
+    "kind": "brick",
+    "s": "ell",
+    "d": 1,
+    "c": 0,
+    "r": 3,
+    "col": "purple"
+   },
+   {
+    "kind": "brick",
+    "s": "plus",
+    "d": 0,
+    "c": 3,
+    "r": 1,
+    "col": "orange"
+   },
+   {
+    "kind": "brick",
+    "s": "three",
+    "d": 0,
+    "c": 0,
+    "r": 2,
+    "col": "orange"
+   },
+   {
+    "kind": "brick",
+    "s": "square",
+    "d": 0,
+    "c": 6,
+    "r": 2,
+    "col": "purple"
+   },
+   {
+    "kind": "brick",
+    "s": "one",
+    "d": 0,
+    "c": 7,
+    "r": 1,
+    "col": "orange"
+   },
+   {
+    "kind": "brick",
+    "s": "square",
+    "d": 0,
+    "c": 5,
+    "r": 0,
+    "col": "purple"
+   },
+   {
+    "kind": "brick",
+    "s": "one",
+    "d": 0,
+    "c": 4,
+    "r": 0,
+    "col": "teal"
+   }
+  ],
+  "id": "seed109",
+  "by": "Sprout",
+  "updated": 1798639200000,
+  "player": {},
+  "music": "sky_dash"
  }
 ]

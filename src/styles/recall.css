@@ -1,0 +1,19 @@
+/* Brick Recall creator (recall/creator.js): the board editor, the templates and the bricks to pick from. Its status line and
+   the selected brick's buttons are parking.css's, its colour dots target.css's, its sliders digdown.css's; the game's Done
+   button is Sticker Spot's (.skdone) */
+.rcview .pxprev{background:linear-gradient(#1f6f8b,#132a4e);aspect-ratio:1;max-height:calc(72*var(--vh));width:100%}
+.rcview .pxplay{background:#132a4e}
+.rcgrid{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.rccell{fill:#fff;fill-opacity:0;cursor:pointer}
+@media (hover:hover){.rccell:hover{fill-opacity:.14}}
+.rcbricks{cursor:grab}
+.rcview .rctemps{grid-template-columns:repeat(auto-fill,minmax(calc(104px*var(--pt)),1fr))}
+.rcview .rctemps .pxsbtn{padding:calc(6px*var(--pt));align-items:center;min-width:0}
+.rctic{display:block;width:100%;border-radius:10px;overflow:hidden}
+.rctic svg{display:block;width:100%;aspect-ratio:4/3}
+.rcview .rcshapes{grid-template-columns:repeat(auto-fill,minmax(calc(76px*var(--pt)),1fr))}
+.rcview .rcshapes .pxsbtn{align-items:center;min-width:0}
+.rcview .rcshic{display:block;width:calc(46px*var(--pt));height:calc(46px*var(--pt))}
+.rcview .rcshic svg{display:block;width:100%;height:100%}
+.rcview .skmix:disabled{opacity:.45;cursor:default}
+.rccols{margin-top:calc(14px*var(--pt))}

@@ -9,6 +9,8 @@ import { stickersSvg } from './games/stickers/engine.js';
 import { shellSvg } from './games/shell/engine.js';
 import { cupsSvg } from './games/cupcount/engine.js';
 import { digSvg } from './games/digdown/engine.js';
+import { recallSvg } from './games/recall/engine.js';
+import { template as brickTemplate } from './games/recall/logic.js';
 import { matchSvg } from './games/match/engine.js';
 import { stackSvg as stackThumb } from './games/stack/engine.js';
 import { targetSvg as targetThumb } from './games/target/engine.js';
@@ -73,6 +75,7 @@ const MEMORIES = [
   { id: 'shell', name: 'Shell Game', desc: 'Watch the cups shuffle, then pick the one hiding the right object.', svg: () => shellSvg({ good: 'star' }, 'pk') },
   { id: 'cupcount', name: 'Cup Count', desc: 'Watch the objects jump from cup to cup, then say how many are in each.', svg: () => cupsSvg({ tex: 'brick' }, 'pk') },
   { id: 'digdown', name: 'Dig Down', desc: 'See what\u2019s buried, then dig up the treasure from memory and stay clear of the bombs.', svg: () => digSvg({}, 'pk') },
+  { id: 'recall', name: 'Brick Recall', desc: 'Remember how the bricks are stacked, then put the scattered pieces back together.', svg: () => recallSvg(brickTemplate('castle'), 'pk') },
   { id: 'copycat', name: 'Copy Cat', desc: 'Watch the colours light up, then tap them back in the same order.',
     svg: () => copycatSvg({}, 'pk') },
   { id: 'pictured', name: 'Pictured', desc: 'Break a picture apart and put it back together.',
