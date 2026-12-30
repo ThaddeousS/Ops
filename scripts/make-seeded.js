@@ -385,7 +385,7 @@ function ghostHunts(start) {
   return [['Boo Who?', 'graveyard', 'slow', ['side', 'up', 'loop']], ['Midnight Manor', 'mansion', 'normal', ['zigzag', 'eight', 'side', 'box', 'wave']],
     ['Carnival of Boos', 'carnival', 'fast', ['curls', 'star', 'zigzag', 'spiral', 'loop', 'eight', 'heart']]].map(([name, bg, speed, pats], k) => {
     const id = 'seed' + String(start + k + 1).padStart(2, '0'), level = [];
-    pats.forEach((p, i) => level.push(GHOSTS.tidyGhost({ p, s: i % 3 === 2 ? 'small' : 'medium', ...GHOSTS.freeSpot(level, lrnd) })));
+    pats.forEach((p, i) => level.push(GHOSTS.tidyGhost({ p, r: i % 3 === 2 ? 12 : 20, ...GHOSTS.freeSpot(level, lrnd) }, true)));
     return { ...GHOSTS.tidyGhosts({ mode: 'ghosts', name, speed, bg, level }), id, by: makersG[k], updated: Date.UTC(2026, 11, 30, 16) + k * 3600e3, player: {}, music: trackFor(id) };
   });
 }

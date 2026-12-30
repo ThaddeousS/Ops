@@ -13710,25 +13710,30 @@
    {
     "kind": "ghost",
     "p": "side",
-    "s": "medium",
+    "r": 20,
+    "g": 100,
     "x": 0.621,
     "y": 0.368
    },
    {
     "kind": "ghost",
     "p": "up",
-    "s": "medium",
+    "r": 20,
+    "g": 100,
     "x": 0.168,
     "y": 0.71
    },
    {
     "kind": "ghost",
     "p": "loop",
-    "s": "small",
+    "r": 12,
+    "g": 100,
     "x": 0.808,
     "y": 0.707
    }
   ],
+  "light": 100,
+  "hold": 1,
   "id": "seed110",
   "by": "Nimbus",
   "updated": 1798646400000,
@@ -13744,39 +13749,46 @@
    {
     "kind": "ghost",
     "p": "zigzag",
-    "s": "medium",
+    "r": 20,
+    "g": 100,
     "x": 0.71,
     "y": 0.49
    },
    {
     "kind": "ghost",
     "p": "eight",
-    "s": "medium",
+    "r": 20,
+    "g": 100,
     "x": 0.29,
     "y": 0.19
    },
    {
     "kind": "ghost",
     "p": "side",
-    "s": "small",
+    "r": 12,
+    "g": 100,
     "x": 0.21,
     "y": 0.796
    },
    {
     "kind": "ghost",
     "p": "box",
-    "s": "medium",
+    "r": 20,
+    "g": 100,
     "x": 0.6,
     "y": 0.75
    },
    {
     "kind": "ghost",
     "p": "wave",
-    "s": "medium",
+    "r": 20,
+    "g": 100,
     "x": 0.624,
     "y": 0.174
    }
   ],
+  "light": 100,
+  "hold": 1,
   "id": "seed111",
   "by": "PixelPete",
   "updated": 1798650000000,
@@ -13792,53 +13804,62 @@
    {
     "kind": "ghost",
     "p": "curls",
-    "s": "medium",
+    "r": 20,
+    "g": 100,
     "x": 0.422,
     "y": 0.385
    },
    {
     "kind": "ghost",
     "p": "star",
-    "s": "medium",
+    "r": 20,
+    "g": 100,
     "x": 0.72,
     "y": 0.461
    },
    {
     "kind": "ghost",
     "p": "zigzag",
-    "s": "small",
+    "r": 12,
+    "g": 100,
     "x": 0.229,
     "y": 0.794
    },
    {
     "kind": "ghost",
     "p": "spiral",
-    "s": "medium",
+    "r": 20,
+    "g": 100,
     "x": 0.595,
     "y": 0.71
    },
    {
     "kind": "ghost",
     "p": "loop",
-    "s": "medium",
+    "r": 20,
+    "g": 100,
     "x": 0.26,
     "y": 0.26
    },
    {
     "kind": "ghost",
     "p": "eight",
-    "s": "small",
+    "r": 12,
+    "g": 100,
     "x": 0.505,
     "y": 0.152
    },
    {
     "kind": "ghost",
     "p": "heart",
-    "s": "medium",
+    "r": 20,
+    "g": 100,
     "x": 0.73,
-    "y": 0.25
+    "y": 0.236
    }
   ],
+  "light": 100,
+  "hold": 1,
   "id": "seed112",
   "by": "Marble",
   "updated": 1798653600000,

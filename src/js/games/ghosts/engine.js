@@ -1,18 +1,18 @@
 // Ghost Hunt, a memory game: ghosts patrol a spooky place, each on a path of its own (logic.js PATTERNS). The player sees
 // them for LOOK_MS (3 s), then they fade away and the lights go out, but they keep going round the same way. The player points
-// a flashlight: a ghost in its light shows, and one kept in it for HOLD_MS is caught. TIME_MS (30 s) to catch them all: RIGHT
+// a flashlight: a ghost in its light shows, and one kept in it for the maker's hold time is caught. TIME_MS (30 s) to catch them all: RIGHT
 // points each, and once all are caught a bonus for every second left. Where on its path a ghost starts, and which way round it
 // goes, is random every run.
 // The light follows the mouse, or a finger (a little above it, so the finger doesn't hide it), or the arrow keys / W A S D.
 // Backgrounds: scenery.js has this game's own (GHOST_SCENES: the other games' places at Halloween, and haunted ones).
-// Record: { id, mode: 'ghosts', speed, bg, music, updated, name, level: [{ kind: 'ghost', p, s, x, y }], player: {} }.
+// Record: { id, mode: 'ghosts', speed, light, hold, bg, music, updated, name, level: [{ kind: 'ghost', p, r, g, x, y }], player: {} }.
 import { bgSvg, scenery } from '../scenery.js';
 import { playSfx } from '../sfx.js';
 import { canvasDensity } from '../density.js';
 import { countdown, onTouch } from '../countdown.js';
 import { loadPics, showWhile } from '../art.js';
 import { GHOST_ART as ART } from './ghosts-data.js';
-import { HOLD_MS, LIGHT, LOOK_MS, RIGHT, TIME_MS, bonusAt, ghostsText, pathOf, patternOf, pointsFor, speedOf, tidyGhosts } from './logic.js';
+import { LIGHT, LOOK_MS, RIGHT, TIME_MS, bonusAt, ghostsText, pathOf, patternOf, pointsFor, speedOf, tidyGhosts } from './logic.js';
 
 export { tidyGhosts };
 export const BG = ['#2a1550', '#0d0a26'];
@@ -50,8 +50,9 @@ export function playGhosts(parent, recIn, opts = {}) {
   cv.style.cssText = 'display:block;width:100%;height:100%;touch-action:none;cursor:none';
   cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'Ghost Hunt, ' + ghostsText(n));
   parent.appendChild(cv);
+  const holdMs = rec.hold * 1000, glow = LIGHT * rec.light / 100;                   // to catch one; the light's radius (of U)
   const v = speedOf(rec.speed).v, scene = scenery(rec), dens = canvasDensity();   // device px per CSS px, lowered when frames run slow (density.js)
-  const list = rec.level.map((o, k) => { const path = pathOf(o); return { k, path, from: Math.random() * path.len, dir: Math.random() < .5 ? 1 : -1, x: 0, y: 0, face: 1, lit: 0, held: 0, got: 0, wave: Math.random() * 7 }; });
+  const list = rec.level.map((o, k) => { const path = pathOf(o); return { k, path, big: o.g / 100, from: Math.random() * path.len, dir: Math.random() < .5 ? 1 : -1, x: 0, y: 0, face: 1, lit: 0, held: 0, got: 0, wave: Math.random() * 7 }; });
   let stopped = false, raf = 0, W = 0, H = 0, dpr = 1, F = null, U = 1, phase = 'load', at = 0, last = 0, moved = 0, used = 0, caught = 0, points = 0, won = false, on = 0;
   let aim = null, light = null, finger = null; const keys = {}, fx = [];           // aim: where the light is wanted, light: where it is, CSS px
   const to = p => { phase = p; at = performance.now(); };
@@ -111,10 +112,10 @@ export function playGhosts(parent, recIn, opts = {}) {
       used += dt;
       for (const o of list) {
         if (o.got) continue;
-        const d = Math.hypot(o.x - light[0], o.y - light[1]), R = LIGHT * U; o.lit = c01((R * 1.45 - d) / (R * .5));
+        const d = Math.hypot(o.x - light[0], o.y - light[1]), R = glow * U + (o.big - 1) * .066 * U; o.lit = c01((R * 1.45 - d) / (R * .5));
         const was = o.held; o.held = d < R ? o.held + dt : Math.max(0, o.held - dt * .7);
         if (!was && o.held) playSfx('peek', .25);
-        if (o.held >= HOLD_MS) catchIt(o, now);
+        if (o.held >= holdMs) catchIt(o, now);
       }
       tell('onTick', left(), bonusAt(left()));
       if (phase === 'play' && used >= TIME_MS) { to('over'); playSfx('lose', .6); }
@@ -140,7 +141,7 @@ export function playGhosts(parent, recIn, opts = {}) {
     dg.setTransform(1, 0, 0, 1, 0, 0); dg.globalCompositeOperation = 'source-over'; dg.clearRect(0, 0, dark.width, dark.height); dg.setTransform(.25, 0, 0, .25, 0, 0);
     dg.fillStyle = `rgba(4,4,20,${.955 * k})`; dg.fillRect(0, 0, W + 4, H + 4);
     if (beam > 0) {
-      dg.globalCompositeOperation = 'destination-out'; const R = LIGHT * U, T = torch(), [lx, ly] = light, d = Math.hypot(lx - T.x, ly - T.y) || 1, nx = -(ly - T.y) / d, ny = (lx - T.x) / d, q = 8 * T.s;
+      dg.globalCompositeOperation = 'destination-out'; const R = glow * U, T = torch(), [lx, ly] = light, d = Math.hypot(lx - T.x, ly - T.y) || 1, nx = -(ly - T.y) / d, ny = (lx - T.x) / d, q = 8 * T.s;
       const f = dg.createLinearGradient(T.x, T.y, lx, ly); f.addColorStop(0, `rgba(0,0,0,${.3 * beam})`); f.addColorStop(1, `rgba(0,0,0,${.14 * beam})`);
       dg.fillStyle = f; dg.beginPath(); dg.moveTo(T.x + nx * q, T.y + ny * q); dg.lineTo(lx + nx * R, ly + ny * R); dg.lineTo(lx - nx * R, ly - ny * R); dg.lineTo(T.x - nx * q, T.y - ny * q); dg.fill();
       const c = dg.createRadialGradient(lx, ly, R * .6, lx, ly, R * 1.22); c.addColorStop(0, `rgba(0,0,0,${beam})`); c.addColorStop(.55, `rgba(0,0,0,${.85 * beam})`); c.addColorStop(1, 'rgba(0,0,0,0)');
@@ -160,30 +161,30 @@ export function playGhosts(parent, recIn, opts = {}) {
     if (!scene.draw(g, 0, 0, W, H)) { const f = g.createLinearGradient(0, 0, 0, H); f.addColorStop(0, BG[0]); f.addColorStop(1, BG[1]); g.fillStyle = f; g.fillRect(0, 0, W, H); }
     if (phase === 'load') return;
     const t = now - at, size = .165 * U, over = phase === 'over' || phase === 'done', back = c01(t / 450);
-    if (phase === 'look') list.forEach(o => ghost(o, now, o.x, o.y, size * (.7 + .3 * c01(t / IN_MS)), .95 * c01(t / IN_MS)));
-    if (phase === 'out') list.forEach(o => ghost(o, now, o.x, o.y, size, .95 * (1 - c01(t / (OUT_MS * .6)))));
-    if (phase === 'play') list.forEach(o => { if (!o.got && o.lit > 0) ghost(o, now, o.x + (o.held ? Math.sin(now / 18) * 2.5 : 0), o.y, size * (1 + .12 * Math.min(1, o.held / HOLD_MS)), .97 * o.lit); });
+    if (phase === 'look') {                                                      // the 3 s running out, behind the ghosts
+      const w = Math.min(260, W * .6), y = H - 74 * torch().s, p = c01(1 - (t - IN_MS) / LOOK_MS);
+      text('Watch where they go', W / 2, y - 18, Math.min(24, W / 16), '#fff'); g.fillStyle = 'rgba(12,8,36,.7)'; g.beginPath(); g.roundRect(W / 2 - w / 2 - 3, y - 3, w + 6, 12, 6); g.fill();
+      if (p > 0) { g.fillStyle = '#ffd23f'; g.beginPath(); g.roundRect(W / 2 - w / 2, y, w * p, 6, 3); g.fill(); }
+    }
+    if (phase === 'look') list.forEach(o => ghost(o, now, o.x, o.y, size * o.big * (.7 + .3 * c01(t / IN_MS)), .95 * c01(t / IN_MS)));
+    if (phase === 'out') list.forEach(o => ghost(o, now, o.x, o.y, size * o.big, .95 * (1 - c01(t / (OUT_MS * .6)))));
+    if (phase === 'play') list.forEach(o => { if (!o.got && o.lit > 0) ghost(o, now, o.x + (o.held ? Math.sin(now / 18) * 2.5 : 0), o.y, size * o.big * (1 + .12 * Math.min(1, o.held / holdMs)), .97 * o.lit); });
     const k = phase === 'out' ? c01((t - OUT_MS * .25) / (OUT_MS * .7)) : phase === 'play' ? 1 : over ? 1 - back : 0, beam = phase === 'play' ? c01((now - on) / 110) : over ? 1 - back : 0;
     if (k > 0) shade(k, beam);
-    if (beam > 0) { const R = LIGHT * U, c = g.createRadialGradient(light[0], light[1], 0, light[0], light[1], R * 1.15); c.addColorStop(0, `rgba(255,236,160,${.2 * beam})`); c.addColorStop(.8, `rgba(255,226,140,${.12 * beam})`); c.addColorStop(1, 'rgba(255,226,140,0)'); g.fillStyle = c; g.beginPath(); g.arc(light[0], light[1], R * 1.15, 0, 7); g.fill(); }
-    if (over && !won) list.forEach(o => { if (!o.got) ghost(o, now, o.x, o.y, size, .95 * back); });   // the ones that got away
+    if (beam > 0) { const R = glow * U, c = g.createRadialGradient(light[0], light[1], 0, light[0], light[1], R * 1.15); c.addColorStop(0, `rgba(255,236,160,${.2 * beam})`); c.addColorStop(.8, `rgba(255,226,140,${.12 * beam})`); c.addColorStop(1, 'rgba(255,226,140,0)'); g.fillStyle = c; g.beginPath(); g.arc(light[0], light[1], R * 1.15, 0, 7); g.fill(); }
+    if (over && !won) list.forEach(o => { if (!o.got) ghost(o, now, o.x, o.y, size * o.big, .95 * back); });   // the ones that got away
     if (phase === 'play') list.forEach(o => {                                    // how nearly it's caught; out of the light nothing shows where it is
-      if (o.got || !o.held || !o.lit) return; g.globalAlpha = o.lit; const p = Math.min(1, o.held / HOLD_MS); g.lineCap = 'round'; g.lineWidth = 5; g.strokeStyle = 'rgba(12,8,36,.5)'; g.beginPath(); g.arc(o.x, o.y, size * .68, 0, 7); g.stroke();
-      g.strokeStyle = '#ffd23f'; g.beginPath(); g.arc(o.x, o.y, size * .68, -Math.PI / 2, -Math.PI / 2 + p * Math.PI * 2); g.stroke(); g.globalAlpha = 1;
+      if (o.got || !o.held || !o.lit) return; g.globalAlpha = o.lit; const p = Math.min(1, o.held / holdMs); g.lineCap = 'round'; g.lineWidth = 5; g.strokeStyle = 'rgba(12,8,36,.5)'; g.beginPath(); g.arc(o.x, o.y, size * o.big * .68, 0, 7); g.stroke();
+      g.strokeStyle = '#ffd23f'; g.beginPath(); g.arc(o.x, o.y, size * o.big * .68, -Math.PI / 2, -Math.PI / 2 + p * Math.PI * 2); g.stroke(); g.globalAlpha = 1;
     });
     const T = torch();
     list.forEach(o => {                                                          // caught: down the beam and into the flashlight
       if (!o.got) return; const p = (now - o.got) / CATCH_MS; if (p >= 1) return;
-      const e = p * p, x = o.x + (T.x - o.x) * e + Math.sin(p * 14) * 12 * (1 - p), y = o.y + (T.y - 20 - o.y) * e; ghost(o, now, x, y, size * (1.12 - p), 1, p * 7 * o.dir);
-      g.fillStyle = '#ffe58a'; for (let i = 0; i < 9; i++) { const a = i * .7 + o.wave, r = size * (.35 + p * .75); g.globalAlpha = 1 - p; g.beginPath(); g.arc(o.x + Math.cos(a) * r, o.y + Math.sin(a) * r, 4 * (1 - p) + 1, 0, 7); g.fill(); } g.globalAlpha = 1;
+      const e = p * p, x = o.x + (T.x - o.x) * e + Math.sin(p * 14) * 12 * (1 - p), y = o.y + (T.y - 20 - o.y) * e; ghost(o, now, x, y, size * o.big * (1.12 - p), 1, p * 7 * o.dir);
+      g.fillStyle = '#ffe58a'; for (let i = 0; i < 9; i++) { const a = i * .7 + o.wave, r = size * o.big * (.35 + p * .75); g.globalAlpha = 1 - p; g.beginPath(); g.arc(o.x + Math.cos(a) * r, o.y + Math.sin(a) * r, 4 * (1 - p) + 1, 0, 7); g.fill(); } g.globalAlpha = 1;
     });
     if (phase !== 'ready') drawTorch(phase === 'play' && beam > 0);
     for (let i = fx.length - 1; i >= 0; i--) { const f = fx[i], p = (now - f.at) / 850; if (p >= 1) { fx.splice(i, 1); continue; } g.globalAlpha = 1 - p * p; text(f.text, f.x, f.y - 14 - p * 40, 26, '#7dff9b'); g.globalAlpha = 1; }
-    if (phase === 'look') {                                                      // the 3 s running out
-      const w = Math.min(260, W * .6), y = H - 74 * T.s, p = c01(1 - (t - IN_MS) / LOOK_MS);
-      text('Watch where they go', W / 2, y - 18, Math.min(24, W / 16), '#fff'); g.fillStyle = 'rgba(12,8,36,.7)'; g.beginPath(); g.roundRect(W / 2 - w / 2 - 3, y - 3, w + 6, 12, 6); g.fill();
-      if (p > 0) { g.fillStyle = '#ffd23f'; g.beginPath(); g.roundRect(W / 2 - w / 2, y, w * p, 6, 3); g.fill(); }
-    }
     if (phase !== 'ready') {                                                     // how many are caught, and the clock
       const secs = Math.ceil(left() / 1000), im = pics.plain; g.font = '900 19px ui-rounded, system-ui, sans-serif'; g.textBaseline = 'middle';
       chip(W / 2 - 100, 98, y => { g.drawImage(im, W / 2 - 88, y - 13, 27, 27 * im.naturalHeight / im.naturalWidth); g.fillStyle = '#fff'; g.textAlign = 'left'; g.fillText(caught + '/' + n, W / 2 - 54, y); });
@@ -195,7 +196,7 @@ export function playGhosts(parent, recIn, opts = {}) {
     }
   };
   raf = requestAnimationFrame(frame);
-  if (window.__pxTest) cv.ghState = () => { const b = cv.getBoundingClientRect(); return { phase, points, caught, total: n, left: left(), won, light: light && light.slice(), F: F && { ...F }, U, W, H, ghosts: list.map(o => ({ k: o.k, got: !!o.got, held: o.held, at: [o.x, o.y], page: [b.left + o.x, b.top + o.y] })) }; };
+  if (window.__pxTest) cv.ghState = () => { const b = cv.getBoundingClientRect(); return { phase, points, caught, total: n, left: left(), won, light: light && light.slice(), R: glow * U, holdMs, F: F && { ...F }, U, W, H, ghosts: list.map(o => ({ k: o.k, got: !!o.got, held: o.held, big: o.big, at: [o.x, o.y], page: [b.left + o.x, b.top + o.y] })) }; };
   return { stop() {
     stopped = true; cancelAnimationFrame(raf); cv.removeEventListener('pointerdown', down); removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
     removeEventListener('keydown', key); removeEventListener('keyup', key); removeEventListener('blur', blur); cv.remove();

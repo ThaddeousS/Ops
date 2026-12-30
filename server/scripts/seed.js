@@ -91,7 +91,7 @@ function gameBoard(r) {
   if (r.mode === 'pairs') { const base = 2 + r.level.length * 2; return [r.name, true, +(base * .6).toFixed(2), +(base * 1.7).toFixed(2)]; }   // seconds; as goodTime in src/js/games/pairs/logic.js (2 a pair)
   if (r.mode === 'recall') { const n = r.level.length, base = n * 165 * (1 - n * .03); return [r.name + '|score', false, Math.round(base), Math.round(base * .35)]; }   // points; as goodScore in src/js/games/recall/logic.js
   if (r.mode === 'ghosts') {   // points: 100 a ghost, and 20 for every second left once all are caught; as goodScore in src/js/games/ghosts/logic.js
-    const n = r.level.length, at = (secs) => n * 100 + Math.round(Math.max(0, 30 - secs) * 10) * 2, s = Math.min(27, 1.5 + n * (1.1 + ({ slow: .15, normal: .24, fast: .35, crazy: .5 }[r.speed] || .24) * 1.6));
+    const n = r.level.length, at = (secs) => n * 100 + Math.round(Math.max(0, 30 - secs) * 10) * 2, s = Math.min(27, 1.5 + n * (.75 + (r.hold || 1) + ({ slow: .15, normal: .24, fast: .35, crazy: .5 }[r.speed] || .24) * 1.6 + (100 - (r.light || 100)) / 100));
     const near = (v) => (v >= n * 100 ? Math.round(v / 2) * 2 : Math.max(0, Math.min(n - 1, Math.round(v / 100))) * 100);   // not all caught: whole hundreds
     return [r.name + '|score', false, at(s * .8), Math.max(100, (n - 1) * 60), near];
   }

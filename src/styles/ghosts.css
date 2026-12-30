@@ -5,6 +5,10 @@
 .ghpaths svg{display:block;width:100%;height:100%}
 .ghline{fill:none;stroke:#fff;stroke-opacity:.45;stroke-width:1.8;stroke-dasharray:5 5;stroke-linecap:round;stroke-linejoin:round}
 .ghline.on{stroke:#ffd23f;stroke-opacity:1;stroke-width:3}
+/* the Flashlight tab: the light on the picked ghost, and how nearly it's caught */
+.ghlight{pointer-events:none}
+.ghglow{fill:#ffe58a;fill-opacity:.32;stroke:#ffe58a;stroke-opacity:.9;stroke-width:1.5}
+.ghring{fill:none;stroke:#ffd23f;stroke-width:4;stroke-linecap:butt}
 .ghone{position:absolute;z-index:1;width:calc(32px*var(--pt));height:calc(32px*var(--pt));padding:0;border:2px solid rgba(255,255,255,.85);border-radius:50%;background:rgba(26,16,64,.82);color:#fff;font:inherit;font-weight:900;font-size:calc(14px*var(--pt));transform:translate(-50%,-50%);cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .ghone::before{content:'';position:absolute;inset:-7px;border-radius:50%}
 .ghone.sel{z-index:2;border-color:#ffd23f;background:#ffd23f;color:#1b1500}
@@ -16,3 +20,5 @@
 .ghface{width:calc(38px*var(--pt));height:calc(38px*var(--pt))}
 .ghface svg{display:block;width:100%;height:100%}
 .ghview .pxsect .mtgic{width:calc(58px*var(--pt));height:calc(58px*var(--pt))}   /* the patterns: large enough to tell apart */
+/* the picked ghost's sizes: two sliders, side by side where there's room */
+.ghsizes{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));column-gap:calc(24px*var(--pt))}
