@@ -2,6 +2,7 @@
 // Scored in points, higher is better (blocks knocked down, plus a bonus per shot left when all are down).
 // def.canvas: a recorded run films the canvas (recorder.js).
 import { BG, goodPoints, nearPoints, playSling, tidySling } from './engine.js';
+import { toBottom } from '../stage.js';
 
 export function slingDef(recIn) {
   const rec = tidySling({ ...recIn, level: (recIn.level || []).slice() });
@@ -21,7 +22,7 @@ export function slingDef(recIn) {
         if (card) card.classList.add('padplay');                                    // the like / comment rail is hidden during a run
         const hud = card && card.querySelector('.hud'), top = hud ? Math.max(0, hud.getBoundingClientRect().bottom - ctx.stage.getBoundingClientRect().top) : 0;
         run = playSling(ctx.stage, rec, {
-          top,
+          top, bottom: toBottom(ctx.stage),
           onStart: () => ctx.setInfo(rec.shots + (rec.shots === 1 ? ' shot' : ' shots')),
           onScore: v => { ctx.setScore(v); ctx.live(v); },
           onShot: left => ctx.setInfo(left ? left + (left === 1 ? ' shot left' : ' shots left') : 'Last shot!'),

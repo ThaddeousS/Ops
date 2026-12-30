@@ -1,7 +1,7 @@
 /* Parked In creator (parking/creator.js): the board editor, its status line and the selected piece's buttons */
 .pjview .pxprev{background:#74bf5a}
 .pjview .pxplay{background:#2b5535}
-.pjview .pxprev{aspect-ratio:1;max-height:calc(72*var(--vh));width:100%}
+.pjview{--par:1}
 .pjgrid{user-select:none;-webkit-user-select:none}
 .pjitem{cursor:grab}
 .pjcell,.pjexit{cursor:pointer}
@@ -14,7 +14,4 @@
 .pjacts{display:flex;align-items:center;gap:10px;margin:8px 0 12px}
 .pjacts b{flex:1;font-size:calc(16px*var(--pt))}
 .pjact{height:40px;padding:0 18px;border:1.5px solid rgba(255,255,255,.35);border-radius:999px;background:none;color:var(--ink);font:inherit;font-weight:800;font-size:calc(14px*var(--pt));cursor:pointer}
-.pjpieces{grid-template-columns:repeat(5,1fr)}
-.pjpieces .pxsbtn{align-items:center;min-width:0}
-.pjpieces .stkic{width:90%}
 .pjpieces .stkic svg{stroke:none}

@@ -1,5 +1,4 @@
 /* Wing It creator (wingit/creator.js): bigger pictures on the bird and texture buttons */
 .wiview .pxprev,.wiview .pxplay{background:#6ec3ff}
 .wiview .pxbar{background:#173a5c}
-.wipics .stkic{width:calc(58px*var(--pt));height:calc(58px*var(--pt))}
 .wipics .stkic svg{stroke:none;width:100%;height:100%}

@@ -1,7 +1,7 @@
 // The Brick Recall creator (view 'recall', #build-recall / #edit-<id>; a published one, #game-<id>, just plays), on the
 // puzzle page (puzzshell.js). The preview is the board editor: tap an empty square to add the picked brick, drag a brick
 // to move it, tap one to turn, recolour or remove it. Then templates to start from, the brick to add (shape, turn,
-// colour) with Use Images (games/faces.js: a picture on a brick), and the board's size. Publishing: get one brick right.
+// colour) with Use Images (games/faces.js: a picture on a brick), and the board's size. Publishing: at least LEAST bricks on the board, then get one right.
 import { svgMap } from '../../upright.js';
 import { shared } from '../../store/state.js';
 import { mk } from '../../feed.js';
@@ -9,7 +9,7 @@ import { toast } from '../../home/helpers.js';
 import { getDrafts } from '../../store/storage.js';
 import { puzzleShell, stopShell, pbtn } from '../puzzshell.js';
 import { imageFaces } from '../faces.js';
-import { BONUS, COLS, COL_IDS, MOST, RIGHT, ROWS, SHAPES, TEMPLATES, WRONG, brickAt, dropBricks, fits, placeOver, randomStack, squaresOn, template, turnsOf } from './logic.js';
+import { BONUS, COLS, COL_IDS, LEAST, MOST, RIGHT, ROWS, SHAPES, TEMPLATES, WRONG, brickAt, dropBricks, fits, placeOver, randomStack, squaresOn, template, turnsOf } from './logic.js';
 import { LOOK_MS, boardSvg, brickIcon, bricksText, colourOf, overText, playRecall, recallSvg, tidyRecall } from './engine.js';
 
 export const stopRecall = () => stopShell('rcview');
@@ -32,6 +32,7 @@ export function startRecall() {
     winTitle: n => n + ' points!', winText: () => overText(rec, got, took),
     playMsg: () => 'Put the bricks back',
     title: 'Make a Brick Recall game', sub: 'Stack bricks in a pattern. Players get ' + LOOK_MS / 1000 + ' seconds to remember it before the bricks scatter, then they put it back together. A brick in the right place is worth ' + RIGHT + ' points plus up to ' + BONUS + ' for a quick finish. One in the wrong place takes ' + WRONG + ' off.',
+    notReady: () => rec.level.length < LEAST ? 'Put at least ' + LEAST + ' bricks on the board to publish. It has ' + (rec.level.length || 'none') + '.' : '',
     askText: 'To publish, play your game and get at least one brick in the right place.',
     notPub: 'Not published. Get one brick right to publish it.', unchanged: 'Not published. Your game is unchanged.',
     namePh: 'e.g. Castle Recall', defName: 'My bricks'
@@ -50,7 +51,7 @@ export function startRecall() {
   };
   const buttons = () => {
     bar.textContent = ''; const o = rec.level[sel];
-    if (!o) { bar.appendChild(mk('small', 'pxnote', 'Tap an empty square to add the brick picked below. Drag a brick to move it, or tap one to turn, recolour or remove it.')); return; }
+    if (!o) { bar.appendChild(mk('small', 'pxnote', 'Tap an empty square to add the picked brick. Drag a brick to move it, or tap one to turn, recolour or remove it.')); return; }
     const row = mk('div', 'pjacts'), del = pbtn('pjact', 'Remove');
     row.appendChild(mk('b', null, SHAPES.find(s => s.id === o.s).name + ' brick' + (rec.useImgs ? ' ' + (sel + 1) : '')));
     if (turnsOf(o.s) > 1) { const t = pbtn('pjact', 'Turn'); t.addEventListener('click', turnIt); row.appendChild(t); }
@@ -59,8 +60,8 @@ export function startRecall() {
   };
   const shown = () => {
     const n = rec.level.length; if (sel >= n) sel = -1;
-    drawPrev(); buttons(); stat.className = 'pjstat ' + (n ? 'ok' : 'bad');
-    stat.textContent = !n ? 'Add some bricks to remember.' : bricksText(rec) + (n >= MOST ? ', as many as a board can have.' : n < 4 ? '. An easy one.' : n > 9 ? '. A hard one!' : '.');
+    drawPrev(); buttons(); stat.className = 'pjstat ' + (n >= LEAST ? 'ok' : 'bad');
+    stat.textContent = n < LEAST ? (n ? bricksText(rec) + '. ' : '') + 'Add at least ' + (LEAST - n) + (n ? ' more' : ' bricks') + ' to publish.' : bricksText(rec) + (n >= MOST ? ', as many as a board can have.' : n < 4 ? '. An easy one.' : n > 9 ? '. A hard one!' : '.');
   };
   const changed = () => { tidyRecall(rec); shown(); faces.refresh(); save(); };
   const turnIt = () => {                                                          // the next way round that has room, staying as close as it can
@@ -110,9 +111,9 @@ export function startRecall() {
   const use = f => { sel = -1; dropBricks(rec, []); Object.assign(rec, f); tidyRecall(rec); sliders.forEach(s => s()); changed(); };   // its bricks are new: no pictures on them
   const temp = (name, svg, f) => { const b = pbtn('pxsbtn'), ic = mk('span', 'rctic'); ic.innerHTML = svg; b.append(ic, mk('span', null, name)); b.addEventListener('click', () => use(f())); trow.appendChild(b); };   // from the tables
   TEMPLATES.forEach(t => temp(t.name, recallSvg(template(t.id), 'tp' + t.id), () => template(t.id)));
-  temp('Random', '<svg viewBox="0 0 60 45"><text x="30" y="34" text-anchor="middle" font-size="34" font-weight="900" fill="#ffd23f">?</text></svg>', () => ({ level: randomStack(rec.cols, rec.rows, Math.max(3, Math.min(MOST, Math.round(rec.cols * rec.rows / 5)))) }));
+  temp('Random', '<svg viewBox="0 0 60 45"><text x="30" y="34" text-anchor="middle" font-size="34" font-weight="900" fill="#ffd23f">?</text></svg>', () => ({ level: randomStack(rec.cols, rec.rows, Math.max(LEAST, Math.min(MOST, Math.round(rec.cols * rec.rows / 5)))) }));
   temp('Blank', '<svg viewBox="0 0 60 45"><rect x="13" y="6" width="34" height="33" rx="4" fill="none" stroke="#8fb3dd" stroke-width="2.5" stroke-dasharray="5 4"/></svg>', () => ({ level: [] }));
-  wrap.append(trow, mk('small', 'pxnote', 'A template replaces what\u2019s on the board. Random stacks bricks on a board of the size set below: tap it again for another.'));
+  wrap.append(trow, mk('small', 'pxnote', 'A template replaces what\u2019s on the board. Random stacks bricks on a board of the size you set: tap it again for another.'));
 
   /* ---- the brick to add */
   sec('Bricks');

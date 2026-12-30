@@ -65,19 +65,16 @@ export function startDigDown() {
     changed();
   });
   // what a tap buries
-  const pal = mk('div', 'dgpal');
+  const pal = mk('div', 'pxsizes wipics');
   const palette = () => {
     pal.textContent = '';
-    [['good', 'Treasures'], ['bad', 'Bombs']].forEach(([k, name]) => {
-      const row = mk('div', 'dgrow'); row.appendChild(mk('span', 'dglab', name));
-      ITEMS.filter(i => i.k === k).forEach(i => {
-        const b = pbtn('dgpick' + (i.id === pick ? ' sel' : '')); b.innerHTML = itemIcon(rec, i.id); b.title = i.name; b.setAttribute('aria-label', i.name); b.setAttribute('aria-pressed', String(i.id === pick));   // from the tables and the gallery
-        b.addEventListener('click', () => { pick = i.id; palette(); }); row.appendChild(b);
-      });
-      pal.appendChild(row);
+    ITEMS.forEach(i => {
+      const b = pbtn('pxsbtn' + (i.id === pick ? ' sel' : '')), ic = mk('span', 'stkic'); ic.innerHTML = itemIcon(rec, i.id); b.append(ic, mk('span', null, i.name)); b.setAttribute('aria-pressed', String(i.id === pick));   // from the tables and the gallery
+      b.addEventListener('click', () => { pick = i.id; palette(); }); pal.appendChild(b);
     });
   };
-  wrap.append(prev, stat, pal, mk('small', 'pxnote', 'Pick a thing, then tap a square to bury it there. Tap it again to take it out, or drag it to another square.'));
+  wrap.append(prev, stat, mk('small', 'pxnote', 'Pick a thing, then tap a square to bury it there. Tap it again to take it out, or drag it to another square.'));
+  sec('What to bury'); wrap.appendChild(pal);
 
   /* ---- sliders */
   const slider = (title, get, { min, max }, input, done) => {

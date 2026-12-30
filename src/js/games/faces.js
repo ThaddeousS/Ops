@@ -13,6 +13,7 @@ import { hasPremium } from '../home/looks.js';
 import { createView } from '../view.js';
 import { pbtn } from './puzzshell.js';
 import { PICTURES, isWebPic, picOf } from './pictured/engine.js';
+import { tileGrid } from './tiles.js';
 import { LOCK, searchRow, webCard } from './search.js';
 
 export function imageFaces(o) {
@@ -62,7 +63,7 @@ export function imageFaces(o) {
   const markSel = () => mgrid.querySelectorAll('.pxpbtn').forEach(b => { const on = b.dataset.id === rec['img' + cur]; b.classList.toggle('sel', on); b.setAttribute('aria-pressed', String(on)); });
   const showGallery = () => {
     const id = rec['img' + cur];
-    mgrid.className = 'mtmgrid'; mgrid.textContent = '';
+    mgrid.className = 'mtmgrid sqgrid'; mgrid.textContent = '';
     if (isWebPic(id)) mgrid.appendChild(webCard(id, 'Your web picture', rec['imgBy' + cur] || '', setImg, del));   // the one picked from a search, kept first
     PICTURES.forEach(p => {
       const b = pbtn('pxpbtn'), im = mk('img'); im.src = p.src; im.alt = ''; b.dataset.id = p.id; b.append(im, mk('span', null, p.name));
@@ -70,12 +71,12 @@ export function imageFaces(o) {
     });
     markSel();
   };
-  const srow = searchRow({ pics: mgrid, base: 'mtmgrid', showGallery, pick: setImg, after: markSel, del });
-  mb.append(mnone, mclose); mcard.append(mh); if (srow) mcard.append(srow); mcard.append(mgrid, mb); menu.appendChild(mcard);
+  const srow = searchRow({ pics: mgrid, base: 'mtmgrid sqgrid', showGallery, pick: setImg, after: markSel, del });
+  mb.append(mnone, mclose); mcard.append(mh); if (srow) mcard.append(srow); mcard.append(tileGrid(mgrid).arrows, mgrid, mb); menu.appendChild(mcard);
   const openMenu = k => {
     cur = k; mh.textContent = o.title(k);
     if (srow) srow.clear(); showGallery();
-    mnone.hidden = !rec['img' + k]; menu.hidden = false;
+    mnone.hidden = !rec['img' + k]; menu.hidden = false; mgrid.scrollLeft = 0;
     const sel = mgrid.querySelector('.sel') || mgrid.firstChild; setTimeout(() => sel.focus(), 30);
   };
   mnone.addEventListener('click', () => setImg(null));

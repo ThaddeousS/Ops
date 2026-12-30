@@ -9,8 +9,6 @@
 .skone:focus-visible{outline:3px solid #ffd23f;outline-offset:2px;border-radius:12px}
 .skmix{flex:none;display:block;height:calc(44px*var(--pt));margin-top:calc(14px*var(--pt));padding:0 22px;font-size:calc(15px*var(--pt))}
 .skview .prsyms{margin-top:calc(14px*var(--pt))}
-.skview .prslot{align-items:center;min-width:0}
-.skview .mtslots{grid-template-columns:repeat(auto-fill,minmax(calc(76px*var(--pz)),1fr))}
 .skdone{position:absolute;z-index:2;transform:translate(-50%,-50%);height:calc(56px*var(--cz));padding:0 calc(44px*var(--cz));border:0;border-radius:999px;background:#ffd23f;color:#1b1500;font:inherit;font-weight:900;font-size:calc(20px*var(--cz));cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.35)}
 .skdone[hidden]{display:none}
 .skdone:focus-visible{outline:3px solid #fff;outline-offset:3px}

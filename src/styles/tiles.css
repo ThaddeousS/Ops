@@ -1,0 +1,43 @@
+/* The grid of every creator's list of squares (games/tiles.js): 2 rows of 4 squares of one size, --sqh tall, the rest
+   further along sideways; one row (.sqone) for 4 or fewer. 3px of room round it for the picked one's ring.
+   --sqh fits the tallest square: a picture, a name (on two lines on upright screens) and a Premium badge */
+.sqgrid{--sqg:calc(8px*var(--pt));--sqh:calc(106px*var(--pt));display:grid;grid-auto-flow:column;grid-template-columns:none;grid-template-rows:repeat(2,var(--sqh));grid-auto-rows:auto;grid-auto-columns:calc((100% - 3*var(--sqg))/4);gap:var(--sqg);flex:none;margin-left:-3px;margin-right:-3px;padding:3px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scroll-padding:0 3px;scrollbar-width:none}
+@media (max-aspect-ratio:1/1){ .sqgrid{--sqh:calc(124px*var(--pt))} }
+.sqgrid::-webkit-scrollbar{display:none}
+.sqgrid.sqone{grid-template-rows:var(--sqh)}
+.sqgrid>*{min-width:0;min-height:0;scroll-snap-align:start}
+/* the arrows that scroll it: above the list, or next to the Music menus */
+.sqarrows{display:flex;align-items:center;justify-content:flex-end;gap:calc(4px*var(--pt));margin-bottom:calc(6px*var(--pt))}
+.sqarrows[hidden]{display:none}
+.sqarrow{flex:none;display:grid;place-items:center;width:calc(40px*var(--pt));height:calc(40px*var(--pt));padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;cursor:pointer}
+.sqarrow svg{width:55%;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.sqarrow:disabled{opacity:.3;cursor:default}
+.sqarrow:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
+.mumenus .sqarrows{margin:0 0 0 calc(4px*var(--pt))}
+/* what's in a square: a picture of one height, and the name under it */
+.sqgrid .pxsbtn,.sqgrid .mtslot{align-items:center;justify-content:center;gap:calc(6px*var(--pt));padding:calc(6px*var(--pt)) 2px}
+.sqgrid .pxsbtn,.sqgrid .mtslot,.sqgrid .cplbl{font-size:calc(13px*var(--pt));line-height:1.2}
+.sqgrid .pxsbtn>span:not([class]),.sqgrid .mtslot>span:not([class]),.sqgrid .cplbl{padding:0 3px;overflow-wrap:anywhere}
+.sqgrid .prsic,.sqgrid .rctic,.sqgrid.wipics .stkic,.sqgrid.fdwho .stkic,.sqgrid.pjpieces .stkic{display:block;flex:none;width:90%;max-width:none;height:calc(56px*var(--pt))}
+.sqgrid .prsic svg,.sqgrid .rctic svg,.sqgrid.wipics .stkic svg,.sqgrid.fdwho .stkic svg,.sqgrid.pjpieces .stkic svg{display:block;width:100%;height:100%;aspect-ratio:auto}
+.sqgrid .prat{line-height:1}
+.sqgrid .pxpbtn{gap:calc(4px*var(--pt));font-size:calc(13px*var(--pt));line-height:1.2;padding-bottom:calc(6px*var(--pt))}
+.sqgrid .pxpbtn img{flex:1 1 0;min-height:0;aspect-ratio:auto}
+.sqgrid .pxpbtn .pxby{margin-top:-2px}
+.sqgrid .pxprem{padding:2px 6px;font-size:calc(10px*var(--pt))}
+.sqgrid .pxsbtn .pxprem,.sqgrid .cpcard .pxprem{position:static;align-self:center}
+.pxmusic .pxprem{margin-top:auto}
+.sqgrid .cppic{flex:none;aspect-ratio:auto;height:calc(50px*var(--pt));padding:calc(6px*var(--pt))}
+.sqgrid .cppic>svg.cpsym{width:auto;height:100%}
+.sqgrid .cplbl{margin:auto 0}
+/* the small ones: a row of colours or pictures inside a card, its arrows at the end */
+.sqgrid.sqsmall{--sqh:calc(40px*var(--pt));flex:1 1 0;min-width:0;margin:0;padding:5px;scroll-padding:0 5px}
+.sqsmall .tgsw,.sqsmall .tgsw.arsw{width:100%;height:100%;border-radius:calc(10px*var(--pt))}
+.sqsmall+.sqarrows{flex-direction:column;margin:0}
+.sqsmall+.sqarrows .sqarrow{width:calc(34px*var(--pt));height:calc(34px*var(--pt))}
+/* the pop-out menus: on a short screen the whole menu scrolls */
+.mtmenu .cwcard{overflow-y:auto}
+.mtmenu .cwcard>*{flex:none}
+.mtmenu .sqarrows{margin:calc(10px*var(--pt)) 0 0}
+.sqgrid .pxpbtn:not(.web)>span{white-space:normal}   /* a gallery picture's name in full, on two lines if need be; a web picture's title can be any length */
+.pjstat+.sqgrid,.pjstat+.sqarrows{margin-top:calc(12px*var(--pt))}

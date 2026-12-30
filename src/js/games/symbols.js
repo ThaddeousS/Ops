@@ -4,12 +4,13 @@
 import { mk } from '../feed.js';
 import { createView } from '../view.js';
 import { pbtn } from './puzzshell.js';
+import { tileGrid } from './tiles.js';
 import { SYMS } from './pairs/logic.js';
 
 export function symbolMenu(o) {
   const menu = mk('div', 'cwin cdlg mtmenu prmenu'); menu.hidden = true;
   const mcard = mk('div', 'cwcard'), mh = mk('h2'), mgrid = mk('div', 'mtmgrid'), mb = mk('div', 'cwbtns'), mclose = pbtn('cwb', 'Cancel');
-  mb.appendChild(mclose); mcard.append(mh, mgrid, mb); menu.appendChild(mcard);
+  mb.appendChild(mclose); mcard.append(mh, tileGrid(mgrid).arrows, mgrid, mb); menu.appendChild(mcard);
   const close = () => { menu.hidden = true; };
   const open = k => {
     mh.textContent = o.title(k); mgrid.textContent = '';

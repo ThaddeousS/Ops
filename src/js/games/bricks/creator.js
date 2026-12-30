@@ -73,7 +73,7 @@ export function startBricks() {
   });
   const end = e => { if (paint && paint.id === e.pointerId) { paint = null; keep(null); changed(); } };
   view.addEventListener('pointerup', end); view.addEventListener('pointercancel', end);
-  wrap.append(prev, mk('small', 'pxnote', 'Tap a spot to add a brick of the colour picked below, or drag over several. Tap a brick to give it that colour, or tap it again to take it away.'));
+  wrap.append(prev, mk('small', 'pxnote', 'Tap a spot to add a brick of the picked colour, or drag over several. Tap a brick to give it that colour, or tap it again to take it away.'));
 
   // a row of choice buttons, as in the Stack creator
   const choices = (title, list, key, icon, cls = '', then = null) => {
@@ -96,7 +96,7 @@ export function startBricks() {
     b.addEventListener('click', () => { rec.level = layoutLevel(l.id, rec.brick, rec.col); keep(l.id); changed(); });
     lrow.appendChild(b);
   });
-  wrap.append(lrow, mk('small', 'pxnote', 'Ready-made walls to start from. One colour and Checks use the colour picked below.'));
+  wrap.append(lrow, mk('small', 'pxnote', 'Ready-made walls to start from. One colour and Checks use the picked brick colour.'));
 
   sec('Brick colour');
   const cw = mk('div', 'tggoods');

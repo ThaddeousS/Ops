@@ -63,7 +63,7 @@ export function playWing(parent, recIn, opts = {}) {
   cv.style.cssText = 'display:block;width:100%;height:100%;touch-action:none';
   cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'Wing It: tap to flap through the openings');
   parent.appendChild(cv);
-  let vw = 0, vh = 0, dpr = 1, k = 1, VW = 400, top = 0, bx = 120, stopped = false, raf = 0, phase = 'load', last = 0, acc = 0, overAt = 0, flapAt = -1e9;
+  let vw = 0, vh = 0, dpr = 1, k = 1, VW = 400, VB = H, top = 0, bx = 120, stopped = false, raf = 0, phase = 'load', last = 0, acc = 0, overAt = 0, flapAt = -1e9;
   let dist = 0, y = 380, vy = 0, turn = 0, cleared = 0, speed = speedOf(rec.speed).v, scroll = 0, bird = null, scene = null, hitAt = -1e9, bodies = [], lip = null;
   const pipes = [], fx = [], feathers = [], pics = [], dens = canvasDensity();      // device px per CSS px, lowered when frames run slow (density.js)
   if (!backPic) backPic = loadPic(bgSrc('mountains'));
@@ -75,7 +75,8 @@ export function playWing(parent, recIn, opts = {}) {
     const w = parent.clientWidth, h = parent.clientHeight; if (!w || !h) return;
     const d = dens.k(w, h); if (w === vw && h === vh && d === dpr) return;
     vw = w; vh = h; dpr = d; cv.width = Math.round(w * d); cv.height = Math.round(h * d);
-    k = h / H; VW = w / k; bx = Math.min(VW * .3, 250); top = Math.min(260, Math.max(0, opts.top || 0) / k);
+    k = (h - (opts.bottom || 0)) / H; VW = w / k; VB = h / k;                       // VB: the screen's bottom edge, below H by the home indicator's strip (only ground there)
+    bx = Math.min(VW * .3, 250); top = Math.min(260, Math.max(0, opts.top || 0) / k);
     paint();
   };
   // drawn once per size: the scenery with its mirror image beside it (so it repeats), and the obstacles' bodies and rim
@@ -166,8 +167,8 @@ export function playWing(parent, recIn, opts = {}) {
       g.drawImage(lip, x - PW / 2 - LIP, a - LIP_H, PW + LIP * 2, LIP_H); g.drawImage(lip, x - PW / 2 - LIP, b, PW + LIP * 2, LIP_H);
     });
     // the ground, moving with the obstacles
-    const dirt = matImg('dirt'), off = scroll % TILE; g.fillStyle = '#8b5a2b'; g.fillRect(-20, GROUND, VW + 40, H - GROUND + 2);
-    if (dirt && dirt.naturalWidth) for (let a = -off - TILE; a < VW + TILE; a += TILE) for (let b = GROUND; b < H; b += TILE) g.drawImage(dirt, a, b, TILE + .5, TILE + .5);
+    const dirt = matImg('dirt'), off = scroll % TILE; g.fillStyle = '#8b5a2b'; g.fillRect(-20, GROUND, VW + 40, VB - GROUND + 2);
+    if (dirt && dirt.naturalWidth) for (let a = -off - TILE; a < VW + TILE; a += TILE) for (let b = GROUND; b < VB; b += TILE) g.drawImage(dirt, a, b, TILE + .5, TILE + .5);
     g.fillStyle = '#5bbf6a'; g.fillRect(-20, GROUND, VW + 40, 18); g.fillStyle = '#3f9a50';
     for (let a = -off - TILE; a < VW + TILE; a += TILE / 2) { g.beginPath(); g.moveTo(a, GROUND + 17); g.lineTo(a + 16, GROUND + 27); g.lineTo(a + 32, GROUND + 17); g.fill(); }
     if (bird) {
@@ -177,7 +178,7 @@ export function playWing(parent, recIn, opts = {}) {
     g.fillStyle = '#fff'; feathers.forEach(o => { o.vy += 420 * dt; o.vx *= 1 - dt * 1.5; o.x += o.vx * dt; o.y += o.vy * dt; o.a += dt * 4; g.save(); g.globalAlpha = Math.max(0, 1 - (now - hitAt) / 1100); g.translate(o.x, o.y); g.rotate(o.a); g.beginPath(); g.ellipse(0, 0, o.s, o.s * .38, 0, 0, 7); g.fill(); g.restore(); });
     for (let i = fx.length - 1; i >= 0; i--) { const f = fx[i], p = (now - f.at) / 700; if (p >= 1) { fx.splice(i, 1); continue; } g.globalAlpha = 1 - p * p; outlined(f.text, f.x, f.y - p * 50, 32, '#ffe58a'); g.globalAlpha = 1; }
     if (phase === 'play' || phase === 'fall') outlined(String(cleared), VW / 2, top + 62, 66, '#fff');
-    if (phase === 'fall' && now - hitAt < 90) { g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(-20, 0, VW + 40, H); }
+    if (phase === 'fall' && now - hitAt < 90) { g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(-20, 0, VW + 40, VB); }
   };
   raf = requestAnimationFrame(frame);
   if (window.__pxTest) cv.wiState = () => ({ phase, y, vy, dist, speed, cleared, points: cleared * PTS, k, VW, top, bx, turn, pipes: pipes.map(p => ({ n: p.n, x: p.x, y: p.y, done: !!p.done })) });

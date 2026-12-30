@@ -1,37 +1,49 @@
 /* The puzzle and reflex creators' shared page (puzzshell.js): settings page, buttons, sliders, Music section, play layer */
-/* ---- Pictured creator (pictured/creator.js): a scrolling settings page, and a full-screen play layer over it */
-.create.pxview{background:radial-gradient(1100px 520px at 85% -8%,#2a2150 0,transparent 62%),var(--bg);overflow-y:auto}
-.create.pxview.pxplaying{overflow:hidden}
-.pxwrap{max-width:720px;margin:0 auto;padding:calc(calc(76px*var(--pt)) + var(--sat)) 18px 48px;color:var(--ink)}
-.pxwrap h1{margin:0 0 6px;font-size:calc(28px*var(--pt))}
-.pxsub{margin:0 0 calc(20px*var(--pt));color:var(--mute);font-size:calc(15px*var(--pt));line-height:1.4}
-.pxprev{position:relative;aspect-ratio:4/3;border-radius:calc(18px*var(--pt));overflow:hidden;background:linear-gradient(160deg,#1d1640,#3b1f5e);box-shadow:0 10px 30px rgba(0,0,0,.4)}
+/* ---- the page: the preview above a bottom panel with a tab per section (the panel and its tabs: panel.css), and a full-screen play layer over it */
+.create.pxview{background:radial-gradient(1100px 520px at 85% -8%,#2a2150 0,transparent 62%),var(--bg)}
+.pxwrap{position:absolute;inset:0;color:var(--ink)}
+/* the space above the panel. Upright screens: the preview as large as fits over its texts and buttons; wide ones: side by side.
+   --par is the preview's shape, width / height */
+.pxtop{position:absolute;left:0;right:0;top:calc(calc(68px*var(--cz)) + var(--sat));bottom:calc(var(--cph) + calc(12px*var(--pt)));display:flex;flex-direction:column;gap:calc(8px*var(--pt));padding:0 16px;overflow-y:auto}
+.pxfit{flex:1 0 170px;min-height:0;container-type:size;display:grid;place-items:center}
+.pxprev{width:100%;width:min(100cqw,100cqh*var(--par,4/3))}
+.pxside{flex:none;width:100%;max-width:560px;margin:0 auto}
+.pxside h1{display:none}
+.pxside>:last-child{margin-bottom:2px}
+@media (min-aspect-ratio:1001/1000){
+  .pxtop{container-type:size;flex-direction:row;align-items:center;justify-content:center;gap:24px;overflow:hidden}
+  .pxfit{container-type:normal;flex:none;width:min(60cqw,(100cqh - 8px)*var(--par,4/3))}
+  .pxprev{width:100%}
+  .pxside{flex:0 1 330px;margin:0;max-height:100%;overflow-y:auto}
+  .pxside h1{display:block;margin:0 0 8px;font-size:calc(24px*var(--pt))}
+}
+/* the tabs: they scroll sideways when they don't all fit, with arrows (tiles.js sideArrows) */
+.pxtabs{display:flex;align-items:center;justify-content:center;gap:calc(6px*var(--pt));flex:none;min-width:0}
+.pxtabs .cptabs{flex:0 1 auto;min-width:0;align-self:auto;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
+.pxtabs .cptabs::-webkit-scrollbar{display:none}
+.pxtabs .cptab{flex:none;white-space:nowrap}
+.pxtabs .cptab b{margin-left:3px;color:#ffd23f}
+.pxtabs .cptab.on b{color:inherit}
+.pxtabs .cptab:focus-visible{outline-offset:-3px}
+.pxtabs .sqarrows{flex:none;margin:0}
+.pxsect{max-width:720px;margin:0 auto;padding-top:calc(12px*var(--pt))}
+.pxsect[hidden]{display:none}
+.pxsect>:first-child{margin-top:0}
+.pxhow{border:0;pointer-events:auto;cursor:pointer;font-family:inherit}
+.pxhow svg{stroke-width:2.6}
+.pxhow:focus-visible,.pxview .cseg button:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
+.pxprev{position:relative;aspect-ratio:var(--par,4/3);border-radius:calc(18px*var(--pt));overflow:hidden;background:linear-gradient(160deg,#1d1640,#3b1f5e);box-shadow:0 10px 30px rgba(0,0,0,.4)}
 .pxpic{position:absolute;transition:all .25s ease;box-shadow:0 6px 18px rgba(0,0,0,.45)}
 .pxpic svg{display:block;width:100%;height:100%}
 .pxnote{display:block;margin-top:8px;color:var(--mute);font-size:calc(13px*var(--pt))}
-.pxh{margin:calc(26px*var(--pt)) 0 calc(12px*var(--pt));font-size:calc(15px*var(--pt));letter-spacing:.8px;text-transform:uppercase;color:var(--mute)}
-.pxh b{margin-left:6px;color:#ffd23f;font-size:calc(18px*var(--pt))}
-/* a section's heading is a button that opens and closes it (puzzshell.js foldSecs) */
-.pxwrap>.pxh{margin:0;border-top:1px solid rgba(255,255,255,.1)}
-.pxwrap>:not(.pxfold)+.pxh{margin-top:calc(18px*var(--pt))}
-.pxfoldb{display:flex;align-items:center;width:100%;min-height:calc(50px*var(--pt));padding:0;border:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;text-align:left;cursor:pointer}
-.pxfoldb:hover,.pxfoldb[aria-expanded=true]{color:var(--ink)}
-.pxfoldb:focus-visible{outline:3px solid #ffd23f;outline-offset:2px;border-radius:8px}
-.pxfoldb svg{flex:none;width:22px;height:22px;margin-left:auto;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s}
-.pxfoldb[aria-expanded=true] svg{transform:rotate(180deg)}
-.pxfold{padding-bottom:calc(20px*var(--pt))}
-.pxfold[hidden]{display:none}
-.pxpics{display:grid;grid-template-columns:repeat(auto-fill,minmax(calc(130px*var(--pz)),1fr));gap:calc(10px*var(--pt))}
 .pxpbtn,.pxsbtn{position:relative;display:flex;flex-direction:column;gap:6px;padding:0 0 8px;border:0;border-radius:calc(14px*var(--pt));overflow:hidden;background:var(--card,#171b26);color:var(--ink);font:inherit;font-weight:700;font-size:calc(14px*var(--pt));cursor:pointer;text-align:center}
 .pxpbtn img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}
 .pxpbtn.sel,.pxsbtn.sel{box-shadow:0 0 0 3px #ffd23f}
 .pxrange{width:100%;accent-color:#ffd23f;height:28px;margin:0}
 .pxrl{display:flex;justify-content:space-between;color:var(--mute);font-size:calc(12px*var(--pt))}
-.pxsizes{display:grid;grid-template-columns:repeat(3,1fr);gap:calc(10px*var(--pt))}
 .pxsbtn{padding:calc(12px*var(--pt)) 0}
 .pxsic{display:grid;place-items:center;width:calc(64px*var(--pt));aspect-ratio:4/3;margin:0 auto;border:2px dashed rgba(255,255,255,.35);border-radius:6px}
 .pxsic i{display:block;border-radius:3px;background:linear-gradient(135deg,#6ec3ff,#ffd23f)}
-.pxbtns{display:flex;flex-wrap:wrap;gap:12px;margin-top:calc(30px*var(--pt))}
 .pxgo{flex:1;min-width:150px;height:calc(54px*var(--pt));border:1.5px solid rgba(255,255,255,.35);border-radius:999px;background:none;color:#fff;font:inherit;font-weight:800;font-size:calc(17px*var(--pt));cursor:pointer}
 .pxgo.main{background:#ffd23f;border-color:#ffd23f;color:#1b1500;box-shadow:0 8px 24px rgba(255,210,63,.3)}
 .pxplay{position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;background:#1d1640}
@@ -42,16 +54,13 @@
 .pxclose{height:calc(40px*var(--cz));padding:0 calc(18px*var(--cz));border:1.5px solid rgba(255,255,255,.35);border-radius:999px;background:none;color:#fff;font:inherit;font-weight:800;font-size:calc(14px*var(--cz));cursor:pointer}
 .pxclose[hidden]{display:none}
 .pxstage{position:relative;flex:1;min-height:0}
-.pxview>.cwin,.pxplay{position:fixed}   /* the page scrolls: dialogs and the play layer stay over the screen */
+.pxview>.cwin,.pxplay{position:fixed}   /* dialogs and the play layer cover the whole screen */
 .pxprem{position:absolute;top:6px;right:6px;display:flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;background:#ffd23f;color:#1b1500;font-style:normal;font-weight:900;font-size:calc(11px*var(--pt));letter-spacing:.3px}
 .pxprem svg{width:11px;height:11px;fill:currentColor}
 .pxpbtn.lock img{filter:saturate(.35) brightness(.6)}
 .pxpbtn.lock{color:var(--mute)}
 /* puzzle creators' Music section: the previewing track's note pulses */
 .pxmusic .pxsbtn.playing .stkic{animation:pxmpulse .9s ease-in-out infinite}
-/* premium tracks: the badge under the name, not over the note */
-.pxmusic .pxsbtn{align-items:center}
-.pxmusic .pxprem{position:static}
 .pxmusic .pxsbtn.lock{color:var(--mute)}
 .pxmusic .pxsbtn.lock .stkic{opacity:.55}
 @keyframes pxmpulse{50%{transform:scale(1.18);opacity:.7}}

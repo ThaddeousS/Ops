@@ -1,15 +1,6 @@
 /* Pairs creator (pairs/creator.js): a button per pair and the symbol menu, and the card backs */
 .prview .pxprev{background:#0c2f3a}
 .prview .pxplay{background:#0c2f3a}
-.prsyms{display:grid;grid-template-columns:repeat(auto-fill,minmax(calc(100px*var(--pz)),1fr));gap:calc(10px*var(--pt))}
-.prbacks{display:grid;grid-template-columns:repeat(auto-fill,minmax(calc(150px*var(--pz)),1fr));gap:calc(10px*var(--pt))}
-.prview .prslot,.prview .prback{align-items:center;min-width:0}
-.prslot{font-size:calc(13px*var(--pt))}
-.prsic{display:block;width:60%;max-width:72px}
-.prsic svg{display:block;width:100%;height:auto}
-.prmenu .mtmgrid{grid-template-columns:repeat(auto-fill,minmax(calc(90px*var(--pt)),1fr))}
 .prat{margin-top:-4px;color:var(--mute);font-weight:600;font-size:calc(11px*var(--pt))}
-.prback .pxprem{position:static}   /* under the name, not over the card back */
 .prback.lock{color:var(--mute)}
 .prback.lock .prsic{filter:saturate(.35) brightness(.6)}
-.prview .mtslots{grid-template-columns:repeat(auto-fill,minmax(calc(76px*var(--pz)),1fr))}

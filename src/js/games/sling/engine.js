@@ -200,8 +200,9 @@ function playNow(parent, recIn, opts) {
     const d = dens.k(w, h);
     if (w !== Wc || h !== Hc || d !== dpr) { Wc = w; Hc = h; dpr = d; cv.width = Math.round(w * d); cv.height = Math.round(h * d); }
     const t = Math.max(0, opts.top || 0) + 40;                                     // room for the score bar and the shots row
-    k = Math.min(w / VIEW_W, (h - t) / H); ox = (w - VIEW_W * k) / 2 - cam * k;   // the side margins may go off screen
-    const spare = h - t - H * k; oy = t + spare - Math.min(spare, h * .08);   // spare height: sky above, a strip of ground below
+    const v = h - (opts.bottom || 0);                                              // the home indicator's strip: only ground goes there
+    k = Math.min(w / VIEW_W, (v - t) / H); ox = (w - VIEW_W * k) / 2 - cam * k;   // the side margins may go off screen
+    const spare = v - t - H * k; oy = t + spare - Math.min(spare, v * .08);   // spare height: sky above, a strip of ground below
   };
   // the pull is how far the finger moved on screen, in world units, so a moving camera doesn't change it
   const pullVec = e => { let dx = (e.clientX - start.x) / k, dy = (e.clientY - start.y) / k; const d = Math.hypot(dx, dy); if (d > MAX_PULL) { dx *= MAX_PULL / d; dy *= MAX_PULL / d; } return { x: dx, y: dy }; };

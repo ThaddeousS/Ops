@@ -1,5 +1,5 @@
 // The shared shell of the puzzle creators (Pictured, Match) and the Stack creator: a full-screen play layer with a timer, a win dialog,
-// the editor page (title, preview, settings sections, Test play / Publish), saving the draft, and publishing
+// the editor page (the preview above a bottom panel with a tab per settings section, Play / Create / Publish at the top), saving the draft, and publishing
 // (solve it once, then name it, with the level creator's name checks from pubname.js).
 // A published record (shared.curPub) only plays.
 import { shared } from '../store/state.js';
@@ -10,6 +10,7 @@ import { getPubs, saveDraft, savePub } from '../store/storage.js';
 import { hasPremium } from '../home/looks.js';
 import { addLicense } from './license.js';
 import { musicMenus } from './musicmenu.js';
+import { autoTiles, sideArrows } from './tiles.js';
 import { mayPublish } from './premium.js';
 import { LOCK } from './search.js';
 import { createView } from '../view.js';
@@ -24,18 +25,20 @@ export function stopShell(...classes) {
   stopMusic(RUN); stopMusic(PREVIEW);
   if (run) { run.stop(); run = null; }
   if (keyFn) { removeEventListener('keydown', keyFn); keyFn = null; }
-  createView.classList.remove('pxview', 'playonly', 'pxplaying', ...classes);
+  createView.classList.remove('pxview', 'playonly', 'pxplaying', 'cedit', 'cpshut', ...classes);
   createView.textContent = '';
 }
 
 // o: rec (the record being made or played), cls (an extra class on the view), play(stage, rec, cbs) -> { stop }
 // (cbs: onStart, onTick(ms), onWin(ms), onFail(msg)), winTitle, winText(ms), playMsg (shown while playing),
-// title, sub (editor heading and intro), askText (why it must be solved first), namePh (name placeholder),
+// title, sub (the How it works dialog's heading and text), askText (why it must be solved first), namePh (name placeholder),
 // defName ('My puzzle'). For a scored game (Stack): startText (the bar's text at the start, instead of 0.0s), cbs.onScore(text)
 // sets the bar, cbs.verifying (this run is the publish check), o.verifyMsg (the bar's text then), cbs.onLose(result) (a puzzle run that ended unsolved: the end dialog with loseTitle(v) / loseText(v)), winTitle may be a function of the result, and anyRun: a game that can't be beaten (Stack, Target), so
 // any finished run, won or lost, lets it be published: the end dialog gets a Publish button, and once it's been played
-// the editor's Publish goes straight to naming. Returns null for a published record (it just plays), else
-// { wrap, prev, sec(title), save(), finish() }: add the settings to wrap between the sec() headings, then call finish().
+// the editor's Publish goes straight to naming. notReady() (optional): why it can't be published yet, shown when Publish is
+// tapped, or '' (Brick Recall: too few bricks). Returns null for a published record (it just plays), else
+// { wrap, prev, sec(title), save(), finish() }: add prev, its notes and the settings to wrap, a sec() heading
+// before each group of settings, then call finish(): each heading becomes a tab of the bottom panel (a short title fits best).
 export function puzzleShell(o) {
   const rec = o.rec, pub = shared.curPub;
   createView.classList.add('pxview'); if (o.cls) createView.classList.add(o.cls);
@@ -50,6 +53,7 @@ export function puzzleShell(o) {
   const again = pbtn('cwb main', 'Play again'), back = pbtn('cwb', 'Back to editing'), endPub = pbtn('cwb', 'Publish');
   endPub.hidden = true; wb.append(again, endPub, back); wcard.append(wt, wp, wb); winDlg.appendChild(wcard); play.appendChild(winDlg);
   let verifying = false, played = false;                                       // played: a run has finished (anyRun games)
+  let stopPreview = () => {};                                                    // leaving the Music tab, or closing it, stops its preview
   const t0 = o.startText || '0.0s', title = v => typeof o.winTitle === 'function' ? o.winTitle(v) : o.winTitle;
   const endRun = () => { if (run) { run.stop(); run = null; } stopMusic(RUN); };
   const music = () => { const id = musicOf(rec); if (id !== 'none') playMusic(id, RUN); else stopMusic(); };   // the record's track while a run plays
@@ -73,7 +77,7 @@ export function puzzleShell(o) {
       }
     });
   };
-  const openPlay = () => { play.hidden = false; createView.classList.add('pxplaying'); startRun(); };
+  const openPlay = () => { play.hidden = false; createView.classList.add('pxplaying'); stopPreview(); if (document.activeElement) document.activeElement.blur(); startRun(); };
   const closePlay = () => { endRun(); play.hidden = true; winDlg.hidden = true; createView.classList.remove('pxplaying'); };
   again.addEventListener('click', startRun);
   back.addEventListener('click', () => close.click());
@@ -89,7 +93,6 @@ export function puzzleShell(o) {
 
   /* ---- the editor */
   const wrap = mk('div', 'pxwrap');
-  wrap.append(mk('h1', null, o.title), mk('p', 'pxsub', o.sub));
   const prev = mk('div', 'pxprev');
   const save = () => {
     if (!shared.curDraft.id) { shared.curDraft.id = newDraftId(); try { history.replaceState(null, '', '#edit-' + shared.curDraft.id); } catch (e) {} }
@@ -97,18 +100,37 @@ export function puzzleShell(o) {
     const { name, ...draft } = rec; saveDraft(draft);                               // the name belongs to the published copy
   };
   const sec = title => { const h = mk('h2', 'pxh', title); wrap.appendChild(h); return h; };
-  // every section collapses: each heading becomes a button, and what follows it (up to the next heading) its body.
-  // Only the first starts open; what comes before it (the title and the preview) always shows
-  const foldSecs = () => [...wrap.querySelectorAll(':scope > .pxh')].forEach((h, i) => {
-    const body = mk('div', 'pxfold'), b = pbtn('pxfoldb', '');
-    body.id = 'pxfold' + i; b.setAttribute('aria-controls', body.id);
-    while (h.nextSibling && !h.nextSibling.classList.contains('pxh')) body.appendChild(h.nextSibling);
-    b.append(...h.childNodes); b.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>');   // static trusted markup
-    h.appendChild(b); h.after(body);
-    const open = on => { body.hidden = !on; b.setAttribute('aria-expanded', String(on)); if (!on && body.querySelector('.pxmusic')) stopPreview(); };
-    b.addEventListener('click', () => open(body.hidden));
-    open(!i);
-  });
+  // the page is laid out like the level creator's Create mode (panel.js): the preview, with the texts and buttons that came before
+  // the first heading, in the space above (.pxtop), and a bottom panel with a tab per section. The heading's contents move into its
+  // tab, live values included. The first tab starts open; tapping the open one collapses the panel to its tabs
+  const tabSecs = () => {
+    const heads = [...wrap.querySelectorAll(':scope > .pxh')], top = mk('div', 'pxtop'), fit = mk('div', 'pxfit'), side = mk('div', 'pxside');
+    const panel = mk('div', 'cpanel'), row = mk('div', 'pxtabs'), bar = mk('div', 'cptabs'), body = mk('div', 'cpbody');
+    bar.setAttribute('role', 'tablist'); bar.setAttribute('aria-label', 'Settings');
+    side.appendChild(mk('h1', null, o.title));
+    while (wrap.firstChild && wrap.firstChild !== heads[0]) (wrap.firstChild === prev ? fit : side).appendChild(wrap.firstChild);
+    top.append(fit, side);
+    const all = heads.map((h, i) => {
+      const sect = mk('div', 'pxsect'), b = pbtn('cptab', '');
+      sect.id = 'pxsect' + i; b.id = 'pxtab' + i; b.setAttribute('role', 'tab'); b.setAttribute('aria-controls', sect.id);
+      sect.setAttribute('role', 'tabpanel'); sect.setAttribute('aria-labelledby', b.id);
+      while (h.nextSibling && !h.nextSibling.classList.contains('pxh')) sect.appendChild(h.nextSibling);
+      b.append(...h.childNodes); h.remove(); bar.appendChild(b); body.appendChild(sect);
+      b.addEventListener('click', () => open(i));
+      return { b, sect };
+    });
+    let cur = -1, shut = false;
+    const open = i => {
+      shut = i === cur && !shut;                                                 // the open tab: collapse
+      if (i !== cur) body.scrollTop = 0;
+      cur = i; createView.classList.toggle('cpshut', shut);
+      all.forEach((t, k) => { const on = k === i && !shut; t.sect.hidden = k !== i; t.b.classList.toggle('on', on); t.b.setAttribute('aria-selected', String(k === i)); t.b.setAttribute('aria-expanded', String(on)); });
+      if (shut || !all[i].sect.querySelector('.pxmusic')) stopPreview();
+      const a = bar.getBoundingClientRect(), r = all[i].b.getBoundingClientRect();   // a tab cut off at an edge comes into full view
+      if (r.left < a.left || r.right > a.right) bar.scrollBy({ left: (r.left + r.right - a.left - a.right) / 2, behavior: 'smooth' });
+    };
+    row.append(bar, sideArrows(bar, { beside: true }).arrows); panel.append(row, body); wrap.append(top, panel); open(0);
+  };
 
   /* ---- publishing: solve it once, then name it (same checks as the level creator: pubname.js) */
   const ask = mk('div', 'cwin cdlg'); ask.hidden = true;
@@ -154,11 +176,10 @@ export function puzzleShell(o) {
   /* ---- background music: the same tracks as the platformers (games/sfx.js); a tap previews one, a second tap stops it.
      They're in two menus, Free and Premium (musicmenu.js); the picked track's opens first.
      Premium ones are locked on the free plan (a draft that already has one keeps it) */
-  let stopPreview = () => {};                                                    // the Music section closing stops its preview
   const musicSec = () => {
     sec('Music');
     if (!rec.music) rec.music = musicOf(rec);
-    const row = mk('div', 'pxsizes pxmusic'), note = mk('small', 'pxnote');
+    const row = mk('div', 'pxmusic'), note = mk('small', 'pxnote');
     let btns = [];
     const NOTE = '<svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="2.8"/><circle cx="17.5" cy="16" r="2.8"/></svg>';
     const MUTE = '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9l5 6m0-6l-5 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
@@ -169,7 +190,7 @@ export function puzzleShell(o) {
       note.textContent = t ? t.label + ': ' + t.desc + '. ' + (previewing ? 'Playing a preview: tap it again to stop.' : 'Tap it to hear it.') + ' It plays while your game is played.' : 'No music, just the game\u2019s sounds.';
       if (t) addLicense(note, t.id);
     };
-    const fill = () => { btns = []; row.textContent = ''; menus.tracks().forEach(addTrack); mark(); };
+    const fill = () => { btns = []; row.textContent = ''; menus.tracks().forEach(addTrack); mark(); row.scrollLeft = 0; };
     const menus = musicMenus(fill);
     const addTrack = t => {
       const b = pbtn('pxsbtn'), ic = mk('span', 'stkic'); ic.innerHTML = t.id === 'none' ? MUTE : NOTE;   // static trusted markup
@@ -188,18 +209,27 @@ export function puzzleShell(o) {
       });
       btns.push([t.id, b]); row.appendChild(b);
     };
-    menus.showFor(rec.music); wrap.append(menus.el, row, note); fill();
+    menus.grid(row); menus.showFor(rec.music); wrap.append(menus.el, row, note); fill();
     stopPreview = () => { if (previewing) { previewing = null; stopMusic(PREVIEW); mark(); } };
   };
 
   const finish = () => {
     if (!o.noMusic) musicSec();                                                  // noMusic: Note Drop, whose notes are the music
-    foldSecs();
-    const btns = mk('div', 'pxbtns'), test = pbtn('pxgo', 'Test play'), pubBtn = pbtn('pxgo main', 'Publish');
-    btns.append(test, pubBtn); wrap.appendChild(btns);
+    autoTiles(wrap);                                                             // every list of squares in the same grid (tiles.js)
+    tabSecs();
+    // the bar at the top, as in the level creator: Play (a test run), Create (this page), Publish; and what kind of game it is
+    const seg = mk('div', 'cseg'), top = (cls, label, path) => { const b = pbtn(cls, ''); b.innerHTML = '<svg viewBox="0 0 24 24">' + path + '</svg><span>' + label + '</span>'; b.setAttribute('aria-label', label); return b; };   // static trusted markup
+    const test = top('', 'Play', '<path d="M7 4l13 8-13 8z"/>'), make = top('on', 'Create', '<path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z"/>'), pubBtn = top('pubbtn', 'Publish', '<path d="M12 16V4M7 9l5-5 5 5M5 20h14"/>');
+    const how = top('cmode pxhow', 'How it works', '<path d="M8.5 9a3.5 3.5 0 1 1 5.2 3.1c-1.2.7-1.7 1.3-1.7 2.6M12 18.6v.1"/>');
+    seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', 'Mode'); make.setAttribute('aria-pressed', 'true'); seg.append(test, make, pubBtn);
+    const howDlg = mk('div', 'cwin cdlg'), hcard = mk('div', 'cwcard'), hb = mk('div', 'cwbtns'), hok = pbtn('cwb main', 'Got it');
+    howDlg.hidden = true; hb.appendChild(hok); hcard.append(mk('h2', null, o.title), mk('p', null, o.sub), hb); howDlg.appendChild(hcard);
+    how.addEventListener('click', () => { howDlg.hidden = false; hok.focus(); });
+    hok.addEventListener('click', () => { howDlg.hidden = true; how.focus(); });
+    howDlg.addEventListener('click', e => { if (e.target === howDlg) hok.click(); });
     test.addEventListener('click', () => { verifying = false; openPlay(); });
-    pubBtn.addEventListener('click', () => { if (!mayPublish(rec.id, () => rec)) return; if (played) { save(); askName(); } else ask.hidden = false; });
-    createView.append(wrap, play, ask, nameDlg);
+    pubBtn.addEventListener('click', () => { const why = o.notReady && o.notReady(); if (why) { toast(why); return; } if (!mayPublish(rec.id, () => rec)) return; if (played) { save(); askName(); } else ask.hidden = false; });
+    createView.classList.add('cedit'); createView.append(seg, how, wrap, play, ask, nameDlg, howDlg);
   };
   return { wrap, prev, sec, save, finish };
 }

@@ -18,7 +18,7 @@ export function pictureGallery({ rec, wrap, what, changed }) {
   // a searched picture deleted (search.js): if it was this one's, back to the first gallery picture
   const del = { draft: () => rec.id, done: id => { if (rec.pic === id) set(PICTURES[0].id); } };
   const showGallery = () => {
-    pics.className = 'pxpics'; pics.textContent = '';
+    pics.className = 'pxpics sqgrid'; pics.textContent = '';
     if (isWebPic(rec.pic)) pics.appendChild(webCard(rec.pic, 'Your web picture', rec.picBy || '', set, del));   // the one picked from a search, kept first
     PICTURES.forEach(p => {
       const locked = p.premium && !hasPremium() && rec.pic !== p.id;
@@ -33,7 +33,7 @@ export function pictureGallery({ rec, wrap, what, changed }) {
     });
     mark();
   };
-  const row = searchRow({ pics, base: 'pxpics', showGallery, pick: set, after: mark, del });
+  const row = searchRow({ pics, base: 'pxpics sqgrid', showGallery, pick: set, after: mark, del });
   if (row) wrap.appendChild(row);
   wrap.appendChild(pics);
   showGallery();

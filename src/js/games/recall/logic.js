@@ -9,6 +9,7 @@ import { mix } from '../pairs/logic.js';
 export { mix };
 export const COLS = { min: 3, max: 10, def: 5 }, ROWS = { min: 3, max: 10, def: 5 };
 export const MOST = 14;                                                          // the most bricks on a board
+export const LEAST = 3;                                                         // the fewest a board may be published with
 export const RIGHT = 100, BONUS = 100, WRONG = 50;                               // a brick in its place, the most a quick finish adds to each of those, and what a brick in the wrong place takes off
 export const COL_IDS = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink'];   // Target's colours
 // each shape's squares, as [column, row] in its own box

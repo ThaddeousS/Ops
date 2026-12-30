@@ -2,6 +2,4 @@
 .fdview .pxprev,.fdview .pxplay{background:#5fae4b}
 .fdview .pxbar{background:#17402a}
 .fdbads{margin-top:calc(14px*var(--pt))}
-.pxsizes.stk4.fdwho{grid-template-columns:repeat(3,1fr)}
-.fdwho .stkic{width:calc(84px*var(--pt));height:calc(84px*var(--pt))}
 .fdwho .stkic svg{stroke:none}

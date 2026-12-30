@@ -15,6 +15,8 @@ import { mk } from '../feed.js';
 import { toast } from '../home/helpers.js';
 import { hasPremium } from '../home/looks.js';
 import { musicMenus } from './musicmenu.js';
+import { MUSIC_TRACKS } from './sfx.js';
+import { tileGrid } from './tiles.js';
 import { addLicense } from './license.js';
 import { BACKDROPS, bgSrc } from './platformer/backgrounds.js';
 import { ADDABLE, BALLS, COLLECTS, ENEMIES, ENEMY_SKINS, LIQUIDS, MATS, MAZE_ENEMIES, OBJECTIVES, SKINS, SKIN_MENU, SPRING_DIRS, liquidH, mazeNow, preview, sizesOf, triH } from './data.js';
@@ -31,9 +33,10 @@ export function buildPanel(addIt) {
   const maze = mazeNow();
   const el = mk('div', 'cpanel'), tabs = mk('div', 'cptabs'), body = mk('div', 'cpbody');
   el.setAttribute('aria-label', 'Add to your level'); tabs.setAttribute('role', 'tablist');
-  const crumbs = mk('div', 'cpcrumbs'), head = mk('h2', 'pxh cphead'), grid = mk('div', 'cpgrid'), foot = mk('small', 'pxnote');   // foot: the picked track's license
+  const crumbs = mk('div', 'cpcrumbs'), head = mk('h2', 'pxh cphead'), grid = mk('div', 'cpgrid'), foot = mk('small', 'pxnote');   // foot: the picked track and its license, or the picked background
   const music = musicMenus(() => { render(); body.scrollTop = 0; });               // the Music tab's Free and Premium menus
-  body.append(crumbs, head, music.el, grid, foot); el.append(tabs, body);
+  const tiles = tileGrid(grid), top = mk('div', 'cptop'); top.appendChild(head);   // every menu's cards in the creators' grid of squares (tiles.js)
+  body.append(crumbs, top, music.el, grid, foot); el.append(tabs, body);
   const api = () => shared.pscene && shared.pscene.api;
 
   // a card: picture (trusted SVG / markup from the data tables), label, optional note; more: it opens a further menu
@@ -110,15 +113,16 @@ export function buildPanel(addIt) {
   /* ---- Music and Background tabs */
   const musicMenu = () => ({
     title: 'Music', head: 'Background music \u00b7 it plays while this tab is open', cards: () => music.tracks().map(t => ({
-      pic: svgIcon(t.id === 'none' ? MUTE : NOTE), label: t.label, note: t.desc, premium: t.premium, cur: !!api() && api().music() === t.id,
-      onPick: () => { const a = api(); if (a) { a.setMusic(t.id); a.previewMusic(t.id !== 'none'); render(); if (foot.firstChild) body.scrollTop = body.scrollHeight; } } }))
+      pic: svgIcon(t.id === 'none' ? MUTE : NOTE), label: t.label, premium: t.premium, cur: !!api() && api().music() === t.id,
+      onPick: () => { const a = api(); if (a) { a.setMusic(t.id); a.previewMusic(t.id !== 'none'); render(); if (foot.querySelector('.lictext')) body.scrollTop = body.scrollHeight; } } }))
   });
   const bgMenu = () => ({
-    title: 'Background', head: 'The picture behind your level', cards: () => BACKDROPS.map(t => ({ bg: bgThumb(t.id), label: t.label, note: t.desc, cur: !!api() && api().bg() === t.id,
+    title: 'Background', head: 'The picture behind your level', cards: () => BACKDROPS.map(t => ({ bg: bgThumb(t.id), label: t.label, cur: !!api() && api().bg() === t.id,
       onPick: () => { const a = api(); if (a) { a.setBg(t.id); render(); } } }))
   });
 
   /* ---- drawing */
+  let was = null;                                                                // the menu drawn last
   let tab = 'objects', shut = false;                                             // shut: collapsed to the tabs
   function render() {
     const m = tab === 'objects' ? stack[stack.length - 1] : tab === 'music' ? musicMenu() : bgMenu();
@@ -134,9 +138,14 @@ export function buildPanel(addIt) {
         crumbs.appendChild(c);
       });
     }
-    head.textContent = m.head; music.el.hidden = tab !== 'music';
-    grid.replaceChildren(...m.cards().map(card));
-    foot.textContent = ''; if (tab === 'music' && api()) addLicense(foot, api().music());
+    head.textContent = m.head; music.el.hidden = tab !== 'music'; (tab === 'music' ? music.el : top).appendChild(tiles.arrows);
+    const menu = tab === 'objects' ? m : tab + music.id, at = menu === was ? grid.scrollLeft : 0;
+    grid.replaceChildren(...m.cards().map(card)); grid.scrollLeft = at; tiles.update(menu !== was); was = menu;   // another menu: from its start, or its picked card
+    foot.textContent = '';
+    if (tab === 'music' && api()) {
+      const id = api().music(), t = MUSIC_TRACKS.find(x => x.id === id);
+      foot.textContent = t ? t.label + ': ' + t.desc + '.' : 'No music, just the sounds.'; addLicense(foot, id);
+    } else if (tab === 'bg' && api()) { const t = BACKDROPS.find(x => x.id === api().bg()); if (t) foot.textContent = t.label + ': ' + t.desc + '.'; }
     foot.hidden = !foot.firstChild;
     tabBtns.forEach(([id, b]) => { const on = id === tab && !shut; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(id === tab)); b.setAttribute('aria-expanded', String(on)); });
   }

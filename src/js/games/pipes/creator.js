@@ -69,7 +69,8 @@ export function startPipes() {
     if (rec.level.some(o => same([o.c, o.r], cell))) { toast('That spot is blocked. Free the square first.'); return; }
     rec[end + 's'] = s; rec[end + 'i'] = i; changed();
   });
-  wrap.append(prev, stat, ends, mk('small', 'pxnote', 'Tap a spot round the edge to move the picked end. Tap a square to block it, and again to free it.'));
+  wrap.append(prev, stat, mk('small', 'pxnote', 'Tap a spot round the edge to move the picked end. Tap a square to block it, and again to free it.'));
+  sec('Entrance and exit'); wrap.appendChild(ends);
 
   const bh = sec('Blocked squares '); bh.appendChild(count);
   const brow = mk('div', 'pxsizes pi2'), clear = pbtn('pxsbtn', 'None'), rand = pbtn('pxsbtn', 'Random');

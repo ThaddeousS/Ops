@@ -28,7 +28,6 @@
   background:rgba(0,0,0,.45);color:#fff;font-size:calc(13px*var(--cz));font-weight:700;pointer-events:none}
 .cmode svg{width:calc(18px*var(--cz));height:calc(18px*var(--cz));fill:none;stroke:#fff;stroke-width:6;stroke-linecap:round;stroke-linejoin:round}
 @media (max-width:560px){ .cmode span{display:none} .cmode{padding:0 calc(12px*var(--cz))} }
-@media (max-width:560px){ .cseg button:not(.on) span{display:none} .cseg button:not(.on){padding:0 calc(11px*var(--cz))} .cseg .pubbtn{padding:0 calc(11px*var(--cz))} }
 .cseg{position:absolute;left:50%;top:calc(calc(16px*var(--cz)) + var(--sat));transform:translateX(-50%);z-index:3;display:flex;gap:calc(4px*var(--cz));padding:calc(4px*var(--cz));border-radius:calc(999px*var(--cz));
   background:rgba(0,0,0,.46);backdrop-filter:blur(calc(8px*var(--cz)));-webkit-backdrop-filter:blur(calc(8px*var(--cz)))}
 .cseg button{display:flex;align-items:center;gap:calc(7px*var(--cz));height:calc(34px*var(--cz));padding:0 calc(16px*var(--cz)) 0 calc(13px*var(--cz));border:0;border-radius:calc(999px*var(--cz));background:none;color:#fff;cursor:pointer;font-weight:800;font-size:calc(14px*var(--cz));transition:background .15s,color .15s}
@@ -66,6 +65,8 @@
 .cscore{gap:calc(14px*var(--cz))}.ci{display:inline-flex;align-items:center;gap:6px}.ci svg{width:20px;height:20px;flex:none}.info .ci svg{width:16px;height:16px}.info .ci+.ci{margin-left:12px}
 .cseg .pubbtn{color:#ffd23f;margin-left:2px;border-left:1px solid rgba(255,255,255,.22);border-radius:0 calc(999px*var(--cz)) calc(999px*var(--cz)) 0;padding-left:calc(14px*var(--cz))}
 .cseg .pubbtn svg{stroke:#ffd23f}
+/* narrow screens: the names always show, so the buttons sit closer together */
+@media (max-width:560px){ .cseg button,.cseg .pubbtn{gap:calc(5px*var(--cz));padding:0 calc(10px*var(--cz))} }
 .cscroll{position:absolute;left:50%;bottom:calc(16px*var(--cz));transform:translateX(-50%);z-index:3;display:flex;align-items:center;gap:calc(9px*var(--cz));padding:calc(6px*var(--cz)) calc(8px*var(--cz));border-radius:calc(999px*var(--cz));background:rgba(0,0,0,.55);color:#fff;font-size:calc(12px*var(--cz));font-weight:700;white-space:nowrap}
 .cscroll[hidden]{display:none}
 .csb{width:calc(34px*var(--cz));height:calc(34px*var(--cz));border-radius:50%;border:0;background:rgba(255,255,255,.16);color:#fff;font-size:calc(13px*var(--cz));cursor:pointer}

@@ -57,9 +57,10 @@ export function searchRow(o) {
   const tag = mk('em', 'pxprem'); tag.innerHTML = (prem ? '' : LOCK) + 'Premium';   // static trusted markup
   row.append(q, go, tag);
   let seq = 0;
+  const box = mk('div', 'pxmorebox'), more = el => { box.replaceChildren(...(el ? [el] : [])); if (el && !box.isConnected) pics.after(box); };   // Load more, under the pictures
   const upsell = () => toast('Searching the web for pictures is a Premium feature.');
   if (!prem) { row.classList.add('lock'); q.readOnly = true; q.addEventListener('focus', () => q.blur()); }
-  q.addEventListener('input', () => { if (!q.value.trim()) { seq++; o.showGallery(); } });   // blank: the gallery again (a search still running is ignored)
+  q.addEventListener('input', () => { if (!q.value.trim()) { seq++; more(); o.showGallery(); pics.scrollLeft = 0; } });   // blank: the gallery again (a search still running is ignored)
   const problem = err => err.status === 400 || err.status === 429 || err.status === 403 ? err.message : 'The picture search didn\u2019t work. Try again in a minute.';
   const credit = p => [p.credit, p.license].filter(Boolean).join(', ').replace(/[<>&"'`]/g, '').slice(0, 40);
   // up to 3 pictures as cards, once they have loaded; shown gets their ids; next: where Load more goes on (null: no more)
@@ -82,9 +83,10 @@ export function searchRow(o) {
       if (!r) return;
       next = r.next;
       if (r.cards.length) {
-        if (pics.classList.contains('pxmsgs')) { pics.className = base; pics.replaceChildren(b); }   // there were none so far
-        b.before(...r.cards); if (o.after) o.after();
-        const first = r.cards[0]; (first.matches('button') ? first : first.querySelector('button')).focus();   // scrolls to the new ones
+        if (pics.classList.contains('pxmsgs')) { pics.className = base; pics.textContent = ''; }   // there were none so far
+        pics.append(...r.cards); if (o.after) o.after();
+        const first = r.cards[0]; (first.matches('button') ? first : first.querySelector('button')).focus({ preventScroll: true });
+        r.cards[0].scrollIntoView({ inline: 'start', block: 'nearest' });          // the grid scrolls sideways to the new ones
       } else if (next != null) toast('None of those passed the safety check. Load more to look further.');
       if (next == null) b.replaceWith(mk('p', 'pxend', 'That\u2019s every picture for \u201c' + text + '\u201d.'));
     });
@@ -93,8 +95,8 @@ export function searchRow(o) {
   row.addEventListener('submit', async e => {
     e.preventDefault();
     if (!prem) return upsell();
-    const text = q.value.trim(); if (!text) { o.showGallery(); return; }
-    const my = ++seq;
+    const text = q.value.trim(); if (!text) { more(); o.showGallery(); return; }
+    const my = ++seq; more();
     pics.className = base + ' pxloading'; pics.textContent = '';
     pics.append(mk('i', 'pxspin'), mk('p', null, 'Finding pictures and checking they\u2019re safe\u2026'));
     pics.setAttribute('aria-busy', 'true');
@@ -106,10 +108,10 @@ export function searchRow(o) {
     pics.removeAttribute('aria-busy');
     if (r.cards.length) { pics.className = base; pics.textContent = ''; pics.append(...r.cards); if (o.after) o.after(); }
     else message('No pictures for \u201c' + text + '\u201d passed the safety check. Try other words.');
-    if (r.next != null) pics.appendChild(moreButton(text, r.next, shown, my));
+    if (r.next != null) more(moreButton(text, r.next, shown, my));
   });
   if (!prem) row.addEventListener('click', upsell);
   // clear(): an empty box (e.g. when a menu opens again)
-  row.clear = () => { seq++; q.value = ''; pics.removeAttribute('aria-busy'); };
+  row.clear = () => { seq++; more(); q.value = ''; pics.removeAttribute('aria-busy'); };
   return row;
 }

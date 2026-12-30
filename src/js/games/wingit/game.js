@@ -2,6 +2,7 @@
 // Scored in points, higher is better. def.canvas: a recorded run films the canvas (recorder.js).
 import { PTS, goodScore } from './logic.js';
 import { BG, overText, playWing, tidyWing } from './engine.js';
+import { toBottom } from '../stage.js';
 
 export function wingDef(recIn) {
   const rec = tidyWing({ ...recIn }), base = goodScore(rec);
@@ -20,7 +21,7 @@ export function wingDef(recIn) {
         if (card) card.classList.add('padplay');                                    // the like / comment rail is hidden during a run
         const hud = card && card.querySelector('.hud'), top = hud ? Math.max(0, hud.getBoundingClientRect().bottom - ctx.stage.getBoundingClientRect().top) : 0;
         run = playWing(ctx.stage, rec, {
-          top,
+          top, bottom: toBottom(ctx.stage),
           onScore: n => { ctx.setScore(n); ctx.live(n); },
           onOver: (n, cleared) => { stop(); ctx.finish({ score: n, title: fmt(n), detail: overText(cleared) }); }
         });

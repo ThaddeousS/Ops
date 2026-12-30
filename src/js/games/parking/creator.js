@@ -51,7 +51,7 @@ export function startParking() {
   };
   const buttons = () => {
     bar.textContent = ''; const o = rec.level[sel];
-    if (!o) { bar.appendChild(mk('small', 'pxnote', 'Tap an empty square to add the piece picked below. Drag a piece or the red car to move it, tap a piece to turn, paint or remove it, and tap an arrow round the edge to move the exit.')); return; }
+    if (!o) { bar.appendChild(mk('small', 'pxnote', 'Tap an empty square to add the picked piece. Drag a piece or the red car to move it, tap a piece to turn, paint or remove it, and tap an arrow round the edge to move the exit.')); return; }
     const row = mk('div', 'pjacts'), del = pbtn('pjact', 'Remove');
     row.appendChild(mk('b', null, o.kind === 'wall' ? 'Planter' : vehicleOf(o.t).name));
     if (o.kind === 'car') { const t = pbtn('pjact', 'Turn'); t.addEventListener('click', () => turnIt(o)); row.appendChild(t); }
@@ -137,7 +137,7 @@ export function startParking() {
     rand.disabled = true; rand.textContent = 'Parking\u2026';
     setTimeout(() => { const l = randomLayout(rec.cols, rec.rows, Math.random, { tries: 80, ms: 450, maxStates: 1500 }); rand.disabled = false; rand.textContent = 'Random'; if (l && view.isConnected) use(l); }, 30);
   });
-  lrow.append(blank, rand); wrap.append(lrow, mk('small', 'pxnote', 'Random fills a board of the size set below, and can always be solved. Tap it again for another.'));
+  lrow.append(blank, rand); wrap.append(lrow, mk('small', 'pxnote', 'Random fills a board of the size you set, and can always be solved. Tap it again for another.'));
 
   /* ---- size: shrinking drops what no longer fits; until the slider is let go, growing back brings it back */
   const sliders = [];

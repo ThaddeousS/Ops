@@ -48,7 +48,7 @@ export function startSling() {
     else rec.level.splice(i, 1);                                                  // the same material: take it away
     changed();
   });
-  wrap.append(prev, mk('small', 'pxnote', 'Tap a square to add a block of the material picked below; tap a block to give it that material, or tap it again to take it away. Blocks with nothing under them drop when play starts.'));
+  wrap.append(prev, mk('small', 'pxnote', 'Tap a square to add a block of the picked material; tap a block to give it that material, or tap it again to take it away. Blocks with nothing under them drop when play starts.'));
   const changed = () => { tidySling(rec); count.textContent = String(blockCount(rec)); drawPrev(); save(); };
 
   // a row of choice buttons, as in the Stack creator
