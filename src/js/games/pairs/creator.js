@@ -93,5 +93,5 @@ export function startPairs() {
   mark(); wrap.append(bg, mk('small', 'pxnote', 'What players see while the cards lie face down.'));
 
   count(); slots(); drawPrev();
-  sh.finish();
+  sh.finish(drawPrev);
 }

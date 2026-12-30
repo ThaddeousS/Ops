@@ -6,6 +6,7 @@
 // Use Images (Premium, games/faces.js): img0 is the right target's picture, img1..img5 the wrong ones', with
 // imgBy<k> (a web picture's credit); a target with a picture shows it in a circle, ringed in its colour.
 // Record: { id, mode: 'target', speed, size, good, bad, bad0..bad4, useImgs, img0..img5, imgBy0..5, updated, name, level: [], player: {} }.
+import { CHIP, bgSvg, scenery } from '../scenery.js';
 import { PICTURES, isWebPic, picImg, picOf } from '../pictured/engine.js';
 import { playSfx } from '../sfx.js';
 import { rampAt } from '../ramp.js';
@@ -86,7 +87,7 @@ export function targetSvg(recIn, uid = '') {
   });
   const rr = 40 * Math.min(1.25, Math.max(.75, f));
   t += `<g stroke="#fff" stroke-width="3.5" stroke-linecap="round" opacity=".9"><path d="M120 ${92 - rr - 12}v14M120 ${92 + rr - 2}v14M${120 - rr - 12} 92h14M${120 + rr - 2} 92h14"/></g>`;
-  return `<svg viewBox="0 0 240 180" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs>${defs}</defs><rect width="240" height="180" fill="url(#${id}g)"/>${t}</svg>`;
+  return `<svg viewBox="0 0 240 180" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs>${defs}</defs><rect width="240" height="180" fill="url(#${id}g)"/>${bgSvg(r, 0, 0, 240, 180)}${t}</svg>`;
 }
 
 // playTarget(parent, rec, opts) -> { stop }. opts: top (keep clear of a score bar), onStart(), onScore(hits),
@@ -110,7 +111,8 @@ export function playTarget(parent, recIn, opts = {}) {
   const top = () => Math.max(0, opts.top || 0) + 12, chipH = () => Math.max(34, Math.min(46, H * .06));
   const area = () => { const y0 = top() + chipH() + 34, pad = Math.max(8, Math.min(W, H) * .03); return { x0: pad, y0, x1: W - pad, y1: H - pad }; };
   const radius = () => { const a = area(); return Math.max(20, Math.min(90, Math.min(a.x1 - a.x0, a.y1 - a.y0) * sz.f)); };
-  Promise.all(Array.from({ length: kinds }, (_, k) => { const id = kindImg(rec, k); return id ? picImg(id).then(im => { pics[k] = im; }, () => {}) : null; }))
+  const scene = scenery(rec);                                                     // the background picture, if one is set (scenery.js)
+  Promise.all([scene.ready, ...Array.from({ length: kinds }, (_, k) => { const id = kindImg(rec, k); return id ? picImg(id).then(im => { pics[k] = im; }, () => {}) : null; })])
     .then(() => { if (!stopped) { phase = 'intro'; t0 = performance.now(); count = countdown(parent, 'Tap only ' + aimText(rec), onTouch('Tap', 'Click') + ' them before they shrink away', () => stopped); } });
 
   const spawn = now => {
@@ -174,13 +176,13 @@ export function playTarget(parent, recIn, opts = {}) {
   };
   const draw = now => {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const bg = g.createLinearGradient(0, 0, W * .6, H); bg.addColorStop(0, BG[0]); bg.addColorStop(1, BG[1]); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    const bg = g.createLinearGradient(0, 0, W * .6, H); bg.addColorStop(0, BG[0]); bg.addColorStop(1, BG[1]); g.fillStyle = bg; g.fillRect(0, 0, W, H); scene.draw(g, 0, 0, W, H);
     if (flash && now - flash < 260) { g.fillStyle = `rgba(239,68,68,${.28 * (1 - (now - flash) / 260)})`; g.fillRect(0, 0, W, H); }
     // the hint chip: "Tap only [target] red targets"
     const ch = chipH(), ty = top(), fs = Math.round(ch * .42), sw = ch * .72;
     g.font = '800 ' + fs + 'px system-ui, sans-serif'; g.textBaseline = 'middle';
     const t1 = 'Tap only', t2 = aimText(rec), w1 = g.measureText(t1).width, w2 = g.measureText(t2).width, cw = w1 + w2 + sw + ch * 1.1, cx = (W - cw) / 2;
-    rr(cx, ty, cw, ch, ch / 2); g.fillStyle = 'rgba(255,255,255,.12)'; g.fill();
+    rr(cx, ty, cw, ch, ch / 2); g.fillStyle = scene.id ? CHIP : 'rgba(255,255,255,.12)'; g.fill();
     const pulse = phase === 'intro' ? .5 + .5 * Math.sin((now - t0) / 140) : 0;
     g.fillStyle = '#fff'; g.fillText(t1, cx + ch * .4, ty + ch / 2);
     g.save(); g.translate(cx + ch * .4 + w1 + ch * .2 + sw / 2, ty + ch / 2); g.scale(1 + pulse * .15, 1 + pulse * .15); drawKind(0, 0, 0, sw / 2); g.restore();
@@ -189,7 +191,7 @@ export function playTarget(parent, recIn, opts = {}) {
     const ms = 11, gap = 30, sx = W / 2 - gap * (STRIKES - 1) / 2, sy = ty + ch + 18;
     for (let i = 0; i < STRIKES; i++) {
       const on = i < strikes, x = sx + i * gap;
-      g.lineWidth = 4; g.lineCap = 'round'; g.strokeStyle = on ? '#ef4444' : 'rgba(255,255,255,.22)';
+      g.lineWidth = 4; g.lineCap = 'round'; g.strokeStyle = on ? '#ef4444' : scene.id ? 'rgba(10,14,36,.45)' : 'rgba(255,255,255,.22)';
       g.beginPath(); g.moveTo(x - ms / 1.6, sy - ms / 1.6); g.lineTo(x + ms / 1.6, sy + ms / 1.6); g.moveTo(x + ms / 1.6, sy - ms / 1.6); g.lineTo(x - ms / 1.6, sy + ms / 1.6); g.stroke();
     }
     if (phase === 'load') {

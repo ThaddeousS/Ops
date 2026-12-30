@@ -2,6 +2,7 @@
 // from the player's red car to the exit and it drives out by itself, round corners too. Scored on time (until the way
 // is clear; the drive doesn't count). The rules, the record and the solver are in logic.js; the art is parking-data.js
 // (npm run parking): white vehicles tinted here, on a canvas by multiplying, in thumbnails with an SVG filter.
+import { bgAround, scenery } from '../scenery.js';
 import { playSfx } from '../sfx.js';
 import { canvasDensity } from '../density.js';
 import { countdown } from '../countdown.js';
@@ -32,7 +33,7 @@ export function parkingSvg(recIn, uid = '', edit = false, sel = -1) {
   const [ec, er] = exitCell(r), ed = SIDES.indexOf(r.exs), [dx, dy] = DIRS4[ed], ex = (ec + .5) * S, ey = (er + .5) * S;
   const cars = r.level.filter(o => o.kind === 'car'), types = [...new Set(cars.map(o => o.t))], cols = [...new Set(cars.map(o => o.col))];
   const f = n => +n.toFixed(2), img = (a, w, l, extra = '') => `<image href="${a}" x="${f(-w / 2)}" y="${f(-l / 2)}" width="${f(w)}" height="${f(l)}" preserveAspectRatio="none"${extra}/>`;
-  let g = `<rect x="${-W * 3}" y="${-H * 3}" width="${W * 7}" height="${H * 7}" fill="${GRASS}"/><rect x="-5" y="-5" width="${W + 10}" height="${H + 10}" rx="9" fill="${KERB}"/><rect width="${W}" height="${H}" rx="5" fill="${ROAD}"/>`;
+  let g = `<rect x="${-W * 3}" y="${-H * 3}" width="${W * 7}" height="${H * 7}" fill="${GRASS}"/>${bgAround(r, -m, -m, W + 2 * m, H + 2 * m)}<rect x="-5" y="-5" width="${W + 10}" height="${H + 10}" rx="9" fill="${KERB}"/><rect width="${W}" height="${H}" rx="5" fill="${ROAD}"/>`;
   for (let y = 0; y < r.rows; y++) for (let x = 0; x < r.cols; x++) if ((x + y) % 2) g += `<rect x="${x * S}" y="${y * S}" width="${S}" height="${S}" fill="${ROAD2}"/>`;
   const far = S * 30, rw = S * .92;
   g += `<rect x="${f(dx ? (dx > 0 ? W - 1 : -far) : ex - rw / 2)}" y="${f(dy ? (dy > 0 ? H - 1 : -far) : ey - rw / 2)}" width="${f(dx ? far + 1 : rw)}" height="${f(dy ? far + 1 : rw)}" fill="${ROAD}"/>`;   // the road out
@@ -100,9 +101,10 @@ export function playParking(parent, recIn, opts = {}) {
   const cars = rec.level.filter(o => o.kind === 'car').map(o => ({ o, x: o.c, y: o.r, ease: null })), walls = rec.level.filter(o => o.kind === 'wall');   // x, y: where it's drawn, in squares
   const dens = canvasDensity();
   let stopped = false, raf = 0, W = 0, H = 0, d = 1, L = null, ready = false, playAt = 0, clearAt = 0, moves = 0, lastTick = -1, drag = null, drive = null, won = false, driveOff = false, hero = { x: rec.sc + .5, y: rec.sr + .5, a: face0 };
-  showWhile(parent, loadArt()).then(() => {
+  const scene = scenery(rec);
+  showWhile(parent, Promise.all([loadArt(), scene.ready])).then(() => {
     if (stopped) return;
-    ready = true;
+    ready = true; if (L && scene.id) drawGround();                                 // again, now with the background picture
     if (findPath(rec, gridOf(rec))) { if (opts.onFail) opts.onFail('The way out is already clear. Park some cars in it first.'); return; }
     countdown(parent, 'Get the red car to the exit', 'Drag the parked cars out of its way', () => stopped, () => { playAt = performance.now(); playSfx('car_horn', .4); if (opts.onStart) opts.onStart(); });
   });
@@ -122,6 +124,7 @@ export function playParking(parent, recIn, opts = {}) {
     const x = bg.getContext('2d'), { s } = L; x.setTransform(d, 0, 0, d, 0, 0);
     x.fillStyle = GRASS; x.fillRect(0, 0, W, H);
     x.fillStyle = GRASS2; for (let i = -1; i * s * 2 < W + H; i++) { x.beginPath(); const a = i * s * 2; x.moveTo(a, 0); x.lineTo(a + s, 0); x.lineTo(a + s - H, H); x.lineTo(a - H, H); x.fill(); }   // mown stripes
+    scene.draw(x, 0, 0, W, H);
     x.translate(L.x, L.y);
     const [dx, dy] = DIRS4[side], far = W + H, mx = (ec + .5) * s, my = (er + .5) * s, half = s * .46;
     const road = (h, c) => { x.fillStyle = c; x.fillRect(dx ? (dx > 0 ? C * s - 1 : -far) : mx - h, dy ? (dy > 0 ? R * s - 1 : -far) : my - h, dx ? far + 1 : h * 2, dy ? far + 1 : h * 2); };

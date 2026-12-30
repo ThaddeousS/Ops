@@ -7,6 +7,7 @@
 // Use Images (Premium in the creator, games/faces.js): img<k> is a picture over brick k in place of its colour, which
 // stays as its rim; imgBy<k> a web picture's credit.
 // Record: { id, mode: 'recall', cols, rows, useImgs, img0..img13, imgBy0..13, music, updated, name, level: [{ kind: 'brick', s, d, c, r, col }], player: {} }.
+import { bgSvg, scenery } from '../scenery.js';
 import { PICTURES, isWebPic, picImg, picOf } from '../pictured/engine.js';
 import { playSfx } from '../sfx.js';
 import { canvasDensity } from '../density.js';
@@ -65,7 +66,7 @@ const plate = r => `<rect x="-8" y="-8" width="${r.cols * U + 16}" height="${r.r
 const placedAll = (r, id) => r.level.map((o, k) => `<g transform="translate(${o.c * U} ${o.r * U})">${brickArt(o, U, id + k, brickImg(r, k))}</g>`).join('');
 export function recallSvg(recIn, uid = '') {                                     // the board with its bricks, 4 : 3
   const r = tidyRecall({ ...recIn }), id = 'rc' + String(uid + (r.id || '')).replace(/[^\w-]/g, ''), w = r.cols * U + 40, h = r.rows * U + 40, W = Math.max(w, h * 4 / 3), H = Math.max(h, w * 3 / 4);
-  return `<svg viewBox="${(r.cols * U - W) / 2} ${(r.rows * U - H) / 2} ${W} ${H}" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="${id}g" x2="0" y2="1"><stop stop-color="${BG[0]}"/><stop offset="1" stop-color="${BG[1]}"/></linearGradient></defs><rect x="${(r.cols * U - W) / 2}" y="${(r.rows * U - H) / 2}" width="${W}" height="${H}" fill="url(#${id}g)"/>${plate(r)}${placedAll(r, id)}</svg>`;
+  return `<svg viewBox="${(r.cols * U - W) / 2} ${(r.rows * U - H) / 2} ${W} ${H}" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="${id}g" x2="0" y2="1"><stop stop-color="${BG[0]}"/><stop offset="1" stop-color="${BG[1]}"/></linearGradient></defs><rect x="${(r.cols * U - W) / 2}" y="${(r.rows * U - H) / 2}" width="${W}" height="${H}" fill="url(#${id}g)"/>${bgSvg(r, (r.cols * U - W) / 2, (r.rows * U - H) / 2, W, H)}${plate(r)}${placedAll(r, id)}</svg>`;
 }
 // the creator's board: a square to tap everywhere, the picked brick outlined, and with Use Images each brick's number
 export function boardSvg(r, sel) {
@@ -103,7 +104,8 @@ export function playRecall(parent, recIn, opts = {}) {
   scatter.forEach(i => { const side = sum.top <= sum.low ? 'top' : 'low'; i.side = side; sum[side] += i.box[0] * i.box[1] + 1; });
   let stopped = false, raf = 0, W = 0, H = 0, dpr = 1, L = null, back = null, sprites = null, order = [...items], phase = 'load', at = 0, last = 0, dirty = true, drag = null, t0 = 0, ms = 0, ok = null, counted = 0, right = 0, points = 0, bonus = 0;
   const to = p => { phase = p; at = performance.now(); dirty = true; };
-  showWhile(parent, Promise.all(items.map(i => { const id = brickImg(rec, i.k); return id ? picImg(id).then(im => { pics[i.k] = im; }, () => {}) : null; }))).then(() => {
+  const scene = scenery(rec);
+  showWhile(parent, Promise.all([scene.ready, ...items.map(i => { const id = brickImg(rec, i.k); return id ? picImg(id).then(im => { pics[i.k] = im; }, () => {}) : null; })])).then(() => {
     if (stopped) return;
     to('ready');
     countdown(parent, 'Remember where the bricks are', 'You get ' + LOOK_MS / 1000 + ' seconds. Then drag them back into place.', () => stopped, () => { to('look'); playSfx('drop', .5); tell('onLook'); });
@@ -181,7 +183,7 @@ export function playRecall(parent, recIn, opts = {}) {
   };
   const draw = now => {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const f = g.createLinearGradient(0, 0, 0, H); f.addColorStop(0, BG[0]); f.addColorStop(1, BG[1]); g.fillStyle = f; g.fillRect(0, 0, W, H);
+    const f = g.createLinearGradient(0, 0, 0, H); f.addColorStop(0, BG[0]); f.addColorStop(1, BG[1]); g.fillStyle = f; g.fillRect(0, 0, W, H); scene.draw(g, 0, 0, W, H);
     if (phase === 'load') return;
     if (!sprites) build();
     const t = now - at;

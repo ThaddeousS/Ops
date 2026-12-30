@@ -23,7 +23,7 @@ export function loadPhaser(onPart, need) {
   let done = 0; parts.forEach(p => p.then(() => { done++; if (onPart) onPart(done / parts.length); }, () => {}));
   return Promise.all(parts).then(() => { if (!window.Phaser) window.Phaser = PhaserLib; });   // scene code uses the global Phaser
 }
-export const artOf = rec => ({ skins: [(SKINS[rec.player && rec.player.skin] || SKINS[0]).id], td: rec.mode === 'maze', bg: rec.bg });
+export const artOf = rec => ({ skins: [(SKINS[rec.player && rec.player.skin] || SKINS[0]).id], td: rec.mode === 'maze', bg: rec.mode === 'maze' ? rec.back : rec.bg });
 export function stopCreate() {
   if (pgame) { pgame.destroy(true); pgame = null; }
   createView.classList.remove('playonly', 'verifying', 'mazeview', 'fitpub', 'cedit', 'cpshut'); shared.fitEdit = null; document.body.classList.remove('verifying'); shared.verifyDone = null;

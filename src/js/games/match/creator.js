@@ -63,5 +63,5 @@ export function startMatch() {
   const slots = () => faces.refresh();
 
   goals(); drawPrev();
-  sh.finish();
+  sh.finish(drawPrev);
 }

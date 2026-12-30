@@ -1,3 +1,4 @@
+import { bgOf, bgSvg } from '../games/scenery.js';
 import { shared } from '../store/state.js';
 import { GAMES } from '../games/index.js';
 import { ago, gico, mk } from '../feed.js';
@@ -76,7 +77,7 @@ export function draftThumb(dr, uid = '') {                                      
   const gx = sc && hzm ? x0 : 0, gw = sc && hzm ? vw : W, gy = (sc && dr.mode === 'bottom' ? vh : H) - gnd;
   const mz = dr.mode === 'maze', used = new Set(), pid = 'pm' + uid + dr.id;
   const pat = t => { if (!isMat(t)) return PV[t] || PV.dirt; used.add(t); return `url(#${pid}${t})`; };   // a material's tile, repeated (unknown ones: a flat colour)
-  let g = mz ? `<rect width="${W}" height="${H}" fill="#1b2436"/><rect x="40" y="40" width="640" height="640" fill="#2a3652" stroke="#ffd23f" stroke-width="10"/>` : `<rect x="${x0}" y="${y0}" width="${vw}" height="${vh}" fill="url(#dk${uid}${dr.id})"/><rect x="${gx}" y="${gy}" width="${gw}" height="${gnd}" fill="${pat('dirt')}"/><rect x="${gx}" y="${gy}" width="${gw}" height="12" fill="${pat('grass')}"/>`;
+  let g = mz ? `<rect width="${W}" height="${H}" fill="#1b2436"/>${bgSvg(dr, 0, 0, W, H)}<rect x="40" y="40" width="640" height="640" fill="${bgOf(dr) ? 'none' : '#2a3652'}" stroke="#ffd23f" stroke-width="10"/>` : `<rect x="${x0}" y="${y0}" width="${vw}" height="${vh}" fill="url(#dk${uid}${dr.id})"/><rect x="${gx}" y="${gy}" width="${gw}" height="${gnd}" fill="${pat('dirt')}"/><rect x="${gx}" y="${gy}" width="${gw}" height="12" fill="${pat('grass')}"/>`;
   dr.level.forEach(o => {
     const x = o.fx * W, y = o.fy * H, w = o.w, h = o.h, an = o.ang ?? (o.rot || 0) * 90;
     if (o.kind === 'collectable') {

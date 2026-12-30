@@ -132,5 +132,5 @@ export function startBricks() {
   });
 
   cols(); drawPrev();
-  sh.finish();
+  sh.finish(drawPrev);
 }

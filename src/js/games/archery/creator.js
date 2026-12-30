@@ -116,5 +116,5 @@ export function startArchery() {
   });
 
   goods(); bads(); drawPrev();
-  sh.finish();
+  sh.finish(drawPrev);
 }

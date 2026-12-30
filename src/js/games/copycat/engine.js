@@ -7,6 +7,7 @@
 // Use Images (Premium, games/faces.js, as in Match and Stack): useImgs plus img<k> / imgBy<k> per colour; a pad
 // with a picture shows it inside a rim of its colour, dimmed until it lights up, and glows in its colour when lit.
 // Record: { id, mode: 'copycat', pads, wait, flash, gap, useImgs, img0..img7, imgBy0..7, updated, name, level: [], player: {} }. tidyCopycat(rec) clamps one.
+import { bgSvg, scenery } from '../scenery.js';
 import { playSfx, playTone } from '../sfx.js';
 import { PICTURES, isWebPic, picImg, picOf } from '../pictured/engine.js';
 import { canvasDensity } from '../density.js';
@@ -105,7 +106,7 @@ export function copycatSvg(recIn, uid = '', anim = false, bare = false) {   // b
     `<radialGradient id="${id}r" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#3a3f4c"/><stop offset="1" stop-color="#0b0c10"/></radialGradient>` +
     `<radialGradient id="${id}h" cx=".45" cy=".35" r=".7"><stop offset="0" stop-color="#4a505e"/><stop offset="1" stop-color="#16181f"/></radialGradient>` +
     `<radialGradient id="${id}g" gradientUnits="userSpaceOnUse" cx="${cx - R * .35}" cy="${cy - R * .45}" r="${R * 1.3}"><stop offset="0" stop-color="#fff" stop-opacity=".32"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></radialGradient>` +
-    `<mask id="${id}m">${mask}</mask>${clips}</defs>${bare ? '' : `<rect width="240" height="180" fill="url(#${id})"/>`}<circle cx="${cx}" cy="${cy}" r="${R * RIM}" fill="url(#${id}r)"/>${pads}` +
+    `<mask id="${id}m">${mask}</mask>${clips}</defs>${bare ? '' : `<rect width="240" height="180" fill="url(#${id})"/>${bgSvg(r, 0, 0, 240, 180)}`}<circle cx="${cx}" cy="${cy}" r="${R * RIM}" fill="url(#${id}r)"/>${pads}` +
     `<rect width="240" height="180" fill="url(#${id}g)" mask="url(#${id}m)"/>${lits}${hub}</svg>`;
 }
 // speaker grille holes under the words: a hex grid inside the lower part of the hub
@@ -144,7 +145,8 @@ export function playCopycat(parent, recIn, opts = {}) {
   let alive = true, raf = 0, phase = 'intro', t0 = performance.now(), seq = [], step = 0, rounds = 0, deadline = 0, lit = -1, litUntil = 0, chip = 'Get ready\u2026', next = 0, failPad = -1;
   const pics = [];
   let count = null;
-  Promise.all(Array.from({ length: n }, (_, k) => { const id = padImg(rec, k); return id ? picImg(id).then(im => { pics[k] = im; }, () => {}) : null; }))
+  const scene = scenery(rec);                                                     // the background picture, if one is set (scenery.js)
+  Promise.all([scene.ready, ...Array.from({ length: n }, (_, k) => { const id = padImg(rec, k); return id ? picImg(id).then(im => { pics[k] = im; }, () => {}) : null; })])
     .then(() => { if (alive) count = countdown(parent, 'Watch the colours, then repeat them', onTouch('Tap', 'Click') + ' the pads in the same order', () => !alive); });   // once the pictures are in
   const add = () => seq.push(Math.floor(Math.random() * n));
   const light = (k, ms, tone = true) => { lit = k; litUntil = performance.now() + ms; if (tone) playTone(COLOURS[k].f, ms / 1000); };
@@ -180,7 +182,7 @@ export function playCopycat(parent, recIn, opts = {}) {
     return true;
   }
   function draw(now) {
-    g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    g.fillStyle = bg; g.fillRect(0, 0, W, H); scene.draw(g, 0, 0, W, H);
     // chip at the top
     g.font = '800 15px system-ui, sans-serif'; const tw = g.measureText(chip).width + 28;
     g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.roundRect(cx - tw / 2, chipY - 16, tw, 32, 16); g.fill();

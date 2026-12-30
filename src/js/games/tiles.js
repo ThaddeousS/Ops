@@ -25,8 +25,8 @@ export function tileGrid(row) {
 }
 
 // arrows for a row that scrolls sideways, shown only while it does: { arrows, update }. before(x) runs first at every update,
-// sized() at every change of the row's size and gives update its x. beside: the arrows take their room from the row itself
-export function sideArrows(row, { before = () => {}, sized = () => false, beside = false } = {}) {
+// sized() at every change of the row's size and gives update its x
+function sideArrows(row, { before, sized }) {
   const arrows = mk('div', 'sqarrows'), arrow = (dir, label, path) => {
     const b = mk('button', 'sqarrow'); b.type = 'button'; b.setAttribute('aria-label', label); b.innerHTML = '<svg viewBox="0 0 24 24"><path d="' + path + '"/></svg>';   // static trusted markup
     b.addEventListener('click', () => row.scrollBy({ left: dir * row.clientWidth, behavior: 'smooth' }));
@@ -37,7 +37,7 @@ export function sideArrows(row, { before = () => {}, sized = () => false, beside
   const update = x => {
     before(x);
     if (!row.clientWidth) return;
-    arrows.hidden = row.scrollWidth <= row.clientWidth + (beside && !arrows.hidden ? arrows.offsetWidth : 0) + 2;
+    arrows.hidden = row.scrollWidth <= row.clientWidth + 2;
     left.disabled = row.scrollLeft < 8; right.disabled = row.scrollLeft + row.clientWidth > row.scrollWidth - 8;
   };
   row.addEventListener('scroll', () => update(), { passive: true });

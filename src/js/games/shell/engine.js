@@ -5,6 +5,7 @@
 // An object is an outline (logic.js OBJECTS) filled with a material tile: rec.tex for the right one, its own for a wrong
 // one. Use Images (Premium, games/faces.js): img0 fills the right object, img1..img6 the wrong ones; imgBy<k> a web picture's credit.
 // Record: { id, mode: 'shell', cups, wrong, rounds, speed, good, tex, bad0..bad5, useImgs, img0..img6, imgBy0..6, music, updated, name, level: [], player: {} }.
+import { TABLES, behindTable, scenery, tableSvg } from '../scenery.js';
 import { PICTURES, isWebPic, picImg, picOf } from '../pictured/engine.js';
 import { playSfx } from '../sfx.js';
 import { canvasDensity } from '../density.js';
@@ -53,7 +54,7 @@ export function shellSvg(recIn, uid = '') {                                     
   const r = tidyShell({ ...recIn }), id = 'sh' + String(uid + (recIn.id || '')).replace(/[^\w-]/g, ''), n = r.cups, cell = 226 / n, w = Math.min(54, cell * .88), h = w * CH / CW, y = 146;
   const under = Array(n).fill(null), mid = Math.floor(n / 2), order = Array.from({ length: n }, (_, i) => (mid + (i % 2 ? -1 : 1) * Math.ceil(i / 2) + n) % n);   // the right one in the middle, the rest around it
   for (let k = 0; k <= r.wrong; k++) under[order[k]] = k;
-  return `<svg viewBox="0 0 240 180" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><image href="${ART.table.src}" width="240" height="180" preserveAspectRatio="xMidYMid slice"/>`
+  return `<svg viewBox="0 0 240 180" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">${tableSvg(r, TABLES.shell, ART.table.src, id)}`
     + under.map((k, i) => { const x = 7 + cell * (i + .5), o = w * .62; return `<ellipse cx="${x}" cy="${y}" rx="${w * .5}" ry="${w * .1}" fill="#000" opacity=".28"/>` + (k == null ? '' : objSvg(r, k, id, x - o / 2, y - o * .96, o)) + cupSvg(id + 'k' + i, x - w / 2, y - h - (k == null ? 0 : h * .92), w); }).join('') + '</svg>';
 }
 
@@ -74,7 +75,8 @@ export function playShell(parent, recIn, opts = {}) {
   let swapMs = swapTime(rec.speed, 1), p = null, step = 0, guess = -1, askedAt = 0, took = -1, said = '', wasRight = false, told = false;   // guess: the cup tapped; askedAt: when the shuffle ended; took: ms to the tap, -1 before it
   let spots = [], cups = [], cupC = null, objs = [];                              // cups[i] = { at: its place, under, lift 0..1 }
   const pics = [], fx = [], dens = canvasDensity();                                // device px per CSS px, lowered when frames run slow (density.js)
-  showWhile(parent, Promise.all([loadArt().then(a => { table = a[0]; cupPic = a[1]; }), ...Array.from({ length: rec.wrong + 1 }, (_, k) => { const id = kindImg(rec, k); return id ? picImg(id).then(im => { pics[k] = im; }, () => {}) : null; })]))
+  const scene = scenery(rec);
+  showWhile(parent, Promise.all([scene.ready, loadArt().then(a => { table = a[0]; cupPic = a[1]; }), ...Array.from({ length: rec.wrong + 1 }, (_, k) => { const id = kindImg(rec, k); return id ? picImg(id).then(im => { pics[k] = im; }, () => {}) : null; })]))
     .then(() => { if (stopped) return; vw = 0; cups = Array.from({ length: n }, (_, i) => ({ at: i, under: null, lift: 0 })); phase = 'count';
       countdown(parent, 'Follow ' + aim, 'Watch the cups trade places, then ' + onTouch('tap', 'click') + ' the one hiding it', () => stopped, () => { if (opts.onStart) opts.onStart(); if (opts.onScore) opts.onScore(0); start(); }); });
 
@@ -98,7 +100,7 @@ export function playShell(parent, recIn, opts = {}) {
     const used = rows * 2.06 * ch, base = bottom - (room - used) * (rows > 1 ? .4 : .5), cols = Math.ceil(n / rows), cell = Math.min(wide / cols, cw * 1.45); spots = [];
     for (let r = 0, i = 0; r < rows; r++) { const m = Math.min(cols, n - i); for (let c = 0; c < m; c++, i++) spots.push({ x: w / 2 + (c - (m - 1) / 2) * cell, y: base - (rows - 1 - r) * ch * 2.06 }); }
     const b = back.getContext('2d'); b.setTransform(d, 0, 0, d, 0, 0); b.imageSmoothingQuality = 'high'; b.fillStyle = BG[1]; b.fillRect(0, 0, w, h);
-    if (table) { const s = Math.max(w / table.naturalWidth, h / table.naturalHeight), iw = table.naturalWidth * s, ih = table.naturalHeight * s; b.drawImage(table, (w - iw) / 2, (h - ih) * .75, iw, ih); }
+    if (table) { const s = Math.max(w / table.naturalWidth, h / table.naturalHeight), iw = table.naturalWidth * s, ih = table.naturalHeight * s; b.drawImage(table, (w - iw) / 2, (h - ih) * .75, iw, ih); behindTable(b, scene, table, TABLES.shell, (w - iw) / 2, (h - ih) * .75, s * table.naturalWidth / 1024, w); }
     cupC = canvas(cw * d, ch * d); if (cupPic) { const c = cupC.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(cupPic, 0, 0, cupC.width, cupC.height); }
     objs = Array.from({ length: rec.wrong + 1 }, (_, k) => objectPic(cw * .62 * d, kindOf(rec, k), kindTex(rec, k), pics[k]));   // each object, drawn once
   };

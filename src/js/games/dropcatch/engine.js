@@ -13,6 +13,7 @@
 // Record: { id, mode: 'dropcatch', catcher, speed, size, mat, useImgs, img0..img3, imgBy0..3, music, updated, name,
 // level: [], player: {} }. tidyDropCatch(rec) clamps a record.
 // Screen density: hidpi.js, as the Phaser levels (fillScale: K device px per CSS px, lowered while frames run slow).
+import { bgSvg, scenery } from '../scenery.js';
 import { PhaserLib, phaserLib, showWhile } from '../art.js';
 import { PICTURES, isWebPic, picImg, picOf } from '../pictured/engine.js';
 import { playSfx } from '../sfx.js';
@@ -98,7 +99,7 @@ export function dropCatchSvg(recIn, uid = '') {
   g += block(5, cx + s * 1.6, 34, 0) + `<path d="M${cx + s * 1.6} ${34 - s * .9}v-14M${cx + s * 1.6 - s * .3} ${34 - s * .85}v-9M${cx + s * 1.6 + s * .3} ${34 - s * .85}v-9" stroke="#fff" stroke-opacity=".55" stroke-width="2.4" stroke-linecap="round"/>`;
   const x0 = cx - cw / 2, x1 = cx + cw / 2, t = 6, b = 9;
   g += `<path d="M${x0} ${by - wh}V${by}H${x1}V${by - wh}H${x1 - t}V${by - b}H${x0 + t}V${by - wh}Z" fill="${CATCH_COL.body}" stroke="${CATCH_COL.dark}" stroke-width="2" stroke-linejoin="round"/>`;
-  return `<svg viewBox="0 0 240 180" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs>${defs}</defs><rect width="240" height="180" fill="url(#${id})"/>${g}</svg>`;
+  return `<svg viewBox="0 0 240 180" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs>${defs}</defs><rect width="240" height="180" fill="url(#${id})"/>${bgSvg(rec, 0, 0, 240, 180)}${g}</svg>`;
 }
 // a material swatch for the creator's buttons
 export const matIconSvg = m => `<svg viewBox="0 0 48 24"><defs><pattern id="dcmi${m.id}" patternUnits="userSpaceOnUse" width="20" height="20"><image href="${matSrc(m.id)}" width="20" height="20"/></pattern></defs><rect x="14" y="2" width="20" height="20" rx="3" fill="url(#dcmi${m.id})" stroke="${m.d}" stroke-width="1.5"/></svg>`;
@@ -126,7 +127,8 @@ function playNow(parent, recIn, opts) {
   engine.gravity.y = GRAVITY;                                                     // 2000 px/s/s: piles of 40 to 80 px blocks sit firm (a falling block's speed is set, not gravity's)
 
   // the art: Phaser and the material tiles (loadPhaser), the pictures, then the game
-  Promise.all([loadPhaser(p => load.set(p * .7), { skins: [] }), ...usedImgs(rec).map(id => picImg(id).then(im => im, () => null))]).then(([, ...ims]) => {
+  const scene = scenery(rec); let bgPic = null;                                    // the maker's background picture, if any
+  Promise.all([Promise.all([loadPhaser(p => load.set(p * .7), { skins: [] }), scene.ready]), ...usedImgs(rec).map(id => picImg(id).then(im => im, () => null))]).then(([, ...ims]) => {
     if (stopped) return;
     ims.forEach(im => { if (im) pics.push(im); });
     load.set(.85, 'Getting ready\u2026');
@@ -188,6 +190,7 @@ function playNow(parent, recIn, opts) {
     if (first) { sz = Math.round(Math.max(24, Math.min(bk.max, w * bk.f))); cw = Math.round(Math.max(sz * 1.6, Math.min(ck.max, w * ck.f))); wh = Math.round(Math.max(26, sz * .9)) + BASE; }
     if (catcher) Body.setPosition(catcher, { x: Math.max(cw / 2, Math.min(VW - cw / 2, catcher.position.x)), y: CY });
     if (bg) { bg.clear(); bg.fillGradientStyle(0x203a6b, 0x203a6b, 0x5fa8d3, 0x5fa8d3, 1); bg.fillRect(0, 0, VW, VH); }
+    if (bg && scene.id) { if (bgPic) bgPic.destroy(); bgPic = s.add.image(0, 0, canvasTex('dc_bg', VW, VH, g => scene.draw(g, 0, 0, VW, VH))).setOrigin(0).setDisplaySize(VW, VH).setDepth(-4.9).setScrollFactor(0); }
     if (chip) chip.setPosition(VW / 2, Math.max(0, opts.top || 0) + 26);
   };
 
@@ -207,7 +210,7 @@ function playNow(parent, recIn, opts) {
     const ts = n => Math.round(n) + 'px';
     const label = s.add.text(0, 0, 'Drag to move the catcher', { fontFamily: 'system-ui, sans-serif', fontStyle: '800', fontSize: ts(15), color: '#ffffff' }).setOrigin(.5).setResolution(R());
     const pill = s.add.graphics(), pw = label.width + 32, ph = 36;                  // a rounded chip, as the other games' hint chips
-    pill.fillStyle(0xffffff, .14); pill.fillRoundedRect(-pw / 2, 0, pw, ph, ph / 2); label.setY(ph / 2);
+    if (scene.id) pill.fillStyle(0x0c1028, .72); else pill.fillStyle(0xffffff, .14); pill.fillRoundedRect(-pw / 2, 0, pw, ph, ph / 2); label.setY(ph / 2);
     chip = s.add.container(0, 0, [pill, label]).setDepth(5).setScrollFactor(0, 0, true);
     VW = 0; layout();
     // a caught block sticks to what it's lying on; checked while they touch too, as a block can settle flat after landing

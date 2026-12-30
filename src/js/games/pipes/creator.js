@@ -118,5 +118,5 @@ export function startPipes() {
   slider('Rows', 'rows', GRID, GRID.min + ' \u00b7 short', GRID.max + ' \u00b7 tall', String);
 
   shown();
-  sh.finish();
+  sh.finish(drawPrev);
 }

@@ -2,6 +2,7 @@
 // Pictures are a built-in gallery (pictures-data.js, made by scripts/make-pictures.js). A record says which picture
 // (pic), how many pieces (pieces, PIECES.min..max) and how big it is drawn (size: an id from PIC_SIZES).
 // The cracks are new on every play (fracture() with a random seed); thumbnails use a fixed seed so they don't change.
+import { scenery, spotScenes } from '../scenery.js';
 import { PICTURES } from './pictures-data.js';
 import { loadPic, showWhile } from '../art.js';
 import { playSfx } from '../sfx.js';
@@ -20,7 +21,7 @@ export const PIC_SIZES = [
 // and served to anyone at /api/pictures/<id> (with CORS, so the game canvas stays readable for recorded runs).
 export const isWebPic = id => typeof id === 'string' && /^w[0-9a-f]{16}$/.test(id);
 export const webPicSrc = id => apiUrl('/pictures/' + id);
-export const picOf = id => isWebPic(id) ? { id, name: 'Web picture', src: webPicSrc(id), web: true } : PICTURES.find(p => p.id === id) || PICTURES[0];
+export const picOf = id => isWebPic(id) ? { id, name: 'Web picture', src: webPicSrc(id), web: true } : PICTURES.find(p => p.id === id) || spotScenes().find(p => p.id === id) || PICTURES[0];
 export const sizeOf = id => PIC_SIZES.find(s => s.id === id) || PIC_SIZES[1];
 export const piecesOf = n => Math.max(PIECES.min, Math.min(PIECES.max, Math.round(+n) || PIECES.def));
 export { PICTURES };
@@ -254,7 +255,7 @@ export function playPictured(parent, rec, opts = {}) {
     if (!intro && !dirty && !flashing && !winning && !peeking && !(peekBusy && peekA)) { if (playAt && !wonAt && opts.onTick && now - lastTick > 100) { lastTick = now; opts.onTick(now - playAt); } return; }
     dirty = false;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const bg = g.createLinearGradient(0, 0, W * .4, H); bg.addColorStop(0, '#1d1640'); bg.addColorStop(1, '#3b1f5e'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    const bg = g.createLinearGradient(0, 0, W * .4, H); bg.addColorStop(0, '#1d1640'); bg.addColorStop(1, '#3b1f5e'); g.fillStyle = bg; g.fillRect(0, 0, W, H); scene.draw(g, 0, 0, W, H);
     const { x0, y0, pw, ph, s } = L;
     const brk = SHOW_MS + CRACK_MS + SHAKE_MS;
     if (t < brk) {                                                                  // the whole picture, then the cracks, then a shake
@@ -310,7 +311,8 @@ export function playPictured(parent, rec, opts = {}) {
     }
   };
   if (window.__pxTest) cv.pxState = () => L && pieces.map(p => ({ x: p.x, y: p.y, home: home(p), locked: p.locked, playing: !!playAt }));   // headless tests only
-  showWhile(parent, picImg(rec.pic)).then(im => {
+  const scene = scenery(rec);
+  showWhile(parent, Promise.all([picImg(rec.pic), scene.ready])).then(([im]) => {
     if (stopped) return; img = im; L = null; layout(); t0 = performance.now(); raf = requestAnimationFrame(frame);
   }, () => { if (!stopped && opts.onFail) opts.onFail('Couldn\u2019t load the picture.'); });
   return { stop() { stopped = true; cancelAnimationFrame(raf); cv.remove(); peekBtn.remove(); }, canvas: cv };

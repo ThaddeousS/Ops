@@ -10,7 +10,8 @@ import { getPubs, saveDraft, savePub } from '../store/storage.js';
 import { hasPremium } from '../home/looks.js';
 import { addLicense } from './license.js';
 import { musicMenus } from './musicmenu.js';
-import { autoTiles, sideArrows } from './tiles.js';
+import { autoTiles } from './tiles.js';
+import { bgOf, dimOf, scenesFor } from './scenery.js';
 import { mayPublish } from './premium.js';
 import { LOCK } from './search.js';
 import { createView } from '../view.js';
@@ -129,7 +130,7 @@ export function puzzleShell(o) {
       const a = bar.getBoundingClientRect(), r = all[i].b.getBoundingClientRect();   // a tab cut off at an edge comes into full view
       if (r.left < a.left || r.right > a.right) bar.scrollBy({ left: (r.left + r.right - a.left - a.right) / 2, behavior: 'smooth' });
     };
-    row.append(bar, sideArrows(bar, { beside: true }).arrows); panel.append(row, body); wrap.append(top, panel); open(0);
+    row.append(bar); panel.append(row, body); wrap.append(top, panel); open(0);
   };
 
   /* ---- publishing: solve it once, then name it (same checks as the level creator: pubname.js) */
@@ -213,7 +214,25 @@ export function puzzleShell(o) {
     stopPreview = () => { if (previewing) { previewing = null; stopMusic(PREVIEW); mark(); } };
   };
 
-  const finish = () => {
+  /* ---- the background picture: the platformers' backdrops (scenery.js), or the game's own look. redraw: the creator's preview */
+  const bgSec = redraw => {
+    sec('Background');
+    const row = mk('div', 'pxpics'), note = mk('small', 'pxnote'), list = scenesFor(rec.mode);
+    const btns = list.map(t => {
+      const b = pbtn('pxpbtn'), im = mk('img'); im.src = t.src; im.alt = ''; b.append(im, mk('span', null, t.label));
+      b.addEventListener('click', () => { if (t.id) rec.bg = t.id; else delete rec.bg; mark(); redraw(); save(); });
+      row.appendChild(b); return [t, b];
+    });
+    const mark = () => {
+      btns.forEach(([t, b]) => { b.classList.toggle('sel', t.id === bgOf(rec)); b.setAttribute('aria-pressed', String(t.id === bgOf(rec))); });
+      const t = list.find(x => x.id === bgOf(rec)), d = dimOf(rec.mode, t.id); note.textContent = t.label + ': ' + t.desc + '.' + (t.id && d ? ' It\u2019s a little darker in the game, so everything on it is easy to see.' : '');
+      prev.style.background = t.id ? `linear-gradient(rgba(10,14,36,${d}),rgba(10,14,36,${d})),url("${t.src}") ${t.id === 'farm' ? 'center' : 'center bottom'}/cover` : '';   // behind previews that don't fill the frame
+    };
+    wrap.append(row, note); mark();
+  };
+
+  const finish = redraw => {                                                     // redraw: draws the preview again; without it there's no Background tab (Sticker Spot has its own)
+    if (redraw) bgSec(redraw);
     if (!o.noMusic) musicSec();                                                  // noMusic: Note Drop, whose notes are the music
     autoTiles(wrap);                                                             // every list of squares in the same grid (tiles.js)
     tabSecs();

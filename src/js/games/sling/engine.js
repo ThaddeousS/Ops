@@ -6,6 +6,7 @@
 // Record: { id, mode: 'sling', shots, height, mat, dist, level: [{kind: 'block', c, r, m}], updated, name, player: {} }:
 // blocks sit on a COLS x ROWS grid over the platform (c from the left, r from the platform up); m is each block's
 // material (MATS id). rec.mat is the creator's material for new blocks, and the material of older blocks without m.
+import { CHIP, bgAround, bgOf, scenery } from '../scenery.js';
 import { PhaserLib, loadPic, loadPics, phaserLib, showWhile } from '../art.js';
 import { loadingScreen } from '../loading.js';
 import { matSrc } from '../materials.js';
@@ -63,8 +64,6 @@ export const DISTS = [
   { id: 'far', name: 'Far', x: 175 - VIEW_W }
 ];
 const INTRO_MS = 1100, WORLD_L = -1100;                                                    // WORLD_L: left of this, a ball or block has left the world
-// clouds, drawn behind everything and moving at half the camera's speed, so a pan shows
-const CLOUDS = [[-1050, 120, 1], [-760, 210, .7], [-420, 90, .9], [-120, 190, .6], [180, 110, 1.1], [470, 200, .7], [760, 100, .9], [1050, 170, .8]];
 const ANCHOR = { x: 175, y: FLOOR - 150 }, MAX_PULL = 130, POWER = .19, BALL_R = 17;
 // the slingshot frame (sling-data.js, made by scripts/make-sling.js): SH tall, placed so the middle of its two band ties
 // is ANCHOR. It bends toward the pull: drawn in rows, each shifted by the lean times u squared (u: height from
@@ -125,7 +124,7 @@ export function slingSvg(recIn, uid = '', edit = false) {
     ${[...used].map(m => `<pattern id="${id}${m.id}" patternUnits="userSpaceOnUse" width="${CELL * 2}" height="${CELL * 2}"><rect width="${CELL * 2}" height="${CELL * 2}" fill="${m.c}"/><image href="${matSrc(m.id)}" width="${CELL * 2}" height="${CELL * 2}" opacity=".85"/></pattern>`).join('')}
     <pattern id="${id}p" patternUnits="userSpaceOnUse" width="96" height="96"><image href="${matSrc('stone')}" width="96" height="96"/></pattern>
     <pattern id="${id}g" patternUnits="userSpaceOnUse" width="96" height="96"><image href="${matSrc('dirt')}" width="96" height="96"/></pattern></defs>
-    <rect x="-1600" y="-1200" width="${W + 3200}" height="${H + 1600}" fill="url(#${id}s)"/>
+    <rect x="-1600" y="-1200" width="${W + 3200}" height="${H + 1600}" fill="url(#${id}s)"/>${bgOf(r) ? bgAround(r, ...vb.split(' ').map(Number)) : ''}
     <rect x="-1600" y="${FLOOR}" width="${W + 3200}" height="800" fill="url(#${id}g)"/><rect x="-1600" y="${FLOOR - 4}" width="${W + 3200}" height="8" fill="#5cae3d"/>
     <rect x="${PX0}" y="${top}" width="${PW}" height="${FLOOR - top}" fill="url(#${id}p)" stroke="#4d535c" stroke-width="3"/>
     ${slingShape(edit ? 0 : dx)}${cells}</svg>`;
@@ -136,12 +135,13 @@ const slingShape = dx => `<image href="${SLING_ART.src}" x="${(SX + dx).toFixed(
 // playSling(parent, rec, opts) -> { stop }. opts: top (keep clear of a score bar), verify (the publish check first),
 // onStart(), onScore(points), onShot(left), onWin(points), onOver(points, knocked), onFell().
 export function playSling(parent, rec, opts = {}) {
+  const scene = scenery(rec);
   let run = null, stopped = false;
-  const need = Promise.all([phaserLib(), loadPic(SLING_ART.src), ...['dirt', ...MATS.map(m => m.id)].map(k => loadPic(matSrc(k)))]);
-  showWhile(parent, need).then(() => { if (!stopped) run = playNow(parent, rec, opts); }, () => { if (!stopped) loadingScreen(parent, true).fail('Couldn\u2019t load the game.'); });
+  const need = Promise.all([phaserLib(), loadPic(SLING_ART.src), ...['dirt', ...MATS.map(m => m.id)].map(k => loadPic(matSrc(k))), scene.ready]);
+  showWhile(parent, need).then(() => { if (!stopped) run = playNow(parent, rec, opts, scene); }, () => { if (!stopped) loadingScreen(parent, true).fail('Couldn\u2019t load the game.'); });
   return { stop: () => { stopped = true; if (run) run.stop(); } };
 }
-function playNow(parent, recIn, opts) {
+function playNow(parent, recIn, opts, scene) {
   const M = PhaserLib.Physics.Matter.Matter, { Engine, Bodies, Body, Composite, Events } = M;
   const rec = tidySling({ ...recIn, level: (recIn.level || []).slice() }), top = FLOOR - heightOf(rec.height).h;
   const A = { x: distOf(rec.dist).x, y: ANCHOR.y }, DXS = A.x - ANCHOR.x;           // the slingshot's anchor, and how far it is from Close
@@ -287,13 +287,8 @@ function playNow(parent, recIn, opts) {
   const draw = now => {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     const sky = g.createLinearGradient(0, 0, 0, Hc); sky.addColorStop(0, BG[0]); sky.addColorStop(1, BG[1]); g.fillStyle = sky; g.fillRect(0, 0, Wc, Hc);
+    const roam = (VIEW_X - REST) * k * .3; scene.draw(g, -(cam - REST) * k * .3, 0, Wc + roam, oy + FLOOR * k);   // the picture stands on the ground and moves slower than the camera
     g.setTransform(dpr * k, 0, 0, dpr * k, dpr * ox, dpr * oy);
-    g.fillStyle = 'rgba(255,255,255,.85)';
-    CLOUDS.forEach(([x, y, sz]) => {
-      const cx = x + (cam - VIEW_X) * .5; g.beginPath();
-      [[0, 0, 46], [-40, 12, 32], [42, 10, 36], [12, -22, 30]].forEach(([dx, dy, rr]) => { g.moveTo(cx + dx * sz + rr * sz, y + dy * sz); g.arc(cx + dx * sz, y + dy * sz, rr * sz, 0, Math.PI * 2); });
-      g.fill();
-    });
     g.fillStyle = pat('dirt', 160) || '#7a5230'; g.fillRect(WORLD_L - W, FLOOR, W * 4, 400 + Hc / k);
     g.fillStyle = '#5cae3d'; g.fillRect(WORLD_L - W, FLOOR - 4, W * 4, 8);
     g.fillStyle = pat('stone', 160) || '#8d939c'; g.fillRect(PX0, top, PW, FLOOR - top); g.strokeStyle = '#4d535c'; g.lineWidth = 3; g.strokeRect(PX0, top, PW, FLOOR - top);
@@ -357,12 +352,16 @@ function playNow(parent, recIn, opts) {
     // shots left: balls over the slingshot, and the hint before the first shot
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     const ty = Math.max(0, opts.top || 0) + 10, r = 9;
+    const hint = text => {                                                         // on a background picture: white on a dark chip
+      const y = ty + r + 30; if (scene.id) { const w = g.measureText(text).width + 28; g.fillStyle = CHIP; g.beginPath(); g.roundRect(Wc / 2 - w / 2, y - 20, w, 30, 15); g.fill(); g.fillStyle = '#fff'; }
+      g.fillText(text, Wc / 2, y);
+    };
     for (let i = 0; i < rec.shots; i++) { g.globalAlpha = i < shotsLeft + (state === 'flying' ? 0 : 0) ? 1 : .25; g.fillStyle = '#2b2f3a'; g.beginPath(); g.arc(18 + i * 24, ty + r, r, 0, Math.PI * 2); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke(); }
     g.globalAlpha = 1;
     if (state === 'check' || fell) {                         // the publish check: a countdown, or what went wrong
       const sec = Math.max(1, Math.ceil((STEADY_MS - (now - checkAt)) / 1000)), big = Math.round(Math.max(48, Math.min(120, Wc * .16)));
       g.textAlign = 'center'; g.fillStyle = 'rgba(20,30,50,.75)'; g.font = '800 ' + Math.round(Math.max(13, Math.min(18, Wc * .035))) + 'px system-ui, sans-serif';
-      g.fillText(fell ? 'A block fell! The level isn\u2019t steady.' : 'Checking the blocks stay put\u2026', Wc / 2, ty + r + 30);
+      hint(fell ? 'A block fell! The level isn\u2019t steady.' : 'Checking the blocks stay put\u2026');
       if (!fell) {
         const ph = ((now - checkAt) % 1000) / 1000;                              // each number pops in and fades
         g.globalAlpha = 1 - ph * .55; g.font = '900 ' + Math.round(big * (1.25 - .25 * Math.min(1, ph * 4))) + 'px system-ui, sans-serif';
@@ -372,10 +371,10 @@ function playNow(parent, recIn, opts) {
       g.textAlign = 'left';
     } else if (!total) {                                                                 // nothing to shoot at (a blank layout)
       g.fillStyle = 'rgba(20,30,50,.75)'; g.font = '800 ' + Math.round(Math.max(13, Math.min(18, Wc * .035))) + 'px system-ui, sans-serif'; g.textAlign = 'center';
-      g.fillText('No blocks yet. Add some in the editor.', Wc / 2, ty + r + 30); g.textAlign = 'left';
+      hint('No blocks yet. Add some in the editor.'); g.textAlign = 'left';
     } else if (state === 'ready' && shotsLeft === rec.shots && !pull && rise < 1 && !counting) {
       g.fillStyle = 'rgba(20,30,50,.75)'; g.font = '800 ' + Math.round(Math.max(13, Math.min(18, Wc * .035))) + 'px system-ui, sans-serif'; g.textAlign = 'center';
-      g.fillText('Drag back anywhere to aim, let go to shoot', Wc / 2, ty + r + 30); g.textAlign = 'left';
+      hint('Drag back anywhere to aim, let go to shoot'); g.textAlign = 'left';
     }
   };
   const frame = now => {

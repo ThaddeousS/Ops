@@ -63,5 +63,5 @@ export function startDropCatch() {
   });
 
   drawPrev();
-  sh.finish();
+  sh.finish(drawPrev);
 }

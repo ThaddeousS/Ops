@@ -74,5 +74,5 @@ export function startCupCount() {
   });
 
   goods(); texs(); drawPrev();
-  sh.finish();
+  sh.finish(drawPrev);
 }

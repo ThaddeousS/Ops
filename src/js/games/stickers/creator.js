@@ -8,6 +8,7 @@ import { getDrafts } from '../../store/storage.js';
 import { puzzleShell, stopShell, pbtn } from '../puzzshell.js';
 import { imageFaces } from '../faces.js';
 import { pictureGallery } from '../gallery.js';
+import { spotScenes } from '../scenery.js';
 import { symbolMenu } from '../symbols.js';
 import { symOf } from '../pairs/logic.js';
 import { isWebPic, picOf } from '../pictured/engine.js';
@@ -98,7 +99,7 @@ export function startStickers() {
   });
 
   sec('Background');
-  pictureGallery({ rec, wrap, what: 'games', changed: () => { drawBg(); save(); } });
+  pictureGallery({ rec, wrap, what: 'games', extra: spotScenes(), changed: () => { drawBg(); save(); } });
 
   /* ---- Use Images (Premium): a picture on a sticker in place of its symbol (games/faces.js) */
   const faces = imageFaces({

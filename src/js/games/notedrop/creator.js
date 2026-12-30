@@ -94,5 +94,5 @@ export function startNoteDrop() {
   });
 
   songs(); swatches(); drawPrev();
-  sh.finish();
+  sh.finish(drawPrev);
 }

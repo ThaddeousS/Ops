@@ -10,6 +10,7 @@
 // breaks or comes back, so a frame is one copy plus the balls, paddle and sparks.
 // Record: { id, mode: 'bricks', brick, paddle, speed, balls, col, useImgs, img0..img7, imgBy0..7, music, updated, name,
 // level: [{ kind: 'brick', c, r, col }], player: {} }.
+import { bgAround, scenery } from '../scenery.js';
 import { PICTURES, isWebPic, picImg, picOf } from '../pictured/engine.js';
 import { colourOf } from '../target/engine.js';
 import { playSfx } from '../sfx.js';
@@ -64,7 +65,7 @@ export function bricksSvg(recIn, uid = '', edit = false) {
   const pw = paddleOf(r.paddle).w, by = 500;                                       // the paddle and the balls, moved up under the wall so they show
   t += `<rect x="${W / 2 - pw / 2}" y="${by}" width="${pw}" height="${PH}" rx="${PH / 2}" fill="#ffd23f" stroke="#a16207" stroke-width="2"/>`;
   for (let i = 0; i < r.balls; i++) t += `<circle cx="${W / 2 + (i - (r.balls - 1) / 2) * 34}" cy="${by - R - 2 - (i === 1 ? 14 : 0)}" r="${R}" fill="#fff"/>`;
-  return `<svg viewBox="0 62 620 465" preserveAspectRatio="xMidYMid ${edit ? 'meet' : 'slice'}" xmlns="http://www.w3.org/2000/svg"><defs>${defs}</defs><rect x="-600" y="-300" width="1820" height="1400" fill="url(#${id}g)"/>${t}</svg>`;
+  return `<svg viewBox="0 62 620 465" preserveAspectRatio="xMidYMid ${edit ? 'meet' : 'slice'}" xmlns="http://www.w3.org/2000/svg"><defs>${defs}</defs><rect x="-600" y="-300" width="1820" height="1400" fill="url(#${id}g)"/>${bgAround(r, 0, 62, 620, 465)}${t}</svg>`;
 }
 
 // playBricks(parent, rec, opts) -> { stop }. opts: top (keep clear of a score bar), onStart(), onScore(points),
@@ -84,10 +85,11 @@ export function playBricks(parent, recIn, opts = {}) {
   const balls = Array.from({ length: rec.balls }, (_, i) => ({ i, x: 0, y: 0, dx: 0, dy: 0, wait: true, row: 0, trail: [] })), fx = [];
   const dens = canvasDensity();                                                  // device px per CSS px, lowered when frames run slow (density.js)
 
+  const scene0 = scenery(rec);                                                    // the maker's background picture, if any
   /* ---- the picture that rarely changes: background, walls and bricks */
   const rr = (q, x, y, w, h, r) => { q.beginPath(); q.moveTo(x + r, y); q.arcTo(x + w, y, x + w, y + h, r); q.arcTo(x + w, y + h, x, y + h, r); q.arcTo(x, y + h, x, y, r); q.arcTo(x, y, x + w, y, r); q.closePath(); };
   const paintBack = () => {                                                       // in world units; a clip may be set
-    const bg = sg.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, BG[0]); bg.addColorStop(1, BG[1]); sg.fillStyle = bg; sg.fillRect(0, 0, W, H);
+    const bg = sg.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, BG[0]); bg.addColorStop(1, BG[1]); sg.fillStyle = bg; sg.fillRect(0, 0, W, H); scene0.draw(sg, 0, 0, W, H);
     sg.strokeStyle = 'rgba(255,255,255,.035)'; sg.lineWidth = 1.5; sg.beginPath();
     for (let x = WALL + 60; x < W - WALL; x += 60) { sg.moveTo(x, 0); sg.lineTo(x, H); }
     for (let y = WALL + 60; y < H; y += 60) { sg.moveTo(0, y); sg.lineTo(W, y); }
@@ -128,7 +130,7 @@ export function playBricks(parent, recIn, opts = {}) {
     paintAll();
   };
 
-  Promise.all(COL_IDS.map((_, i) => { const id = usesCol(rec, i) && colImg(rec, i); return id ? picImg(id).then(im => { pics[i] = im; }, () => {}) : null; })).then(() => {
+  scene0.ready.then(() => Promise.all(COL_IDS.map((_, i) => { const id = usesCol(rec, i) && colImg(rec, i); return id ? picImg(id).then(im => { pics[i] = im; }, () => {}) : null; }))).then(() => {
     if (stopped) return;
     vw = 0; phase = left ? 'intro' : 'none'; t0 = performance.now(); if (left) count = countdown(parent, rec.balls > 1 ? 'Break the bricks and keep the balls up' : 'Break the bricks and keep the ball up', onTouch('Slide your finger to move the paddle', 'Move the mouse or press the left and right arrows'), () => stopped);              // vw = 0: paint again, with the pictures
     if (!left && opts.onFail) opts.onFail('There are no bricks yet. Add some first.');

@@ -17,6 +17,7 @@ import { platformerEnemy } from './platformer/enemies.js';
 import { platformerTemplate } from './platformer/templates.js';
 import { mazePatrol } from './maze/enemies.js';
 import { mazeArena, mazePool } from './maze/art.js';
+import { bgOf } from './scenery.js';
 import { mazeTemplate } from './maze/template.js';
 
 export function createScene() {
@@ -442,7 +443,7 @@ export function createScene() {
   const REC = s.rec || shared.curPub;                                                   // a published level (feed or #game page), or the draft being edited
   const saved = REC || (shared.curDraft.id && getDrafts().find(x => x.id === shared.curDraft.id));
   s.music = saved && saved.music ? saved.music : DEFAULT_MUSIC;                // every level gets music unless turned off
-  s.bgId = TD ? DEFAULT_BG : (saved && saved.bg) || DEFAULT_BG;                 // the backdrop (backgrounds.js): clouds, mountains or forest
+  s.bgId = TD ? (saved && bgOf(saved)) : (saved && saved.bg) || DEFAULT_BG;      // the backdrop (backgrounds.js): 'plain' or a BACKDROPS id; a maze's can be none (null, scenery.js)
   s.audioReady = Promise.all([preloadSfx(), s.music !== 'none' && preloadMusic(s.music)]);   // the skins' sounds and the level's music, decoded: the loading screen waits for them (loading.js)
   if (saved) {                                                                   // reopen a saved creation
     const ghOf = h => Math.max(64, h * .13), sW = saved.W || W0, sH = saved.H || H0;
@@ -530,7 +531,7 @@ export function createScene() {
   const snap = () => {                                                           // the level as plain numbers (positions as fractions of the screen)
     const W = s.VW, H = s.VH, at = s.editing ? s.player : (s.start || s.player);
     if (!shared.curDraft.id) shared.curDraft.id = newDraftId();
-    return { id: shared.curDraft.id, mode: shared.scrollMode, scroll: curScroll, W, H, updated: Date.now(), music: s.music, bg: s.bgId, player: { fx: at.x / W, fy: at.y / H, skin: s.skin, jump: s.jumpH, speed: s.speed },
+    return { id: shared.curDraft.id, mode: shared.scrollMode, scroll: curScroll, W, H, updated: Date.now(), music: s.music, bg: TD ? DEFAULT_BG : s.bgId, ...(TD && s.bgId ? { back: s.bgId } : {}), player: { fx: at.x / W, fy: at.y / H, skin: s.skin, jump: s.jumpH, speed: s.speed },
       level: s.level.map(o => ({ kind: o.kind, fx: o.x / W, fy: o.y / H, w: o.w, h: o.h, rot: o.rot, tex: o.tex, plain: o.plain, type: o.type, skin: o.skin, solid: o.solid, stat: o.stat, ang: o.ang, axis: o.axis, ctype: o.ctype, pts: o.pts, btype: o.btype, flip: o.flip })) };
   };
   const save = () => {                                                           // called after every user action in Create mode
@@ -556,7 +557,7 @@ export function createScene() {
       cloud(ox + W * .2, oy + H * .16, 1); cloud(ox + W * .72, oy + H * .1, 1.2); cloud(ox + W * .5, oy + H * .3, .8);
     }
     s.clouds.forEach(c => c.setVisible(s.bgId === 'clouds'));                    // a picture backdrop has its own sky
-    if (TD) { if (s.tdBg) s.tdBg.destroy(); s.tdBg = mazeArena(s, W, H, b); }   // floor tiles and a gold frame (maze/art.js)
+    if (TD) { if (s.tdBg) s.tdBg.destroy(); s.tdBg = mazeArena(s, W, H, b, s.bgId); }   // floor tiles and a gold frame (maze/art.js)
     s.level.forEach(o => { clampObj(o); place(o); });
     s.player.setPosition(Phaser.Math.Clamp(s.player.x, b.x + 20, b.x + b.w - 20), Phaser.Math.Clamp(s.player.y, TD ? b.y + 20 : -1e9, gt - 30));
     updateSel();
@@ -568,7 +569,7 @@ export function createScene() {
   }
   // the backdrop picture (not for Clouds): behind everything, moving slower than the level (parallax); its home is the
   // camera position that shows the level's ground (the bottom screen; sideways levels: the first screen)
-  s.backdrop = addBackdrop(s);
+  s.backdrop = addBackdrop(s, () => s.scrolls && !HZ ? wb().h - s.VH : 0);
   if (!TD) {
     s.backdrop.set(s.bgId);
     s.events.on('postupdate', () => { const b = wb(); s.backdrop.sync(cam, HZ ? (MODE === 'left' ? b.x + b.w - s.VW : b.x) : 0, b.y + b.h - s.VH); });
@@ -815,7 +816,11 @@ export function createScene() {
     snapshot() { save(); return snap(); },
     music() { return s.music; },
     bg() { return s.bgId; },
-    setBg(id) { s.bgId = id; s.backdrop.set(id); s.clouds.forEach(c => c.setVisible(id === 'clouds')); save(); },   // the toolbar's Background menu
+    setBg(id) {
+      s.bgId = id;
+      if (TD) { s.tdBg.destroy(); s.tdBg = mazeArena(s, s.VW, s.VH, wb(), id); save(); return; }
+      s.backdrop.set(id); s.clouds.forEach(c => c.setVisible(id === 'clouds')); save();
+    },                                                                             // the panel's Background tab
     setMusic(id) { s.music = id; save(); },                                       // the toolbar's Music menu
     previewMusic(on) { s.musicPreview = on; },
     setVerify(on) { s.verify = on; },

@@ -4,6 +4,7 @@
 // first, the run is lost. The rules are in logic.js. Pipes and blocked squares can be made of the material tiles (rec.pipe,
 // rec.tex; copper pipes are drawn), and the blocked squares can take turns through up to 4 pictures (Use Images: img0..3).
 // Whatever a pipe is made of, its middle stays open, so the water always shows.
+import { bgAround, scenery } from '../scenery.js';
 import { playSfx } from '../sfx.js';
 import { canvasDensity } from '../density.js';
 import { countdown } from '../countdown.js';
@@ -65,7 +66,7 @@ export function pipesSvg(recIn, uid = '', edit = false, end = '') {
   let sd = 7; const rnd = () => { sd = (sd * 1103515245 + 12345) % 2147483648; return sd / 2147483648; };
   const board = solved(r, rnd), run = board ? trace(r, board).run.map(q => q.i) : [], blocked = blockedOf(r);
   const px = texSvg(r, id + 'p', 26), pics = usedImgs(r);
-  let g = `<rect x="${-W * 3}" y="${-H * 3}" width="${W * 7}" height="${H * 7}" fill="url(#${id}w)"/>`;
+  let g = `<rect x="${-W * 3}" y="${-H * 3}" width="${W * 7}" height="${H * 7}" fill="url(#${id}w)"/>${bgAround(r, -m, -m, W + 2 * m, H + 2 * m)}`;
   const stub = (side, i, wet) => {                                                // a pipe from the board's edge off the picture
     const d = SIDES.indexOf(side), [dx, dy] = DIRS4[d], x = dx ? (dx > 0 ? W : 0) : (i + .5) * S, y = dy ? (dy > 0 ? H : 0) : (i + .5) * S, far = S * 30, c = METAL[1];
     const l = (w, col) => `<path d="M${x} ${y}L${x + dx * far} ${y + dy * far}" stroke="${col}" stroke-width="${(w * S).toFixed(1)}"/>`;
@@ -110,7 +111,8 @@ export function playPipes(parent, recIn, opts = {}) {
   let phase = 'load', stopped = false, raf = 0, last = 0, W = 0, H = 0, d = 1, L = null, sprites = [], ms = 0, endMs = 0, tick = -1, drag = null, now = 0;
   let flow = 0, watered = false, wet = [], way = trace(rec, board), leak = null, drops = [], splashed = false, doneAt = 0;   // flow: pieces the water has gone through, the entrance pipe the first
   const mats = [...new Set([pipeTex.id, blockTex.id])].filter(id => id !== 'copper');
-  showWhile(parent, Promise.all([loadPics(mats.map(id => [id, matSrc(id)]), imgs), ...picIds.map((id, i) => picImg(id).then(im => { pics[i] = im; }, () => {}))])).then(() => {   // a picture that won't load: the texture shows instead
+  const scene = scenery(rec);
+  showWhile(parent, Promise.all([scene.ready, loadPics(mats.map(id => [id, matSrc(id)]), imgs), ...picIds.map((id, i) => picImg(id).then(im => { pics[i] = im; }, () => {}))])).then(() => {   // a picture that won't load: the texture shows instead
     if (stopped) return;
     if (L) paint();
     if (!deal) { phase = 'none'; if (opts.onFail) opts.onFail(findRoute(rec) ? 'Too few free squares to scatter the pieces. Take some blocks away.' : 'The blocks leave no way through.'); return; }
@@ -150,6 +152,7 @@ export function playPipes(parent, recIn, opts = {}) {
     const x = bg.getContext('2d'), { s } = L; x.setTransform(d, 0, 0, d, 0, 0);
     x.fillStyle = WALL2; x.fillRect(0, 0, W, H); x.fillStyle = WALL;
     for (let y = 0, i = 0; y < H; y += 26, i++) for (let q = i % 2 ? -34 : 0; q < W; q += 68) x.fillRect(q + 1, y + 1, 66, 24);   // bricks
+    scene.draw(x, 0, 0, W, H);
     x.translate(L.x, L.y);
     const f = s * .1; x.fillStyle = 'rgba(0,0,0,.3)'; box(x, -f, -f + s * .08, C * s + 2 * f, R * s + 2 * f, s * .14); x.fill();
     x.fillStyle = FRAME; box(x, -f, -f, C * s + 2 * f, R * s + 2 * f, s * .14); x.fill();

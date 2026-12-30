@@ -7,6 +7,7 @@
 // colour has a picture shows a strip of it (cover-cropped to the starting block, so a sliced block keeps its part).
 // Record: { id, mode: 'stack', speed, width, colors, count, useImgs, img0..img6, imgBy0..6, updated, name, level: [], player: {} }.
 // tidyStack(rec) clamps a record.
+import { bgSvg, scenery } from '../scenery.js';
 import { showWhile } from '../art.js';
 import { PICTURES, isWebPic, picImg, picOf } from '../pictured/engine.js';
 import { playSfx } from '../sfx.js';
@@ -72,7 +73,7 @@ export function stackSvg(recIn, uid = '') {
   const wt = w0 * .64;
   t += `<rect x="${(200 - wt).toFixed(1)}" y="18" width="${wt.toFixed(1)}" height="18" rx="3" fill="#fff" opacity=".92"/>` +
        `<path d="M${(194 - wt).toFixed(1)} 27h-16m6-6-6 6 6 6" stroke="#fff" stroke-opacity=".7" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
-  return `<svg viewBox="0 0 240 180" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${BG[0]}"/><stop offset="1" stop-color="${BG[1]}"/></linearGradient>${syms}</defs><rect width="240" height="180" fill="url(#${id})"/>${t}</svg>`;
+  return `<svg viewBox="0 0 240 180" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${BG[0]}"/><stop offset="1" stop-color="${BG[1]}"/></linearGradient>${syms}</defs><rect width="240" height="180" fill="url(#${id})"/>${bgSvg(rec, 0, 0, 240, 180)}${t}</svg>`;
 }
 
 // playStack(parent, rec, opts) -> { stop, drop }. opts: onStart(), onScore(floors), onOver(floors), keys (listen for
@@ -87,7 +88,7 @@ export function playStack(parent, recIn, opts = {}) {
   size();
   const col = i => blockColour(pal, i, rec.count);
   // the colours' pictures: drawn once decoded (a block shows its colour if one fails)
-  const pics = [], crops = [], need = [];
+  const pics = [], crops = [], scene = scenery(rec), need = [scene.ready];
   for (let k = 0; k < rec.count; k++) { const id = blockImg(rec, k); if (id) need.push(picImg(id).then(im => { pics[k] = im; }, () => {})); }
   let raf = 0, alive = true, going = false, blocks, cur, chips = [], cam = 0, last = performance.now(), speed, base, level = 0;
   let t0 = performance.now();                                                    // the run's start: it speeds up with time (ramp.js)
@@ -142,7 +143,7 @@ export function playStack(parent, recIn, opts = {}) {
   }
   const bg = g.createLinearGradient(0, 0, W * .6, H); bg.addColorStop(0, BG[0]); bg.addColorStop(1, BG[1]);
   function draw() {
-    g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    g.fillStyle = bg; g.fillRect(0, 0, W, H); scene.draw(g, 0, 0, W, H);
     blocks.forEach((b, i) => paint(i, b.x, b.w, H - (i + 1) * BH + cam, b.o));
     chips.forEach(c => paint(c.i, c.x, c.w, c.y + cam, c.o));
     const cy = H - (blocks.length + 1) * BH + cam;                                // the sliding block: white, or its picture brightened

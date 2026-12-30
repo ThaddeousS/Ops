@@ -107,5 +107,5 @@ export function startTarget() {
   });
 
   goods(); bads(); drawPrev();
-  sh.finish();
+  sh.finish(drawPrev);
 }

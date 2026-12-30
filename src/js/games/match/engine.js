@@ -5,6 +5,7 @@
 // Use images (Premium in the creator): face k shows the Pictured gallery picture img<k>, each square its own slice of
 // it, so a board all on that face makes the whole picture. A face without a picture keeps its colour. A picture is a
 // gallery id or a searched web picture's id (then imgBy<k> is its credit, as Pictured's picBy).
+import { CHIP, bgSvg, scenery } from '../scenery.js';
 import { PICTURES, isWebPic, picImg, picOf } from '../pictured/engine.js';
 import { playSfx } from '../sfx.js';
 import { canvasDensity } from '../density.js';
@@ -76,7 +77,7 @@ export function matchSvg(rec, uid = '') {
   const W = 960, H = 720, cell = Math.min((W - 80) / r.cols, (H - 80) / r.rows), gap = cell * .08, x0 = (W - cell * r.cols) / 2, y0 = (H - cell * r.rows) / 2;
   // a face with a picture: one pattern over the whole board, so every square fills with its own part of it
   const pats = FACES.map((f, k) => { const im = k < r.faces && faceImg(r, k); return im ? `<pattern id="mtp${uid}${k}" patternUnits="userSpaceOnUse" x="${x0}" y="${y0}" width="${cell * r.cols}" height="${cell * r.rows}"><image href="${picOf(im).src}" width="${cell * r.cols}" height="${cell * r.rows}" preserveAspectRatio="xMidYMid slice"/></pattern>` : ''; });
-  let out = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="mtbg${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e2a5a"/><stop offset="1" stop-color="#14183a"/></linearGradient>${pats.join('')}</defs><rect width="${W}" height="${H}" fill="url(#mtbg${uid})"/>`;
+  let out = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="mtbg${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e2a5a"/><stop offset="1" stop-color="#14183a"/></linearGradient>${pats.join('')}</defs><rect width="${W}" height="${H}" fill="url(#mtbg${uid})"/>${bgSvg(r, 0, 0, W, H)}`;
   b.forEach((fi, i) => {
     const f = FACES[fi], x = x0 + (i % r.cols) * cell + gap / 2, y = y0 + Math.floor(i / r.cols) * cell + gap / 2, s = cell - gap;
     out += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${s.toFixed(1)}" height="${s.toFixed(1)}" rx="${(s * .18).toFixed(1)}" fill="${pats[fi] ? `url(#mtp${uid}${fi})` : f.c}" stroke="${f.d}" stroke-width="${(s * .06).toFixed(1)}"/>`;
@@ -113,7 +114,8 @@ export function playMatch(parent, recIn, opts = {}) {
   // the faces' pictures (Use images): the intro waits until they're decoded; one that fails keeps its colour
   const pics = FACES.map(() => null), cr = crop(C, Rw);
   let ready = false, count = null;
-  Promise.all(FACES.map((f, k) => { const id = k < F && faceImg(rec, k); return id ? picImg(id).then(im => { pics[k] = im; }, () => {}) : null; }))
+  const scene = scenery(rec);
+  Promise.all([scene.ready, ...FACES.map((f, k) => { const id = k < F && faceImg(rec, k); return id ? picImg(id).then(im => { pics[k] = im; }, () => {}) : null; })])
     .then(() => { if (stopped) return; ready = true; dirty = true; count = countdown(parent, 'Make ' + goalText(rec), onTouch('Tap', 'Click') + ' a square to turn it to its next face', () => stopped, () => { t0 = performance.now(); }); });
   const slice = (im, c, r, n = 1, m = 1) => { const kx = im.naturalWidth / 960, ky = im.naturalHeight / 720; return [(cr.x + c * cr.w / C) * kx, (cr.y + r * cr.h / Rw) * ky, cr.w / C * n * kx, cr.h / Rw * m * ky]; };
   const dens = canvasDensity();                                                  // device px per CSS px, lowered when frames run slow (density.js)
@@ -153,12 +155,12 @@ export function playMatch(parent, recIn, opts = {}) {
   };
   const draw = now => {
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
-    const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#1e2a5a'); bg.addColorStop(1, '#14183a'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#1e2a5a'); bg.addColorStop(1, '#14183a'); g.fillStyle = bg; g.fillRect(0, 0, W, H); scene.draw(g, 0, 0, W, H);
     // the goal chip: "Make every square [face] Red"
     const ch = L.chip, fs = Math.round(ch * .42); g.font = '800 ' + fs + 'px system-ui, sans-serif'; g.textBaseline = 'middle';
     const gim = pics[gi], t1 = gim ? 'Make the' : 'Make every square', t2 = gim ? (isWebPic(faceImg(rec, gi)) ? 'picture' : picOf(faceImg(rec, gi)).name + ' picture') : goal.name, w1 = g.measureText(t1).width, w2 = g.measureText(t2).width, sw = ch * .62;
     const cw = w1 + w2 + sw + ch * 1.1, cx = (W - cw) / 2, cy = L.top;
-    rr(cx, cy, cw, ch, ch / 2); g.fillStyle = 'rgba(255,255,255,.12)'; g.fill();
+    rr(cx, cy, cw, ch, ch / 2); g.fillStyle = scene.id ? CHIP : 'rgba(255,255,255,.12)'; g.fill();
     const intro = !playAt ? Math.min(1, (now - t0) / 300) : 1, pulse = !playAt ? .5 + .5 * Math.sin((now - t0) / 140) : 0;
     g.globalAlpha = intro; g.fillStyle = '#fff'; g.fillText(t1, cx + ch * .4, cy + ch / 2);
     g.save(); g.translate(cx + ch * .4 + w1 + ch * .2 + sw / 2, cy + ch / 2); g.scale(1 + pulse * .12, 1 + pulse * .12);

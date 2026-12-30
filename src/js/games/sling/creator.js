@@ -88,5 +88,5 @@ export function startSling() {
   wrap.append(r, rl, mk('small', 'pxnote', 'Each shot left over when the last block falls is worth a bonus.'));
 
   drawPrev();
-  sh.finish();
+  sh.finish(drawPrev);
 }

@@ -52,5 +52,5 @@ export function startPictured() {
     sizeBtns.forEach(([id, b]) => { b.classList.toggle('sel', id === rec.size); b.setAttribute('aria-pressed', String(id === rec.size)); });
   };
   mark(); drawPrev();
-  sh.finish();
+  sh.finish(drawPrev);
 }

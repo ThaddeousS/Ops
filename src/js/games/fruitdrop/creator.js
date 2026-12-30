@@ -108,5 +108,5 @@ export function startFruitDrop() {
   choices('Character speed', RUNS, 'run', i => arrows(i, x => `<path d="M${x - 3} 5l7 7-7 7"/>`));
 
   goods(); bads(); drawPrev();
-  sh.finish();
+  sh.finish(drawPrev);
 }

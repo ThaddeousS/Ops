@@ -82,5 +82,5 @@ export function startCopycat() {
   swatches();
 
   drawPrev();
-  sh.finish();
+  sh.finish(drawPrev);
 }

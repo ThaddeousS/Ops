@@ -9,6 +9,7 @@
 // Use Images (Premium, games/faces.js): img0..img5, one per ITEMS entry, in place of its art; imgBy<k> a web picture's credit.
 // Record: { id, mode: 'digdown', cols, rows, who, tone, useImgs, img0..img5, imgBy0..5, music, updated, name,
 //   level: [{ kind: 'good' | 'bad', c, r, s }], player: {} }.
+import { bgSvg, scenery } from '../scenery.js';
 import { PICTURES, isWebPic, picImg, picOf } from '../pictured/engine.js';
 import { playSfx } from '../sfx.js';
 import { canvasDensity } from '../density.js';
@@ -54,14 +55,14 @@ export const digIcon = (r, id) => `<defs>${soil(id + 's', 16)}</defs><path d="M0
 export function digSvg(recIn, uid = '') {
   const r = tidyDig({ ...recIn }), id = 'dg' + String(uid + (recIn.id || '')).replace(/[^\w-]/g, ''), of = k => { const l = kindsUsed(r).filter(i => i.k === k).map(i => i.id); return l.length ? l : ITEMS.filter(i => i.k === k).map(i => i.id); }, g = of('good'), b = of('bad'), C = 40, X = 0, Y = 60;
   const dug = [[2, 0], [2, 1], [3, 1]], at = [[4, 1, g[0]], [1, 1, b[0]], [3, 2, b[1 % b.length]], [0, 2, g[1 % g.length]], [5, 0, b[2 % b.length]], [5, 2, g[2 % g.length]]];
-  return `<svg viewBox="0 0 240 180" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs>${soil(id + 's', 40)}</defs><image href="${FRUIT_ART.backdrop.src}" width="240" height="100" preserveAspectRatio="xMidYMin slice"/><rect y="${Y}" width="240" height="120" fill="url(#${id}s)"/><path d="M0 ${Y - 3}H240V${Y + 5}H0z" fill="#5fae4b"/>`
+  return `<svg viewBox="0 0 240 180" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs>${soil(id + 's', 40)}</defs>${bgSvg(r, 0, -90, 240, 154) || `<image href="${FRUIT_ART.backdrop.src}" width="240" height="100" preserveAspectRatio="xMidYMin slice"/>`}<rect y="${Y}" width="240" height="120" fill="url(#${id}s)"/><path d="M0 ${Y - 3}H240V${Y + 5}H0z" fill="#5fae4b"/>`
     + dug.map(([c, q]) => `<rect x="${X + c * C}" y="${Y + q * C - (q ? 0 : 3)}" width="${C}" height="${C + (q ? 0 : 3)}" fill="#3a2213"/>`).join('')
     + at.map(([c, q, s], i) => tile(r, s, X + c * C + 5, Y + q * C + 5, C - 10, id + i)).join('') + kid(r, FR.side + 2, X + 3.42 * C, Y + 2 * C - 1, 37) + '</svg>';
 }
 // the creator's board: every thing where it is, over dirt; squares and their things are <rect data-c data-r>
 export function boardSvg(r) {
-  const C = 40, w = r.cols * C, h = r.rows * C;
-  return `<svg viewBox="-6 -54 ${w + 12} ${h + 66}" xmlns="http://www.w3.org/2000/svg"><defs>${soil('dgs', 40)}</defs><rect x="-400" y="0" width="${w + 800}" height="${h + 400}" fill="url(#dgs)"/><rect x="-400" y="-4" width="${w + 800}" height="7" fill="#5fae4b"/><rect width="${w}" height="${h}" fill="#3a2213" fill-opacity=".55"/>`
+  const C = 40, w = r.cols * C, h = r.rows * C, big = Math.max(w + 12, (h + 66) * 1.4);   // big: the background picture's width
+  return `<svg viewBox="-6 -54 ${w + 12} ${h + 66}" xmlns="http://www.w3.org/2000/svg"><defs>${soil('dgs', 40)}</defs>${bgSvg(r, w / 2 - big / 2, -54 - big * .3, big, big * .64)}<rect x="-400" y="0" width="${w + 800}" height="${h + 400}" fill="url(#dgs)"/><rect x="-400" y="-4" width="${w + 800}" height="7" fill="#5fae4b"/><rect width="${w}" height="${h}" fill="#3a2213" fill-opacity=".55"/>`
     + kid(r, FR.idle, w / 2, -3, 46) + r.level.map((o, i) => tile(r, o.s, o.c * C + 2, o.r * C + 2, C - 4, 'dgb' + i)).join('')
     + Array.from({ length: r.cols * r.rows }, (_, i) => `<rect class="dgcell" data-c="${i % r.cols}" data-r="${i / r.cols | 0}" x="${i % r.cols * C + 1}" y="${(i / r.cols | 0) * C + 1}" width="${C - 2}" height="${C - 2}" rx="5" fill="#fff" fill-opacity="0" stroke="#fff" stroke-opacity=".28" stroke-dasharray="4 4"/>`).join('') + '</svg>';
 }
@@ -84,7 +85,8 @@ export function playDig(parent, recIn, opts = {}) {
   const at = new Map(rec.level.map(o => [o.c + ',' + o.r, { ...o, got: false }])), dug = new Set(), key = (a, b) => a + ',' + b, held = [], bits = [], fx = [], pics = {}, dens = canvasDensity();
   const left = () => [...at.values()].filter(o => o.kind === 'good' && !o.got), to = ph => { phase = ph; t = 0; };
   let sheet = null, sky = null;
-  showWhile(host, Promise.all([materialsReady(), loadPic(ART[skinOf(rec)].src).then(im => { sheet = im; }), loadPic(FRUIT_ART.backdrop.src).then(im => { sky = im; }),
+  const scene = scenery(rec);
+  showWhile(host, Promise.all([scene.ready, materialsReady(), loadPic(ART[skinOf(rec)].src).then(im => { sheet = im; }), loadPic(FRUIT_ART.backdrop.src).then(im => { sky = im; }),
     ...kindsUsed(rec).map(({ id }) => { const w = itemImg(rec, id), art = () => loadPic(artOf(id).src || artOf(id)).then(im => { pics[id] = im; }); return w ? picImg(w).then(im => { pics[id] = im; im.isPic = true; }, art) : art(); })])).then(() => {
     if (stopped) return;
     vw = 0; phase = 'count';
@@ -102,7 +104,7 @@ export function playDig(parent, recIn, opts = {}) {
     X = (w - cols * C) / 2; const spare = h - top - chip * 2.1 - (rows + 1.45) * C; Y = top + chip * 2.1 + C * 1.05 + Math.max(0, spare * .45);
     const b = back.getContext('2d'); b.setTransform(d, 0, 0, d, 0, 0); b.imageSmoothingQuality = 'high'; b.fillStyle = BG[0]; b.fillRect(0, 0, w, h);
     const tex = (q, id, size) => { const p = q.createPattern(matImg(id), 'repeat'), k = size / matImg(id).naturalWidth; p.setTransform(new DOMMatrix([k, 0, 0, k, X, Y])); return p; };
-    if (sky) {                                                                      // the hills, and their mirror image to either side of them on a wide screen
+    if (!scene.draw(b, 0, 0, w, Y + 2) && sky) {                                                                      // the hills, and their mirror image to either side of them on a wide screen
       const ih = Y * 1.4, iw = ih * sky.naturalWidth / sky.naturalHeight, side = Math.ceil((w / iw - 1) / 2);
       for (let i = -side; i <= side; i++) { b.save(); b.translate(w / 2 + i * iw, Y + 2 - ih * .74); if (i % 2) b.scale(-1, 1); b.drawImage(sky, -iw / 2 - .5, 0, iw + 1, ih); b.restore(); }
     }

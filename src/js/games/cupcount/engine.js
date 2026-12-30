@@ -7,6 +7,7 @@
 // The arrows and the Check button are drawn on the canvas, so recorded runs show them; see-through page buttons
 // (.cubtn, cupcount.css) lie over them for taps, the keyboard and screen readers.
 // Record: { id, mode: 'cupcount', cups, each, jumps, speed, good, tex, useImgs, img0, imgBy0, music, updated, name, level: [], player: {} }.
+import { TABLES, behindTable, scenery, tableSvg } from '../scenery.js';
 import { PICTURES, isWebPic, picImg, picOf } from '../pictured/engine.js';
 import { playSfx } from '../sfx.js';
 import { canvasDensity } from '../density.js';
@@ -51,7 +52,7 @@ function float(n, w, h, most) {
 export function cupsSvg(recIn, uid = '') {                                        // thumbnail: the start, the objects floating over their cups
   const r = tidyCups({ ...recIn }), id = 'cu' + String(uid + (recIn.id || '')).replace(/[^\w-]/g, ''), n = r.cups, cell = 228 / n, w = Math.min(60, cell * .84), h = w * CH / CW, y = 158;
   const at = float(r.each, Math.min(cell * .94, w * 1.3), 158 - h - 22, w * .5);
-  return `<svg viewBox="0 0 240 180" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><image href="${ART.table.src}" width="240" height="180" preserveAspectRatio="xMidYMid slice"/>`
+  return `<svg viewBox="0 0 240 180" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">${tableSvg(r, TABLES.cupcount, ART.table.src, id)}`
     + Array.from({ length: n }, (_, i) => { const x = 6 + cell * (i + .5); return `<ellipse cx="${x}" cy="${y - 2}" rx="${w * .46}" ry="${w * .1}" fill="#000" opacity=".28"/>` + layer(x - w / 2, y - h, w, backIn) + at.map((p, k) => objSvg(r, id + 'o' + i + '-' + k, x + p.x - p.s / 2, y - h - 2 + p.y - p.s / 2, p.s)).join('') + layer(x - w / 2, y - h, w, frontIn(id + 'f' + i)) + mark(x, y - h * .4, w * .36, r.each); }).join('') + '</svg>';
 }
 
@@ -76,7 +77,8 @@ export function playCups(parent, recIn, opts = {}) {
   let cups = Array.from({ length: n }, () => ({ x: 0, y: 0, count: rec.each, guess: rec.each, squash: 0, out: 0, ok: null })), box = { w: 0, h: 0, cell: 60 };   // out: objects counted so far
   const fx = [], dens = canvasDensity();                                          // device px per CSS px, lowered when frames run slow (density.js)
   const id0 = objImg(rec);
-  showWhile(host, Promise.all([loadArt().then(a => { [table, backPic, frontPic] = a; }), id0 ? picImg(id0).then(im => { pic = im; }, () => {}) : null])).then(() => {
+  const scene = scenery(rec);
+  showWhile(host, Promise.all([scene.ready, loadArt().then(a => { [table, backPic, frontPic] = a; }), id0 ? picImg(id0).then(im => { pic = im; }, () => {}) : null])).then(() => {
     if (stopped) return;
     vw = 0; phase = 'count';
     countdown(host, 'Count what\u2019s in each cup', 'Every cup starts with ' + things(rec, rec.each) + '. Watch them jump, then set each cup\u2019s number', () => stopped, () => { if (opts.onStart) opts.onStart(); if (opts.onScore) opts.onScore(0); to('show'); playSfx('pickup', .4); });
@@ -98,7 +100,7 @@ export function playCups(parent, recIn, opts = {}) {
     for (let r = 0, i = 0; r < rows; r++) { const m = Math.min(cols, n - i); for (let c = 0; c < m; c++, i++) { cups[i].x = w / 2 + (c - (m - 1) / 2) * cell; cups[i].y = y0 + spare * (r + 1) + rowH * (r + 1) - UNDER; } }
     check = { x: w / 2, y: h - FOOT / 2 - 2, w: Math.min(260, w * .84), h: 48 };
     const b = back.getContext('2d'); b.setTransform(d, 0, 0, d, 0, 0); b.imageSmoothingQuality = 'high'; b.fillStyle = BG[1]; b.fillRect(0, 0, w, h);
-    if (table) { const s = Math.max(w / table.naturalWidth, h / table.naturalHeight), iw = table.naturalWidth * s, ih = table.naturalHeight * s; b.drawImage(table, (w - iw) / 2, (h - ih) * .75, iw, ih); }
+    if (table) { const s = Math.max(w / table.naturalWidth, h / table.naturalHeight), iw = table.naturalWidth * s, ih = table.naturalHeight * s; b.drawImage(table, (w - iw) / 2, (h - ih) * .75, iw, ih); behindTable(b, scene, table, TABLES.cupcount, (w - iw) / 2, (h - ih) * .75, s * table.naturalWidth / 1024, w); }
     const cup = im => { const c = canvas(cw * d, ch * d); if (im) { const q = c.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(im, 0, 0, c.width, c.height); } return c; };
     backC = cup(backPic); frontC = cup(frontPic); obj = objectPic(cw * .5 * d, objectOf(rec.good), texOf(rec.tex), pic);
     placeButtons();

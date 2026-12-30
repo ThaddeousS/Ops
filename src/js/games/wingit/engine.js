@@ -5,12 +5,13 @@
 // Use Images (Premium, games/faces.js): img0..img3, which the obstacles take turns through, stacked up each obstacle in
 // place of its texture (the rim at the opening keeps the texture); imgBy<k> a web picture's credit.
 // Record: { id, mode: 'wingit', bird, speed, dist, tex, useImgs, img0..img3, imgBy0..3, music, updated, name, level: [], player: {} }.
+import { bgOf, bgSrcOf, bgSvg } from '../scenery.js';
 import { PICTURES, isWebPic, picImg, picOf } from '../pictured/engine.js';
 import { playSfx } from '../sfx.js';
 import { canvasDensity } from '../density.js';
 import { countdown, onTouch } from '../countdown.js';
 import { matImg, matSrc, materialsReady } from '../materials.js';
-import { bgSrc } from '../platformer/backgrounds.js';
+import { sceneSrc } from '../platformer/backgrounds.js';
 import { WING_ART as ART } from './wingit-data.js';
 import { loadPic } from '../art.js';
 import { FALL, FLAP, GAP, GRAV, GROUND, H, LIP, LIP_H, PICS, PTS, PW, R, birdOf, distOf, nextGap, speedAt, speedOf, texOf, tidyBase } from './logic.js';
@@ -45,14 +46,13 @@ export const texIcon = (id, img = null) => { const r = { tex: id }, q = 'wi' + i
 export function wingSvg(recIn, uid = '') {
   const r = tidyWing({ ...recIn }), id = 'wi' + String(uid + (recIn.id || '')).replace(/[^\w-]/g, ''), im = usedImgs(r), u = .27, g = 162;
   const gap = { close: 82, medium: 108, far: 138 }[r.dist];
-  return `<svg viewBox="0 0 240 180" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">${shade(id)}<image href="${ART.back.src}" width="240" height="180" preserveAspectRatio="xMidYMax slice"/>`
+  return `<svg viewBox="0 0 240 180" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">${shade(id)}${bgSvg(r, 0, 0, 240, 170) || `<image href="${ART.back.src}" width="240" height="180" preserveAspectRatio="xMidYMax slice"/>`}`
     + [[0, 66], [1, 104], [2, 78]].map(([i, cy]) => pipeSvg(r, id, i, 120 + (i - .5) * gap, cy, u, g, im.length ? im[i % im.length] : null)).join('')
     + `<defs><pattern id="${id}g" patternUnits="userSpaceOnUse" y="${g}" width="18" height="18"><image href="${matSrc('dirt')}" width="18" height="18"/></pattern></defs><rect y="${g}" width="240" height="20" fill="url(#${id}g)"/><rect y="${g}" width="240" height="4.5" fill="#5bbf6a"/>${figure(r.bird, 0, 98, 66, 40)}</svg>`;
 }
 
 /* -------------------------------------------------------------------- play */
 const OVER_MS = 1300, STEP = 1 / 120, BIRD_W = 92, FIRST = 620, TILE = 64;         // BIRD_W: the art's width; FIRST: from the start to the first obstacle
-let backPic = null;
 // playWing(parent, rec, opts) -> { stop, flap }. opts: top (keep clear of a score bar), keys (listen for Space, Enter, W
 // and the up arrow itself; the feed passes flaps in through ctx.onSpace instead), onStart(), onScore(points, obstacles
 // cleared), onOver(points, cleared).
@@ -66,8 +66,7 @@ export function playWing(parent, recIn, opts = {}) {
   let vw = 0, vh = 0, dpr = 1, k = 1, VW = 400, VB = H, top = 0, bx = 120, stopped = false, raf = 0, phase = 'load', last = 0, acc = 0, overAt = 0, flapAt = -1e9;
   let dist = 0, y = 380, vy = 0, turn = 0, cleared = 0, speed = speedOf(rec.speed).v, scroll = 0, bird = null, scene = null, hitAt = -1e9, bodies = [], lip = null;
   const pipes = [], fx = [], feathers = [], pics = [], dens = canvasDensity();      // device px per CSS px, lowered when frames run slow (density.js)
-  if (!backPic) backPic = loadPic(bgSrc('mountains'));
-  Promise.all([loadPic(A.src).then(i => { bird = i; }), backPic.then(i => { scene = i; }), materialsReady(), ...ids.map((id, i) => picImg(id).then(im => { pics[i] = im; }, () => {}))])
+  Promise.all([loadPic(A.src).then(i => { bird = i; }), loadPic(bgOf(rec) ? bgSrcOf(rec) : sceneSrc('mountains')).then(i => { scene = i; }), materialsReady(), ...ids.map((id, i) => picImg(id).then(im => { pics[i] = im; }, () => {}))])
     .then(() => { if (!stopped) { vw = 0; phase = 'ready'; countdown(parent, 'Fly through the openings', onTouch('Tap', 'Click or press Space') + ' to flap. It starts by itself', () => stopped, begin); } });                   // vw = 0: laid out again, now with the pictures
 
   const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; };

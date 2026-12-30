@@ -10,6 +10,7 @@
 // the same), how many lanes (LANES, 3 to 6; colours LANE_COLS). Use Images (Premium, games/faces.js): img0..img5,
 // one per lane, shown inside that lane's notes, rimmed in its colour; imgBy<k> a web picture's credit.
 // Record: { id, mode: 'notedrop', song, speed, lanes, useImgs, img0..img5, imgBy0..5, updated, name, level: [], player: {} }.
+import { bgSvg, scenery } from '../scenery.js';
 import { PICTURES, isWebPic, picImg, picOf } from '../pictured/engine.js';
 import { COLOURS, colourOf } from '../target/engine.js';
 import { playPiano, playSfx } from '../sfx.js';
@@ -114,7 +115,7 @@ export function noteDropSvg(recIn, uid = '') {
     const k = lane(nt.midi), x = k * lw + lw / 2, im = laneImg(r, k);
     t += noteAt(x, y, nr, laneCol(r, k), id + 'b' + k, im ? id + 's' + k : null);
   });
-  return `<svg viewBox="0 0 240 180" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs>${defs}</defs><rect width="240" height="180" fill="url(#${id}g)"/>${t}</svg>`;
+  return `<svg viewBox="0 0 240 180" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs>${defs}</defs><rect width="240" height="180" fill="url(#${id}g)"/>${bgSvg(r, 0, 0, 240, 180)}${t}</svg>`;
 }
 
 // plays the start of a song on the piano (the creator's song buttons); returns a stop function
@@ -153,7 +154,8 @@ export function playNoteDrop(parent, recIn, opts = {}) {
   const nr = () => Math.max(14, Math.min(lw() * .32, 34)), hitY = () => keyY() - nr() * 1.6;
   const startY = () => top() + chipH() + 26;                                     // where notes come into view
   const yAt = (t, now) => hitY() - (t - (now - songAt)) / fall * (hitY() - startY());
-  Promise.all(Array.from({ length: n }, (_, k) => { const id = laneImg(rec, k); return id ? picImg(id).then(im => { pics[k] = im; }, () => {}) : null; }))
+  const scene = scenery(rec);                                                     // the background picture, if one is set (scenery.js)
+  Promise.all([scene.ready, ...Array.from({ length: n }, (_, k) => { const id = laneImg(rec, k); return id ? picImg(id).then(im => { pics[k] = im; }, () => {}) : null; })])
     .then(() => { if (!stopped) { phase = 'intro'; t0 = performance.now(); count = countdown(parent, 'Play each note as it reaches its circle', (opts.keys ? onTouch('Tap its key', 'Click its key or press 1 to ' + n) : 'Tap its key') + ', and hold the ones with a tail', () => stopped); } });
 
   const judge = (k, now) => {                                                    // a tap on lane k: the nearest open note there in reach
@@ -235,7 +237,7 @@ export function playNoteDrop(parent, recIn, opts = {}) {
   };
   const draw = now => {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, BG[0]); bg.addColorStop(1, BG[1]); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, BG[0]); bg.addColorStop(1, BG[1]); g.fillStyle = bg; g.fillRect(0, 0, W, H); scene.draw(g, 0, 0, W, H);
     const X = bx(), L = lw(), R = nr(), hy = hitY(), ky = keyY(), kh = keyH(), sy = startY();
     // lanes: a faint stripe of each colour, brighter while pressed
     for (let k = 0; k < n; k++) {

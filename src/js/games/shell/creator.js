@@ -96,5 +96,5 @@ export function startShellGame() {
   slider('Rounds', 'rounds', ROUNDS.min, ROUNDS.max, 'Number of rounds');
 
   goods(); texs(); bads(); drawPrev();
-  sh.finish();
+  sh.finish(drawPrev);
 }

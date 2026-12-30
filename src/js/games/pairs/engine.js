@@ -7,6 +7,7 @@
 // a web picture's credit. Two pairs given the same picture match each other (lookOf).
 // Card backs: BACKS in logic.js; the free ones are drawn here (BACK_SVG), the premium ones are art (pairs-data.js).
 // Record: { id, mode: 'pairs', back, useImgs, img0..img19, imgBy0..19, music, updated, name, level: [{ kind: 'pair', s }], player: {} }.
+import { bgSvg, scenery } from '../scenery.js';
 import { PICTURES, isWebPic, picImg, picOf } from '../pictured/engine.js';
 import { playSfx } from '../sfx.js';
 import { canvasDensity } from '../density.js';
@@ -59,7 +60,7 @@ export function pairsSvg(recIn, uid = '', faces = false) {
   const r = tidyPairs({ ...recIn }), id = 'pr' + String(uid + (r.id || '')).replace(/[^\w-]/g, ''), W = 960, H = 720, pad = 36, n = r.level.length * 2;
   const L = layOut(n, W - pad * 2, H - pad * 2, RATIO, 300), g = L.ch * .035, ids = mix([...r.level.keys(), ...r.level.keys()], rng(9));
   const t = ids.map((k, i) => { const [x, y] = L.at[i]; return useAt(faces || (i * 7 + 2) % 10 < 3 ? id + 's' + k : id + 'b', pad + x - L.cw / 2 + g, pad + y - L.ch / 2 + g, L.cw - g * 2, L.ch - g * 2); }).join('');
-  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${BG[0]}"/><stop offset="1" stop-color="${BG[1]}"/></linearGradient>${defsOf(r, id, [...r.level.keys()])}</defs><rect width="${W}" height="${H}" fill="url(#${id}g)"/>${t}</svg>`;
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${BG[0]}"/><stop offset="1" stop-color="${BG[1]}"/></linearGradient>${defsOf(r, id, [...r.level.keys()])}</defs><rect width="${W}" height="${H}" fill="url(#${id}g)"/>${bgSvg(r, 0, 0, W, H)}${t}</svg>`;
 }
 
 /* -------------------------------------------------------------------- play */
@@ -77,7 +78,8 @@ export function playPairs(parent, recIn, opts = {}) {
   const introMs = n * DEAL_STEP + DEAL_MS;
   const art = [], pics = []; let back = null;
   let stopped = false, raf = 0, W = 0, H = 0, dpr = 1, L = null, sprites = null, ready = false, count = null, t0 = 0, playAt = 0, wonAt = 0, done = false, dirty = true, lastSec = -1, open = [], downAt = 0, found = 0, tries = 0;
-  showWhile(parent, Promise.all([loadPic(backSrc(rec.back)).then(i => { back = i; }),
+  const scene = scenery(rec);
+  showWhile(parent, Promise.all([scene.ready, loadPic(backSrc(rec.back)).then(i => { back = i; }),
     ...rec.level.flatMap((o, k) => { const id = pairImg(rec, k); return [loadPic(SYM_ART[o.s]).then(i => { art[k] = i; }), id ? picImg(id).then(i => { pics[k] = i; }, () => {}) : null]; })
   ])).then(() => { if (stopped) return; ready = true; sprites = null; dirty = true; t0 = performance.now(); playSfx('shuffle', .4); count = countdown(parent, 'Find the cards that match', onTouch('Tap', 'Click') + ' two cards at a time to turn them over', () => stopped); });
 
@@ -120,7 +122,7 @@ export function playPairs(parent, recIn, opts = {}) {
   };
   const draw = now => {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, BG[0]); bg.addColorStop(1, BG[1]); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, BG[0]); bg.addColorStop(1, BG[1]); g.fillStyle = bg; g.fillRect(0, 0, W, H); scene.draw(g, 0, 0, W, H);
     if (!ready) return;
     if (!sprites) build();
     cards.forEach((o, i) => { if (!o.flipAt || now - o.flipAt >= FLIP_MS) drawCard(o, i, now); });

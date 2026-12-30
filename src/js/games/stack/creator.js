@@ -74,5 +74,5 @@ export function startStack() {
   swatches();
 
   drawPrev();
-  sh.finish();
+  sh.finish(drawPrev);
 }

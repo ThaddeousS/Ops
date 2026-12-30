@@ -157,5 +157,5 @@ export function startParking() {
   slider('Rows', 'rows', 'short', 'tall');
 
   drawPrev(); buttons(); judge();
-  sh.finish();
+  sh.finish(drawPrev);
 }

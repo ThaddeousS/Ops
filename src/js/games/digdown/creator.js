@@ -119,5 +119,5 @@ export function startDigDown() {
   });
 
   palette(); looks.forEach(f => f()); shown();
-  sh.finish();
+  sh.finish(drawPrev);
 }

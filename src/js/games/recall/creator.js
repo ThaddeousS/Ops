@@ -154,5 +154,5 @@ export function startRecall() {
   wrap.appendChild(mk('small', 'pxnote', 'A bigger board gives players more places to get wrong. A smaller one drops the bricks that no longer fit.'));
 
   palette(); shown();
-  sh.finish();
+  sh.finish(drawPrev);
 }

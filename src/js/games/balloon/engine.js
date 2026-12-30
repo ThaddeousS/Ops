@@ -7,6 +7,7 @@
 // Use Images (Premium, games/faces.js): img0 is the right balloon's picture, img1..img5 the wrong ones', with
 // imgBy<k> (a web picture's credit); a balloon with a picture shows it inside the balloon, rimmed in its colour.
 // Record: { id, mode: 'balloon', speed, good, colors, bad0..bad4, useImgs, img0..img5, imgBy0..5, updated, name, level: [], player: {} }.
+import { bgSvg, scenery } from '../scenery.js';
 import { PICTURES, isWebPic, picImg, picOf } from '../pictured/engine.js';
 import { COLOURS, colourOf } from '../target/engine.js';
 import { playSfx } from '../sfx.js';
@@ -73,14 +74,13 @@ export function balloonSvg(recIn, uid = '') {
   const spots = [[120, 78, 30], [48, 112, 20], [190, 50, 19], [80, 40, 15], [200, 138, 21], [150, 150, 14]];
   let defs = `<linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${BG[0]}"/><stop offset="1" stop-color="${BG[1]}"/></linearGradient>`, t = '';
   for (let k = 0; k < r.colors; k++) { defs += gradDef(id + 'b' + k, kindCol(r, k)); if (kindImg(r, k)) defs += picSym(id + 's' + k, kindImg(r, k)); }
-  t += '<g fill="#fff" opacity=".08"><ellipse cx="60" cy="150" rx="46" ry="12"/><ellipse cx="190" cy="96" rx="38" ry="10"/></g>';
   spots.forEach(([x, y, rad], i) => {
     const k = i === 0 ? 0 : 1 + (i - 1) % (r.colors - 1), ry = rad * 1.18, im = kindImg(r, k);
     if (im) defs += `<symbol id="${id}s${k}p${i}" viewBox="0 0 960 720" preserveAspectRatio="xMidYMid slice"><use href="#${id}s${k}" width="960" height="720"/></symbol>`;
     t += `<path d="M${x} ${y + ry * 1.1}q${-rad * .3} ${ry * .5} 0 ${ry}t0 ${ry * .8}" fill="none" stroke="#cbd5e1" stroke-width="1.3" opacity=".8"/>`;
     t += balloonSvgAt(x, y, rad, ry, kindCol(r, k), id + 'b' + k, im ? id + 's' + k + 'p' + i : null);
   });
-  return `<svg viewBox="0 0 240 180" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs>${defs}</defs><rect width="240" height="180" fill="url(#${id}g)"/>${t}</svg>`;
+  return `<svg viewBox="0 0 240 180" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs>${defs}</defs><rect width="240" height="180" fill="url(#${id}g)"/>${bgSvg(r, 0, 0, 240, 180)}${t}</svg>`;
 }
 
 // playBalloon(parent, rec, opts) -> { stop }. opts: top (keep clear of a score bar), onStart(), onScore(hits),
@@ -104,7 +104,8 @@ export function playBalloon(parent, recIn, opts = {}) {
   const top = () => Math.max(0, opts.top || 0) + 12, chipH = () => Math.max(34, Math.min(46, H * .06));
   const topLine = () => top() + chipH() + 34;                                    // a balloon whose bottom passes this has got away
   const rxOf = () => Math.max(24, Math.min(58, Math.min(W * .085, H * .055)));
-  Promise.all(Array.from({ length: kinds }, (_, k) => { const id = kindImg(rec, k); return id ? picImg(id).then(im => { pics[k] = im; }, () => {}) : null; }))
+  const scene = scenery(rec);                                                     // the background picture, if one is set (scenery.js)
+  Promise.all([scene.ready, ...Array.from({ length: kinds }, (_, k) => { const id = kindImg(rec, k); return id ? picImg(id).then(im => { pics[k] = im; }, () => {}) : null; })])
     .then(() => { if (!stopped) { phase = 'intro'; t0 = performance.now(); count = countdown(parent, 'Pop only ' + aimText(rec), onTouch('Tap', 'Click') + ' them before they float away', () => stopped); } });
 
   const spawn = now => {
@@ -188,9 +189,7 @@ export function playBalloon(parent, recIn, opts = {}) {
   };
   const draw = now => {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, BG[0]); bg.addColorStop(1, BG[1]); g.fillStyle = bg; g.fillRect(0, 0, W, H);
-    g.fillStyle = 'rgba(255,255,255,.06)';                                       // two soft clouds drifting
-    [[.25, .7, .2], [.75, .45, .16]].forEach(([fxp, fy, fw], i) => { const cx = ((fxp * W + now * .006 * (i + 1)) % (W * 1.4)) - W * .2; g.beginPath(); g.ellipse(cx, fy * H, W * fw, W * fw * .28, 0, 0, Math.PI * 2); g.fill(); });
+    const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, BG[0]); bg.addColorStop(1, BG[1]); g.fillStyle = bg; g.fillRect(0, 0, W, H); scene.draw(g, 0, 0, W, H);
     if (flash && now - flash < 260) { g.fillStyle = `rgba(239,68,68,${.28 * (1 - (now - flash) / 260)})`; g.fillRect(0, 0, W, H); }
     balloons.forEach(b => {
       if (b.popped) return;
@@ -223,7 +222,7 @@ export function playBalloon(parent, recIn, opts = {}) {
     const ms = 11, gap = 30, sx = W / 2 - gap * (STRIKES - 1) / 2, sy = ty + ch + 18;
     for (let i = 0; i < STRIKES; i++) {
       const on = i < strikes, x = sx + i * gap;
-      g.lineWidth = 4; g.lineCap = 'round'; g.strokeStyle = on ? '#ef4444' : 'rgba(255,255,255,.22)';
+      g.lineWidth = 4; g.lineCap = 'round'; g.strokeStyle = on ? '#ef4444' : scene.id ? 'rgba(10,14,36,.45)' : 'rgba(255,255,255,.22)';
       g.beginPath(); g.moveTo(x - ms / 1.6, sy - ms / 1.6); g.lineTo(x + ms / 1.6, sy + ms / 1.6); g.moveTo(x + ms / 1.6, sy - ms / 1.6); g.lineTo(x - ms / 1.6, sy + ms / 1.6); g.stroke();
     }
     if (phase === 'load') {

@@ -6,6 +6,7 @@
 // Use Images (Premium, games/faces.js): img0 is the right fruit's picture, img1..img5 the wrong ones' (round, ringed in
 // the fruit's colour), imgBy<k> a web picture's credit.
 // Record: { id, mode: 'fruitdrop', speed, run, who, tone, good, count, bads, bad0..bad4, useImgs, img0..img5, imgBy0..5, music, updated, name, level: [], player: {} }.
+import { bgOf, bgSvg, scenery } from '../scenery.js';
 import { PICTURES, isWebPic, picImg, picOf } from '../pictured/engine.js';
 import { playSfx } from '../sfx.js';
 import { rampAt } from '../ramp.js';
@@ -14,6 +15,8 @@ import { countdown, onTouch } from '../countdown.js';
 import { FRUIT_ART as ART } from './fruitdrop-data.js';
 import { loadPics } from '../art.js';
 import { BADS, FEET, HALF, HANG, PTS, RIM, TIME_MS, W, fruitOf, plan, runOf, tidyBase } from './logic.js';
+
+const MEADOW = .592;                                               // where the meadow starts in the farm picture, as a share of its height
 
 export const BG = ['#7cc7f2', '#5fae4b'];
 export function tidyFruit(r) {
@@ -41,7 +44,7 @@ export const characterSvg = (who, tone) => `<svg viewBox="0 0 60 60">${figure({ 
 export function fruitSvg(recIn, uid = '') {
   const r = tidyFruit({ ...recIn }), id = 'fd' + String(uid + (recIn.id || '')).replace(/[^\w-]/g, ''), f = (k0, x, y, s, i) => { const k = k0 ? 1 + (k0 - 1) % r.bads : 0; return fruitAt(kindOf(r, k), kindImg(r, k), x, y, s, id + i); };
   const tree = (x, y, w) => `<image href="${ART.tree.src}" x="${x - w / 2}" y="${y}" width="${w}" height="${w * ART.tree.h / ART.tree.w}"/>`, run = ART[r.who], rh = 88, rw = rh * run.w / run.h;
-  return `<svg viewBox="0 0 240 180" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><image href="${ART.backdrop.src}" width="240" height="180" preserveAspectRatio="xMidYMax slice"/>${tree(38, -26, 150)}${tree(202, -26, 150)}${tree(120, -34, 150)}`
+  return `<svg viewBox="0 0 240 180" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">${bgOf(r) ? bgSvg(r, 0, 0, 240, 180 * MEADOW + 1) + `<svg y="${180 * MEADOW}" width="240" height="${180 * (1 - MEADOW)}" viewBox="0 ${1000 * MEADOW} 1000 ${750 * (1 - MEADOW)}"><image href="${ART.backdrop.src}" width="1000" height="1000"/></svg>` : `<image href="${ART.backdrop.src}" width="240" height="180" preserveAspectRatio="xMidYMax slice"/>`}${tree(38, -26, 150)}${tree(202, -26, 150)}${tree(120, -34, 150)}`
     + [[1, 28, 46, 10], [0, 74, 60, 11], [2, 158, 36, 10], [3, 212, 54, 10], [0, 172, 92, 12], [0, 104, 20, 10], [1, 46, 108, 11]].map(([k, x, y, s], i) => f(k, x, y, s, i)).join('')
     + `${figure(r, 2, 120 - rw * .46, 174 - rh * .94, rw, rh)}${f(0, 110, 78, 9, 'a')}${f(0, 127, 77, 9, 'b')}${basketSvg(119, 78, 54)}</svg>`;
 }
@@ -63,7 +66,8 @@ export function playFruit(parent, recIn, opts = {}) {
   let vw = 0, vh = 0, dpr = 1, k = 1, ox = 0, oy = 0, stopped = false, count = null, raf = 0, phase = 'load', t0 = 0, playAt = 0, overAt = 0, last = 0, points = 0, got = 0, wrong = 0, flash = 0;
   let x = W / 2, vx = 0, face = 1, step = 0, squash = 0, aim = null, touch = null, keyL = false, keyR = false;   // aim: where the mouse or finger is (units), or null
   const mine = [], pile = [], fx = [], dens = canvasDensity();                    // device px per CSS px, lowered when frames run slow (density.js)
-  Promise.all([loadArt(), ...Array.from({ length: rec.bads + 1 }, (_, i) => { const id = kindImg(rec, i); return id ? picImg(id).then(im => { mine[i] = im; }, () => {}) : null; })])
+  const scene = scenery(rec);
+  Promise.all([scene.ready, loadArt(), ...Array.from({ length: rec.bads + 1 }, (_, i) => { const id = kindImg(rec, i); return id ? picImg(id).then(im => { mine[i] = im; }, () => {}) : null; })])
     .then(() => { if (!stopped) { vw = 0; phase = 'intro'; t0 = performance.now(); count = countdown(parent, 'Catch only ' + aimText(rec), onTouch('Hold where you want to run', 'Move the mouse or press the left and right arrows'), () => stopped); } });   // vw = 0: the background is drawn again, now with its pictures
 
   const layout = () => {
@@ -80,7 +84,9 @@ export function playFruit(parent, recIn, opts = {}) {
     const f = c.createLinearGradient(0, 0, 0, vh); f.addColorStop(0, BG[0]); f.addColorStop(1, BG[1]); c.fillStyle = f; c.fillRect(0, 0, vw, vh);
     if (phase === 'load' && !pics.tree) return;
     const im = pics.backdrop, tr = pics.tree; if (!im || !im.naturalWidth || !tr.naturalWidth) return;
-    const s = Math.max(vw / im.naturalWidth, vh / im.naturalHeight); c.drawImage(im, (vw - im.naturalWidth * s) / 2, vh - im.naturalHeight * s, im.naturalWidth * s, im.naturalHeight * s);
+    const s = Math.max(vw / im.naturalWidth, vh / im.naturalHeight), iw = im.naturalWidth * s, ih = im.naturalHeight * s, line = Math.round(vh * MEADOW), cut = im.naturalHeight * MEADOW;
+    if (scene.draw(c, 0, 0, vw, line + 1)) c.drawImage(im, 0, cut, im.naturalWidth, im.naturalHeight - cut, (vw - iw) / 2, line, iw, ih * (1 - MEADOW));   // another background: the farm's meadow stays the floor
+    else c.drawImage(im, (vw - iw) / 2, vh - ih, iw, ih);
     const foot = oy + (FEET - 40) * k, tw = 390 * k, tt = tw * tr.naturalHeight / tr.naturalWidth, y0 = oy + (HANG + 80) * k - tt * .68, n = Math.ceil(vw / 2 / (200 * k)) + 1;
     const part = (cx, a, b, y, h) => c.drawImage(tr, 0, a * tr.naturalHeight, tr.naturalWidth, (b - a) * tr.naturalHeight, cx - tw / 2, y, tw, h);   // rows a to b of the tree's picture
     for (const odd of [1, 0]) for (let i = -n; i <= n; i++) if ((Math.abs(i) % 2 === 1) === !!odd) {   // every other one stands a little behind

@@ -12,6 +12,7 @@
 // Record: { id, mode: 'archery', speed, size, good, mix, objs, bad0..bad4, useImgs, img0..img5, imgBy0..5, music, updated, name, level: [], player: {} }.
 // Art: archery-data.js (npm run archery): the objects, the bow (no string), the backdrop. String, arrows,
 // targets and booth are drawn here.
+import { bgSvg, scenery } from '../scenery.js';
 import { PICTURES, isWebPic, picImg, picOf } from '../pictured/engine.js';
 import { COLOURS, colourOf } from '../target/engine.js';
 import { playSfx } from '../sfx.js';
@@ -78,7 +79,7 @@ export function archerySvg(recIn, uid = '') {
     ks.forEach((k0, i) => { const k = k0 ? 1 + (k0 - 1) % r.objs : 0, x = step * (i + .5) + (lane - 1) * 8, im = kindImg(r, k), c = `${id}${lane}${i}`; t += k ? objectAt(x, y - q, q, objectOf(r['bad' + (k - 1)]), im, c) : `<rect x="${x - 1.5}" y="${y - 4}" width="3" height="5" fill="#5b3a1e"/>` + targetAt(x, y - q - 2, q, colourOf(r.good), im, c); });
     t += `<rect y="${y}" width="240" height="7" fill="#a4692f"/><rect y="${y}" width="240" height="2" fill="#d99a55"/>`;
   });
-  return `<svg viewBox="0 0 240 180" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${BG[0]}"/><stop offset="1" stop-color="${BG[1]}"/></linearGradient></defs><rect width="240" height="180" fill="url(#${id}g)"/><path d="M0 96q60-26 120-6t120-10v100H0z" fill="#4e6b4a"/>${t}<image href="${ART.bow.src}" x="58" y="116" width="124" height="70"/><path d="M59.5 118.5L128 166L180 180.8" fill="none" stroke="#f5efe0" stroke-width="1.3"/><path d="M128 166L120 104" stroke="#e8c98f" stroke-width="2.6"/><path d="M120 97l-4 9h8z" fill="#d7dde8"/></svg>`;
+  return `<svg viewBox="0 0 240 180" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${BG[0]}"/><stop offset="1" stop-color="${BG[1]}"/></linearGradient></defs><rect width="240" height="180" fill="url(#${id}g)"/>${bgSvg(r, 0, 0, 240, 180, .28) || '<path d="M0 96q60-26 120-6t120-10v100H0z" fill="#4e6b4a"/>'}${t}<image href="${ART.bow.src}" x="58" y="116" width="124" height="70"/><path d="M59.5 118.5L128 166L180 180.8" fill="none" stroke="#f5efe0" stroke-width="1.3"/><path d="M128 166L120 104" stroke="#e8c98f" stroke-width="2.6"/><path d="M120 97l-4 9h8z" fill="#d7dde8"/></svg>`;
 }
 
 /* ---- the game */
@@ -102,7 +103,8 @@ export function playArchery(parent, recIn, opts = {}) {
   const lanes = TRACKS.map((t, i) => ({ ...t, i, dir: i % 2 ? -dir0 : dir0, items: [], run: 0, gap: 0, belt: 0 }));
   const dens = canvasDensity();                                                  // device px per CSS px, lowered when frames run slow (density.js)
   const top = () => Math.max(0, opts.top || 0) + 12, chipH = () => Math.max(34, Math.min(46, H * .06));
-  showWhile(parent, Promise.all([loadArt(), ...Array.from({ length: rec.objs + 1 }, (_, k) => { const id = kindImg(rec, k); return id ? picImg(id).then(im => { mine[k] = im; }, () => {}) : null; })]))
+  const scene = scenery(rec);
+  showWhile(parent, Promise.all([scene.ready, loadArt(), ...Array.from({ length: rec.objs + 1 }, (_, k) => { const id = kindImg(rec, k); return id ? picImg(id).then(im => { mine[k] = im; }, () => {}) : null; })]))
     .then(() => { if (!stopped) { W = 0; phase = 'intro'; t0 = performance.now(); count = countdown(parent, 'Shoot only ' + aimText(rec), onTouch('Tap to shoot. Aim ahead of a moving target', 'Click to shoot. Aim ahead of a moving target'), () => stopped); } });   // W = 0: the background is drawn again, now with its picture
 
   const layout = () => {
@@ -204,7 +206,7 @@ export function playArchery(parent, recIn, opts = {}) {
   const drawBack = () => {
     const x = back.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0);
     const bg = x.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, BG[0]); bg.addColorStop(1, BG[1]); x.fillStyle = bg; x.fillRect(0, 0, W, H);
-    const im = pics.backdrop; if (im && im.naturalWidth) { const h = L.floor + 4, s = Math.max(W / im.naturalWidth, h / im.naturalHeight), w = im.naturalWidth * s; x.drawImage(im, (W - w) / 2, 0, w, im.naturalHeight * s); }
+    const im = pics.backdrop; if (!scene.draw(x, 0, 0, W, L.floor + 4) && im && im.naturalWidth) { const h = L.floor + 4, s = Math.max(W / im.naturalWidth, h / im.naturalHeight), w = im.naturalWidth * s; x.drawImage(im, (W - w) / 2, 0, w, im.naturalHeight * s); }
     x.fillStyle = 'rgba(24,18,48,.28)'; x.fillRect(0, 0, W, H);
     const wd = x.createLinearGradient(0, L.floor, 0, H); wd.addColorStop(0, '#7a4a24'); wd.addColorStop(1, '#3d2413'); x.fillStyle = wd; x.fillRect(0, L.floor, W, H - L.floor);
     x.fillStyle = '#a86a35'; x.fillRect(0, L.floor, W, 7); x.strokeStyle = 'rgba(0,0,0,.25)'; x.lineWidth = 2;

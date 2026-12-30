@@ -66,5 +66,5 @@ export function startWing() {
     tidy: tidyWing, changed: () => { drawPrev(); save(); }
   });
   drawPrev();
-  sh.finish();
+  sh.finish(drawPrev);
 }

@@ -17,7 +17,7 @@
   .pxside{flex:0 1 330px;margin:0;max-height:100%;overflow-y:auto}
   .pxside h1{display:block;margin:0 0 8px;font-size:calc(24px*var(--pt))}
 }
-/* the tabs: they scroll sideways when they don't all fit, with arrows (tiles.js sideArrows) */
+/* the tabs: they scroll sideways when they don't all fit */
 .pxtabs{display:flex;align-items:center;justify-content:center;gap:calc(6px*var(--pt));flex:none;min-width:0}
 .pxtabs .cptabs{flex:0 1 auto;min-width:0;align-self:auto;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
 .pxtabs .cptabs::-webkit-scrollbar{display:none}
@@ -25,7 +25,6 @@
 .pxtabs .cptab b{margin-left:3px;color:#ffd23f}
 .pxtabs .cptab.on b{color:inherit}
 .pxtabs .cptab:focus-visible{outline-offset:-3px}
-.pxtabs .sqarrows{flex:none;margin:0}
 .pxsect{max-width:720px;margin:0 auto;padding-top:calc(12px*var(--pt))}
 .pxsect[hidden]{display:none}
 .pxsect>:first-child{margin-top:0}

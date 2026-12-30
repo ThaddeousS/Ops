@@ -118,5 +118,5 @@ export function startBalloon() {
   });
 
   goods(); bads(); drawPrev();
-  sh.finish();
+  sh.finish(drawPrev);
 }

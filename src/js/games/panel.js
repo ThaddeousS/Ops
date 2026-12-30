@@ -18,19 +18,20 @@ import { musicMenus } from './musicmenu.js';
 import { MUSIC_TRACKS } from './sfx.js';
 import { tileGrid } from './tiles.js';
 import { addLicense } from './license.js';
-import { BACKDROPS, bgSrc } from './platformer/backgrounds.js';
+import { BACKDROPS, PLAIN, SKY, bgSrc } from './platformer/backgrounds.js';
+import { scenesFor } from './scenery.js';
 import { ADDABLE, BALLS, COLLECTS, ENEMIES, ENEMY_SKINS, LIQUIDS, MATS, MAZE_ENEMIES, OBJECTIVES, SKINS, SKIN_MENU, SPRING_DIRS, liquidH, mazeNow, preview, sizesOf, triH } from './data.js';
 
 const LOCK = '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>';   // static trusted markup
 const NOTE = '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>', MUTE = '<path d="M11 5L6 9H2v6h4l5 4z"/><path d="M23 9l-6 6M17 9l6 6"/>';
 // a backdrop's thumbnail (CSS background): the picture, or a sky gradient with two clouds for Clouds
-const bgThumb = id => bgSrc(id) ? `url(${bgSrc(id)})` : 'radial-gradient(ellipse 22% 14% at 30% 38%,#fff 90%,transparent),radial-gradient(ellipse 26% 16% at 70% 26%,#fff 90%,transparent),linear-gradient(#6ec3ff,#e3f6ff)';
+const bgThumb = id => id === PLAIN ? `linear-gradient(${SKY})` : bgSrc(id) ? `url(${bgSrc(id)})` : 'radial-gradient(ellipse 22% 14% at 30% 38%,#fff 90%,transparent),radial-gradient(ellipse 26% 16% at 70% 26%,#fff 90%,transparent),linear-gradient(#6ec3ff,#e3f6ff)';
 const svgIcon = path => `<svg class="cpsym" viewBox="0 0 24 24">${path}</svg>`;
 const KIND_NAME = { wall: 'wall', floor: 'floor', triangle: 'slope' };
 
 // addIt(kind, variant): add an object (toolbar.js). Returns the panel element; panel.reset() goes back to the top.
 export function buildPanel(addIt) {
-  const maze = mazeNow();
+  const maze = mazeNow(), scenes = maze ? scenesFor('maze') : [{ id: PLAIN, label: 'Original', desc: 'A plain blue sky' }, ...BACKDROPS];
   const el = mk('div', 'cpanel'), tabs = mk('div', 'cptabs'), body = mk('div', 'cpbody');
   el.setAttribute('aria-label', 'Add to your level'); tabs.setAttribute('role', 'tablist');
   const crumbs = mk('div', 'cpcrumbs'), head = mk('h2', 'pxh cphead'), grid = mk('div', 'cpgrid'), foot = mk('small', 'pxnote');   // foot: the picked track and its license, or the picked background
@@ -117,7 +118,7 @@ export function buildPanel(addIt) {
       onPick: () => { const a = api(); if (a) { a.setMusic(t.id); a.previewMusic(t.id !== 'none'); render(); if (foot.querySelector('.lictext')) body.scrollTop = body.scrollHeight; } } }))
   });
   const bgMenu = () => ({
-    title: 'Background', head: 'The picture behind your level', cards: () => BACKDROPS.map(t => ({ bg: bgThumb(t.id), label: t.label, cur: !!api() && api().bg() === t.id,
+    title: 'Background', head: maze ? 'The picture on your maze\u2019s floor' : 'The picture behind your level', cards: () => scenes.map(t => ({ bg: maze ? `url("${t.src}")` : bgThumb(t.id), label: t.label, cur: !!api() && api().bg() === t.id,
       onPick: () => { const a = api(); if (a) { a.setBg(t.id); render(); } } }))
   });
 
@@ -145,7 +146,7 @@ export function buildPanel(addIt) {
     if (tab === 'music' && api()) {
       const id = api().music(), t = MUSIC_TRACKS.find(x => x.id === id);
       foot.textContent = t ? t.label + ': ' + t.desc + '.' : 'No music, just the sounds.'; addLicense(foot, id);
-    } else if (tab === 'bg' && api()) { const t = BACKDROPS.find(x => x.id === api().bg()); if (t) foot.textContent = t.label + ': ' + t.desc + '.'; }
+    } else if (tab === 'bg' && api()) { const t = scenes.find(x => x.id === api().bg()); if (t) foot.textContent = t.label + ': ' + t.desc + '.'; }
     foot.hidden = !foot.firstChild;
     tabBtns.forEach(([id, b]) => { const on = id === tab && !shut; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(id === tab)); b.setAttribute('aria-expanded', String(on)); });
   }
@@ -159,7 +160,7 @@ export function buildPanel(addIt) {
     if (shut !== was) { el.parentElement.classList.toggle('cpshut', shut); if (shared.fitEdit) shared.fitEdit(); }   // the level takes the room, or gives it back
   };
   const shown = () => shared.editState && shared.editState.on;
-  const tabBtns = [['objects', 'Objects'], ['music', 'Music'], ...(maze ? [] : [['bg', 'Background']])].map(([id, label]) => {
+  const tabBtns = [['objects', 'Objects'], ['music', 'Music'], ['bg', 'Background']].map(([id, label]) => {
     const b = mk('button', 'cptab', label); b.type = 'button'; b.setAttribute('role', 'tab');
     b.addEventListener('click', () => setTab(id)); tabs.appendChild(b);
     return [id, b];
