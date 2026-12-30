@@ -26,6 +26,12 @@
 @keyframes pxspin{to{transform:rotate(360deg)}}
 .pxby{display:block;margin-top:-4px;padding:0 6px;color:var(--mute);font-size:calc(11px*var(--pt));font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pxpbtn span{padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Load more, under the found pictures, and what's there once there are no more */
+.pxmore{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:10px;min-height:calc(46px*var(--pt));padding:0 calc(22px*var(--pt));border:1.5px solid rgba(255,255,255,.35);border-radius:999px;background:none;color:#fff;font:inherit;font-weight:800;font-size:calc(15px*var(--pt));cursor:pointer}
+.pxmore:disabled{color:var(--mute);cursor:default}
+.pxmore:focus-visible{outline:3px solid #ffd23f;outline-offset:-3px}
+.pxmore .pxspin{width:20px;height:20px;border-width:3px}
+.pxend{grid-column:1/-1;padding:calc(8px*var(--pt)) 0;color:var(--mute);text-align:center}
 /* a searched picture's delete button (pictured/search.js): x, then "Delete?" */
 .pxwc{position:relative;display:flex}
 .pxwc>.pxpbtn{flex:1;min-width:0}

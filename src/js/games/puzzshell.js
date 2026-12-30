@@ -9,6 +9,7 @@ import { newDraftId } from '../home/page.js';
 import { getPubs, saveDraft, savePub } from '../store/storage.js';
 import { hasPremium } from '../home/looks.js';
 import { addLicense } from './license.js';
+import { musicMenus } from './musicmenu.js';
 import { mayPublish } from './premium.js';
 import { LOCK } from './search.js';
 import { createView } from '../view.js';
@@ -151,22 +152,26 @@ export function puzzleShell(o) {
   };
 
   /* ---- background music: the same tracks as the platformers (games/sfx.js); a tap previews one, a second tap stops it.
+     They're in two menus, Free and Premium (musicmenu.js); the picked track's opens first.
      Premium ones are locked on the free plan (a draft that already has one keeps it) */
   let stopPreview = () => {};                                                    // the Music section closing stops its preview
   const musicSec = () => {
     sec('Music');
     if (!rec.music) rec.music = musicOf(rec);
-    const row = mk('div', 'pxsizes pxmusic'), note = mk('small', 'pxnote'), btns = [];
+    const row = mk('div', 'pxsizes pxmusic'), note = mk('small', 'pxnote');
+    let btns = [];
     const NOTE = '<svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="2.8"/><circle cx="17.5" cy="16" r="2.8"/></svg>';
     const MUTE = '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9l5 6m0-6l-5 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
     let previewing = null;
     const mark = () => {
       btns.forEach(([id, b]) => { b.classList.toggle('sel', id === rec.music); b.classList.toggle('playing', id === previewing); b.setAttribute('aria-pressed', String(id === rec.music)); });
       const t = MUSIC_TRACKS.find(x => x.id === rec.music);
-      note.textContent = t ? t.desc + '. ' + (previewing ? 'Playing a preview: tap it again to stop.' : 'Tap it to hear it.') + ' It plays while your game is played.' : 'No music, just the game\u2019s sounds.';
+      note.textContent = t ? t.label + ': ' + t.desc + '. ' + (previewing ? 'Playing a preview: tap it again to stop.' : 'Tap it to hear it.') + ' It plays while your game is played.' : 'No music, just the game\u2019s sounds.';
       if (t) addLicense(note, t.id);
     };
-    [{ id: 'none', label: 'No music' }, ...MUSIC_TRACKS].forEach(t => {
+    const fill = () => { btns = []; row.textContent = ''; menus.tracks().forEach(addTrack); mark(); };
+    const menus = musicMenus(fill);
+    const addTrack = t => {
       const b = pbtn('pxsbtn'), ic = mk('span', 'stkic'); ic.innerHTML = t.id === 'none' ? MUTE : NOTE;   // static trusted markup
       const locked = () => !!t.premium && !hasPremium() && rec.music !== t.id;
       b.append(ic, mk('span', null, t.label));
@@ -182,8 +187,8 @@ export function puzzleShell(o) {
         mark();
       });
       btns.push([t.id, b]); row.appendChild(b);
-    });
-    wrap.append(row, note); mark();
+    };
+    menus.showFor(rec.music); wrap.append(menus.el, row, note); fill();
     stopPreview = () => { if (previewing) { previewing = null; stopMusic(PREVIEW); mark(); } };
   };
 

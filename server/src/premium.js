@@ -9,7 +9,7 @@ const BALL = { bowling: 'Bowling ball', tennis: 'Tennis ball' };
 const ENEMY = { jump: { 3: 'Lava', 4: 'Royal' }, walk: { 3: 'Robo', 4: 'Royal' }, static: { 3: 'Gold', 4: 'Void' } };
 const PICTURE = { galaxy: 'Alien Galaxy', deepsea: 'Deep Sea', volcano: 'Volcano Island' };
 const CARD_BACK = { royal: 'Royal', stardust: 'Stardust', dragon: 'Dragon', koi: 'Koi Pond', neon: 'Neon' };
-const MUSIC = { stick_arr: 'I Got a Stick', mesmerizing_galaxy: 'Mesmerizing Galaxy' };
+const MUSIC = { stick_arr: 'I Got a Stick', mesmerizing_galaxy: 'Mesmerizing Galaxy', brain_dance: 'Brain Dance', cloud_dancer: 'Cloud Dancer', funin_and_sunin: 'Funin and Sunin', metalmania: 'Metalmania' };
 const WEB_PIC = /^w[0-9a-f]{16}$/;                         // a searched picture's id (pictures.js)
 const has = (t, k) => (Object.hasOwn(t, String(k)) ? t[String(k)] : null);
 

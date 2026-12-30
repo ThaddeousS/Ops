@@ -14,7 +14,7 @@ import { shared } from '../store/state.js';
 import { mk } from '../feed.js';
 import { toast } from '../home/helpers.js';
 import { hasPremium } from '../home/looks.js';
-import { MUSIC_TRACKS } from './sfx.js';
+import { musicMenus } from './musicmenu.js';
 import { addLicense } from './license.js';
 import { BACKDROPS, bgSrc } from './platformer/backgrounds.js';
 import { ADDABLE, BALLS, COLLECTS, ENEMIES, ENEMY_SKINS, LIQUIDS, MATS, MAZE_ENEMIES, OBJECTIVES, SKINS, SKIN_MENU, SPRING_DIRS, liquidH, mazeNow, preview, sizesOf, triH } from './data.js';
@@ -32,7 +32,8 @@ export function buildPanel(addIt) {
   const el = mk('div', 'cpanel'), tabs = mk('div', 'cptabs'), body = mk('div', 'cpbody');
   el.setAttribute('aria-label', 'Add to your level'); tabs.setAttribute('role', 'tablist');
   const crumbs = mk('div', 'cpcrumbs'), head = mk('h2', 'pxh cphead'), grid = mk('div', 'cpgrid'), foot = mk('small', 'pxnote');   // foot: the picked track's license
-  body.append(crumbs, head, grid, foot); el.append(tabs, body);
+  const music = musicMenus(() => { render(); body.scrollTop = 0; });               // the Music tab's Free and Premium menus
+  body.append(crumbs, head, music.el, grid, foot); el.append(tabs, body);
   const api = () => shared.pscene && shared.pscene.api;
 
   // a card: picture (trusted SVG / markup from the data tables), label, optional note; more: it opens a further menu
@@ -108,7 +109,7 @@ export function buildPanel(addIt) {
 
   /* ---- Music and Background tabs */
   const musicMenu = () => ({
-    title: 'Music', head: 'Background music \u00b7 it plays while this tab is open', cards: () => [{ id: 'none', label: 'No music', desc: 'Silence, just the sounds' }, ...MUSIC_TRACKS].map(t => ({
+    title: 'Music', head: 'Background music \u00b7 it plays while this tab is open', cards: () => music.tracks().map(t => ({
       pic: svgIcon(t.id === 'none' ? MUTE : NOTE), label: t.label, note: t.desc, premium: t.premium, cur: !!api() && api().music() === t.id,
       onPick: () => { const a = api(); if (a) { a.setMusic(t.id); a.previewMusic(t.id !== 'none'); render(); if (foot.firstChild) body.scrollTop = body.scrollHeight; } } }))
   });
@@ -133,7 +134,7 @@ export function buildPanel(addIt) {
         crumbs.appendChild(c);
       });
     }
-    head.textContent = m.head;
+    head.textContent = m.head; music.el.hidden = tab !== 'music';
     grid.replaceChildren(...m.cards().map(card));
     foot.textContent = ''; if (tab === 'music' && api()) addLicense(foot, api().music());
     foot.hidden = !foot.firstChild;
@@ -144,6 +145,7 @@ export function buildPanel(addIt) {
     const a = api(), was = shut;
     shut = id === tab && !shut;                                                  // the open tab: collapse
     if (a) a.previewMusic(!shut && id === 'music' && a.music() !== 'none' && shown());   // the music tab previews the level's track
+    if (id === 'music' && tab !== 'music' && a) music.showFor(a.music());        // opens on the level's track
     tab = id; render(); body.scrollTop = 0;
     if (shut !== was) { el.parentElement.classList.toggle('cpshut', shut); if (shared.fitEdit) shared.fitEdit(); }   // the level takes the room, or gives it back
   };

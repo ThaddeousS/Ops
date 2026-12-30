@@ -341,10 +341,12 @@ function createApp({ db, billing = null, billingLimit = { max: 30, windowMs: 10 
   app.post('/api/pictures/search', needUser, async (req, res) => {
     if (req.player.premium !== 1) return fail(res, 403, 'Picture search is a Premium feature', { code: 'premium_required' });
     if (!pictures) return fail(res, 503, 'Picture search isn\u2019t available on this server', { code: 'no_search' });
-    const q = (req.body || {}).q;
+    const { q, from = 0, shown = [] } = req.body || {};        // from, shown: Load more, the last answer's next and the ids on screen
     if (typeof q !== 'string' || !q.trim() || q.length > 80) return fail(res, 400, 'q must be 1 to 80 characters');
+    if (!Number.isInteger(from) || from < 0 || from > 1000) return fail(res, 400, 'from must be the next of the last search');
+    if (!Array.isArray(shown) || shown.length > 300 || shown.some((id) => typeof id !== 'string')) return fail(res, 400, 'shown must be a list of picture ids');
     if (!searchLimited(req.player.id)) return fail(res, 429, 'That\u2019s a lot of searches. Try again in a few minutes.');
-    try { res.json({ pictures: await pictures.find(q, req.player.id) }); }
+    try { res.json(await pictures.find(q, req.player.id, { from, shown })); }
     catch (e) {
       if (e.status && e.status < 500) return fail(res, e.status, e.message, e.code ? { code: e.code } : {});
       console.error('Picture search failed:', e.message); fail(res, 502, 'Picture search failed. Try again in a minute.');

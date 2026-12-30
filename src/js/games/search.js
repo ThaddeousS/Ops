@@ -1,6 +1,6 @@
 // The Premium web picture search box (server mode), shared by the Pictured creator and the Match creator's face
 // picture menu. While a search runs, the gallery's spot (`pics`) shows a loading indicator; then up to 3 found
-// pictures (title and credit as text only); a blank box shows the gallery again. Free accounts see it locked.
+// pictures (title and credit as text only) and Load more, which adds 3 new ones for the same words; a blank box shows the gallery again. Free accounts see it locked.
 // Searched pictures can be deleted from their card (the x, then a second tap): DELETE /api/pictures/:id, which only the
 // player who searched it may do, and only while no other saved record uses it (?draft= is the draft being edited).
 import { mk } from '../feed.js';
@@ -60,6 +60,36 @@ export function searchRow(o) {
   const upsell = () => toast('Searching the web for pictures is a Premium feature.');
   if (!prem) { row.classList.add('lock'); q.readOnly = true; q.addEventListener('focus', () => q.blur()); }
   q.addEventListener('input', () => { if (!q.value.trim()) { seq++; o.showGallery(); } });   // blank: the gallery again (a search still running is ignored)
+  const problem = err => err.status === 400 || err.status === 429 || err.status === 403 ? err.message : 'The picture search didn\u2019t work. Try again in a minute.';
+  const credit = p => [p.credit, p.license].filter(Boolean).join(', ').replace(/[<>&"'`]/g, '').slice(0, 40);
+  // up to 3 pictures as cards, once they have loaded; shown gets their ids; next: where Load more goes on (null: no more)
+  const search = async (text, from, shown) => {
+    const res = await apiSlow('POST', '/pictures/search', { q: text, from, shown }, 60000), found = res.pictures || [];
+    shown.push(...found.map(p => p.id));
+    const cards = found.map(p => webCard(p.id, p.title, credit(p), o.pick, o.del));
+    await Promise.all(cards.map(c => { const im = c.querySelector('img'); return im.complete ? null : new Promise(r => { im.onload = im.onerror = r; setTimeout(r, 15000); }); }));
+    return { cards, next: res.next };
+  };
+  // Load more, after the found pictures: 3 new ones for the same words, added after the ones already there
+  const moreButton = (text, next, shown, my) => {
+    const b = btn('pxmore', 'Load more');
+    b.addEventListener('click', async () => {
+      b.disabled = true; b.textContent = ''; b.append(mk('i', 'pxspin'), mk('span', null, 'Finding more pictures\u2026'));
+      let r = null;
+      try { r = await search(text, next, shown); } catch (err) { if (my === seq) toast(problem(err)); }
+      if (my !== seq) return;                                                      // another search, or the gallery, took over
+      b.disabled = false; b.textContent = 'Load more';
+      if (!r) return;
+      next = r.next;
+      if (r.cards.length) {
+        if (pics.classList.contains('pxmsgs')) { pics.className = base; pics.replaceChildren(b); }   // there were none so far
+        b.before(...r.cards); if (o.after) o.after();
+        const first = r.cards[0]; (first.matches('button') ? first : first.querySelector('button')).focus();   // scrolls to the new ones
+      } else if (next != null) toast('None of those passed the safety check. Load more to look further.');
+      if (next == null) b.replaceWith(mk('p', 'pxend', 'That\u2019s every picture for \u201c' + text + '\u201d.'));
+    });
+    return b;
+  };
   row.addEventListener('submit', async e => {
     e.preventDefault();
     if (!prem) return upsell();
@@ -68,17 +98,15 @@ export function searchRow(o) {
     pics.className = base + ' pxloading'; pics.textContent = '';
     pics.append(mk('i', 'pxspin'), mk('p', null, 'Finding pictures and checking they\u2019re safe\u2026'));
     pics.setAttribute('aria-busy', 'true');
-    let found;
-    try { found = (await apiSlow('POST', '/pictures/search', { q: text }, 60000)).pictures || []; }
-    catch (err) { if (my === seq) { pics.removeAttribute('aria-busy'); message(err.status === 400 || err.status === 429 || err.status === 403 ? err.message : 'The picture search didn\u2019t work. Try again in a minute.', ' err'); } return; }
-    const credit = p => [p.credit, p.license].filter(Boolean).join(', ').replace(/[<>&"'`]/g, '').slice(0, 40);
-    const cards = found.slice(0, 3).map(p => webCard(p.id, p.title, credit(p), o.pick, o.del));
-    // wait until the pictures have loaded, then put them where the loading indicator is
-    await Promise.all(cards.map(c => { const im = c.querySelector('img'); return im.complete ? null : new Promise(r => { im.onload = im.onerror = r; setTimeout(r, 15000); }); }));
+    const shown = [];
+    let r;
+    try { r = await search(text, 0, shown); }
+    catch (err) { if (my === seq) { pics.removeAttribute('aria-busy'); message(problem(err), ' err'); } return; }
     if (my !== seq) return;
     pics.removeAttribute('aria-busy');
-    if (!cards.length) return message('No pictures for \u201c' + text + '\u201d passed the safety check. Try other words.');
-    pics.className = base; pics.textContent = ''; cards.forEach(c => pics.appendChild(c)); if (o.after) o.after();
+    if (r.cards.length) { pics.className = base; pics.textContent = ''; pics.append(...r.cards); if (o.after) o.after(); }
+    else message('No pictures for \u201c' + text + '\u201d passed the safety check. Try other words.');
+    if (r.next != null) pics.appendChild(moreButton(text, r.next, shown, my));
   });
   if (!prem) row.addEventListener('click', upsell);
   // clear(): an empty box (e.g. when a menu opens again)

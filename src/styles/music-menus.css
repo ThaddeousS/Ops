@@ -1,0 +1,7 @@
+/* The switch between the Free and Premium music menus, in both creators' Music sections (games/musicmenu.js) */
+.mumenus{display:flex;gap:calc(4px*var(--pt));margin-bottom:calc(12px*var(--pt));padding:calc(4px*var(--pt));border-radius:calc(14px*var(--pt));background:rgba(255,255,255,.07)}
+.mumenus[hidden]{display:none}
+.mumenu{flex:1;min-height:calc(42px*var(--pt));border:0;border-radius:calc(11px*var(--pt));background:none;color:var(--mute);font:inherit;font-weight:800;font-size:calc(15px*var(--pt));cursor:pointer}
+.mumenu:hover{color:var(--ink,#fff)}
+.mumenu.on{background:rgba(255,255,255,.16);color:var(--ink,#fff)}
+.mumenu:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}

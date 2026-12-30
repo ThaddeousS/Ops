@@ -3,9 +3,10 @@
 // assets/music/<name>.mp3 (background music loops, exact loop lengths in assets/music/loops.json). All made with the local
 // ComfyUI workflows: sounds with Stable Audio 3 Small-SFX (cut to the main hit, normalised, 22.05 kHz mono MP3), music with
 // ACE-Step 1.5 (16 bars cut at a matching beat, the bars after the cut cross-faded over the start, levelled, 32 kHz mono MP3).
-// Tracks by other people (stick_arr, mesmerizing_galaxy: Kevin MacLeod, CC BY 4.0) have their license next to them in
+// Tracks by other people (stick_arr, mesmerizing_galaxy, brain_dance, cloud_dancer, funin_and_sunin, metalmania: Kevin MacLeod, CC BY 4.0) have their license next to them in
 // <name>.license.txt, which the game must show (src/js/games/license.js). They were cut to loop exactly, levelled and made
-// 32 kHz mono like the rest; the ending of stick_arr rings out over its start.
+// 32 kHz mono like the rest; the ending of stick_arr rings out over its start,
+// and the last four are 45 to 53 s cuts of 3 minute tracks, between two places where the music repeats, cross-faded at the seam.
 // Usage: node scripts/make-sfx.js
 const fs = require('fs');
 const path = require('path');

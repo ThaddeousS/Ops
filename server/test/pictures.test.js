@@ -62,7 +62,7 @@ before(async () => {
   fs.writeFileSync(path.join(imgDir, 'broken.png'), 'this is not a picture');
   db = createDb(dataDir);
   pictures = createPictures({ dataDir, moderator, fetchImpl: fakeFetch, checkHost: async (u) => new URL(u), log: { warn() {} },
-    search: async (q) => { searches.push(q); return results; } });
+    search: async (q, f, page) => { searches.push(q); return { list: results.map((c, at) => ({ ...c, at })).slice((page - 1) * 20, page * 20), more: results.length > page * 20 }; } });
   const app = createApp({ db, pictures, authLimit: { max: 1000, windowMs: 60e3 }, searchLimit: { max: 6, windowMs: 60e3 } });
   await new Promise((r) => { server = app.listen(0, '127.0.0.1', r); });
   base = `http://127.0.0.1:${server.address().port}`;
@@ -143,7 +143,7 @@ test('the player who searched a picture can delete it, unless another saved reco
   const tok = await signUp('Deleter'), other = await signUp('Other'), me = db.userByEmail('deleter@example.com').id;
   db.setPremium(me, true);                                  // searching and publishing a web picture need a paid plan
   results = [cand('blue.png'), cand('green.png'), cand('yellow.png')];
-  const [a, b, c] = (await pictures.find('things', me)).map(p => p.id);       // straight to find(): no search rate limit
+  const [a, b, c] = (await pictures.find('things', me)).pictures.map(p => p.id);       // straight to find(): no search rate limit
   const del = (id, token, draft) => call('DELETE', '/api/pictures/' + id + (draft ? '?draft=' + draft : ''), { token });
   assert.strictEqual((await call('DELETE', '/api/pictures/' + a)).status, 403, 'guest');
   assert.deepStrictEqual([(await del(a, other)).status, (await del(a, other)).body.code], [403, 'not_owner']);
@@ -165,6 +165,25 @@ test('the player who searched a picture can delete it, unless another saved reco
   assert.strictEqual((await del('../mgs', tok)).status, 404);
 });
 
+test('load more goes on where the last search stopped and never repeats a picture', async () => {
+  const tok = await signUp('Loader'); db.setPremium(db.userByEmail('loader@example.com').id, true);
+  const cols = ['0x101010', '0x202020', '0x303030', '0x404040', '0x505050', '0x606060', '0x707070'];
+  cols.forEach((c, i) => make('m' + i + '.png', c));
+  fs.copyFileSync(path.join(imgDir, 'm0.png'), path.join(imgDir, 'm0copy.png'));   // the same picture at another address
+  const gap = Array.from({ length: 16 }, () => cand('red.png'));                    // one address over and over: tried once
+  results = [cand('m0.png'), cand('m1.png'), cand('m2.png'), cand('m3.png'), cand('m0copy.png'), cand('m1.png'), ...gap, cand('m4.png'), cand('m5.png'), cand('m6.png')];
+  const more = async (body) => (await call('POST', '/api/pictures/search', { token: tok, body: { q: 'greys', ...body } })).body;
+  const titles = [], shown = []; let r = await more({}), rounds = 0;
+  for (;;) {
+    rounds++; titles.push(r.pictures.map((p) => p.title)); shown.push(...r.pictures.map((p) => p.id));
+    if (r.next === null || rounds > 5) break;
+    if (rounds === 1) await call('DELETE', '/api/pictures/' + shown[2], { token: tok });   // a deleted one doesn't come back either
+    r = await more({ from: r.next, shown });
+  }
+  assert.deepStrictEqual(titles, [['m0.png', 'm1.png', 'm2.png'], ['m3.png', 'm4.png', 'm5.png'], ['m6.png']]);
+  for (const bad of [{ from: -1 }, { from: 'x' }, { shown: 'w1' }, { shown: [1] }]) assert.strictEqual((await call('POST', '/api/pictures/search', { token: tok, body: { q: 'greys', ...bad } })).status, 400);
+});
+
 test('without a picture search the route says so', async () => {
   const d2 = fs.mkdtempSync(path.join(os.tmpdir(), 'mgs-pic2-')), db2 = createDb(d2);
   const app = createApp({ db: db2 }), s = await new Promise((r) => { const x = app.listen(0, '127.0.0.1', () => r(x)); });
@@ -180,8 +199,10 @@ test('without a picture search the route says so', async () => {
 test('Openverse is asked for public domain pictures only, and anything else it returns is dropped', async () => {
   let asked;
   const res = (license, extra = {}) => ({ url: 'https://img.example/' + license + '.jpg', title: license, creator: 'Someone', license, width: 1024, height: 768, mature: false, ...extra });
-  const fake = async (url) => { asked = new URL(url); return new Response(JSON.stringify({ results: [res('by'), res('cc0'), res('by-nc-nd'), res('pdm'), res('by-sa'), res('cc0', { mature: true }), res('cc0', { width: 200 })] }), { headers: { 'content-type': 'application/json' } }); };
-  const got = await openverse('red barn', fake);
+  const fake = async (url) => { asked = new URL(url); return new Response(JSON.stringify({ page_count: 3, results: [res('by'), res('cc0'), res('by-nc-nd'), res('pdm'), res('by-sa'), res('cc0', { mature: true }), res('cc0', { width: 200 })] }), { headers: { 'content-type': 'application/json' } }); };
+  const { list: got, more } = await openverse('red barn', fake, 2);
+  assert.deepStrictEqual([asked.searchParams.get('page'), more, got.map((c) => c.at)], ['2', true, [21, 23]], 'places count every result');
+  assert.strictEqual((await openverse('red barn', fake, 3)).more, false);
   assert.strictEqual(asked.searchParams.get('license'), 'cc0,pdm');
   assert.strictEqual(asked.searchParams.get('mature'), 'false');
   assert.deepStrictEqual(got.map((c) => [c.title, c.license]), [['cc0', 'CC0'], ['pdm', 'Public domain']]);

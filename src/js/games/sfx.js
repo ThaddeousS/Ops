@@ -21,7 +21,11 @@ export const MUSIC_TRACKS = [
   { id: 'swing_street', label: 'Swing Street', desc: 'Swing jazz: trumpet, piano and walking bass' },
   { id: 'moonlight_lounge', label: 'Moonlight Lounge', desc: 'Lounge jazz: electric piano and vibraphone, relaxed' },
   { id: 'stick_arr', label: 'I Got a Stick', desc: 'By Kevin MacLeod, arranged by Bryan Teoh', premium: true },
-  { id: 'mesmerizing_galaxy', label: 'Mesmerizing Galaxy', desc: 'By Kevin MacLeod, a minute and a half long', premium: true }
+  { id: 'mesmerizing_galaxy', label: 'Mesmerizing Galaxy', desc: 'By Kevin MacLeod, a minute and a half long', premium: true },
+  { id: 'brain_dance', label: 'Brain Dance', desc: 'By Kevin MacLeod, cut to a loop', premium: true },
+  { id: 'cloud_dancer', label: 'Cloud Dancer', desc: 'By Kevin MacLeod, cut to a loop', premium: true },
+  { id: 'funin_and_sunin', label: 'Funin and Sunin', desc: 'By Kevin MacLeod, cut to a loop', premium: true },
+  { id: 'metalmania', label: 'Metalmania', desc: 'By Kevin MacLeod, cut to a loop', premium: true }
 ];
 export const DEFAULT_MUSIC = MUSIC_TRACKS[0].id;
 // the track a puzzle or reflex game plays: its own choice, else by kind (reflex games the fast one, puzzles the gentle one)
